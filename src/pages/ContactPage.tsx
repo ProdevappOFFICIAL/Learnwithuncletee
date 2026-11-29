@@ -35,7 +35,6 @@ export const ContactPage = () => {
               <div><p className="text-xs font-bold uppercase tracking-wider text-brand-700">Email</p><p className="mt-1 text-muted"><SiteText path="global.email" value={site.email} /></p></div>
               <div><p className="text-xs font-bold uppercase tracking-wider text-brand-700">Opening hours</p><p className="mt-1 text-muted"><SiteText path="global.hours" value={site.hours} /></p></div>
             </div>
-            <SiteText path="contact.intro.notice" value={page.intro?.notice} as="p" className="mt-7 text-xs text-muted" multiline />
           </aside>
           <div className="border border-line p-6 sm:p-8">
             <SiteText path="contact.form.title" value={page.form?.title} as="h2" className="text-2xl font-extrabold" />
@@ -58,7 +57,6 @@ export const ContactPage = () => {
                   {page.form?.submitLabel ?? 'Send enquiry'}
                 </button>
                 {sent && <p role="status" className="mt-3 text-sm font-semibold text-brand-700">{page.form?.sentText}</p>}
-                <p className="mt-4 text-xs text-muted">{page.form?.notice}</p>
               </div>
             </form>
           </div>

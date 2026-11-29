@@ -5,6 +5,7 @@ import { ErrorState, LoadingSkeleton, PageHeader } from '@/components/dashboard/
 import { useToast } from '@/components/ui/Toast';
 import { apiDownload, apiGet, apiPost, apiPut } from '@/lib/api';
 import { useAcademicSettings } from '@/lib/academic';
+import { admissionNumberOnly } from '@/lib/student';
 import { downloadNodeAsPng } from '@/lib/studentIdCard';
 import type { ClassItem, StudentRow } from '@/data/dashboard';
 import ReportCard, { type ReportSubject } from '@/components/ui/ReportCard';
@@ -465,7 +466,7 @@ export default function AdminResultGeneratorPage() {
       ...base,
       studentEmail: row.userEmail || base.studentEmail,
       studentName: row.matchedStudentName || row.userName || base.studentName,
-      admissionNumber: row.matchedAdmissionNumber || row.userId || base.admissionNumber,
+      admissionNumber: admissionNumberOnly(row.matchedAdmissionNumber || row.userId || base.admissionNumber),
       className: row.matchedClassName || row.className || base.className,
       photoUrl: row.matchedPhotoUrl || base.photoUrl,
       combinationName: row.matchedCombinationName || base.combinationName,
@@ -567,7 +568,9 @@ export default function AdminResultGeneratorPage() {
           studentId,
           studentEmail: student.user_email,
           studentName: student.user_name,
-          admissionNumber: student.student?.studentCode ?? previous.admissionNumber,
+          admissionNumber:
+            admissionNumberOnly(student.student?.studentCode) ||
+            admissionNumberOnly(previous.admissionNumber),
           className: student.student?.className ?? previous.className,
           photoUrl: student.student?.photoUrl ?? student.img ?? previous.photoUrl,
           combinationName: student.student?.combination?.name ?? previous.combinationName,
@@ -681,7 +684,7 @@ export default function AdminResultGeneratorPage() {
 
     const textFields: Record<string, (next: string) => void> = {
       studentName: (next) => patchDraft({ studentName: next }),
-      admissionNumber: (next) => patchDraft({ admissionNumber: next }),
+      admissionNumber: (next) => patchDraft({ admissionNumber: admissionNumberOnly(next) }),
       className: (next) => patchDraft({ className: next }),
       classTeacherRemark: (next) => patchDraft({ classTeacherRemark: next }),
       principalComment: (next) => patchDraft({ principalComment: next }),

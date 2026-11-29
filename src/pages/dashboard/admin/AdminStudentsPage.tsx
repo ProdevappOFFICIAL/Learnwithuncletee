@@ -4,6 +4,7 @@ import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, Modal, PageHea
 import StudentIDCard from '@/components/ui/StudentIDCard';
 import { useAuth, useResource } from '@/context/AuthContext';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
+import { admissionNumberOnly } from '@/lib/student';
 import { downloadStudentIdCard } from '@/lib/studentIdCard';
 import { UploadButton } from '@/lib/uploadthing';
 import type { ClassItem, CombinationItem, DisciplineActionItem, ResultDocItem, StudentRow } from '@/data/dashboard';
@@ -111,7 +112,7 @@ const PupilIDCard = ({ row, onClose }: { row: StudentRow; onClose: () => void })
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { surname, otherNames } = splitStudentName(row.user_name);
-  const admissionNumber = row.student?.studentCode ?? row.user_email;
+  const admissionNumber = admissionNumberOnly(row.student?.studentCode) || row.user_email;
 
   const download = async () => {
     if (!cardRef.current) return;
@@ -560,7 +561,7 @@ export const AdminStudentsPage = () => {
                   {rows.map((r) => (
                     <tr key={r.id}>
                       <Td><PupilPhoto row={r} /></Td>
-                      <Td><span className="font-bold">{r.user_name}</span><span className="block text-xs text-muted">{r.student?.studentCode ?? r.user_email}</span></Td>
+                      <Td><span className="font-bold">{r.user_name}</span><span className="block text-xs text-muted">{admissionNumberOnly(r.student?.studentCode) || r.user_email}</span></Td>
                       <Td>{r.student?.className ?? '—'}</Td>
                       <Td className="text-muted">{r.student?.combination?.name ?? '—'}</Td>
                       <Td>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pill, TableWrap, Td, Th } from '@/components/dashboard/DashboardUI';
 import { useAuth, useResource } from '@/context/AuthContext';
+import { admissionNumberOnly } from '@/lib/student';
 import { TERM_OPTIONS, sessionOptions, type GradeData, type ResultDocData } from '@/data/dashboard';
 import type { StudentRow } from '@/data/dashboard';
 import { Download, FileText } from 'lucide-react';
@@ -99,7 +100,7 @@ export const TeacherResultsPage = () => {
           <label className="block text-sm font-semibold">Pupil
             <select value={studentId} onChange={(e) => { setStudentId(e.target.value); setFetched(false); }} className={`${selectClass} mt-2 w-full`}>
               <option value="">— Select —</option>
-              {(pupils.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.user_name}{p.student?.studentCode ? ` · ${p.student.studentCode}` : ''}</option>)}
+              {(pupils.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.user_name}{p.student?.studentCode ? ` · ${admissionNumberOnly(p.student.studentCode)}` : ''}</option>)}
             </select>
           </label>
         </form>
@@ -119,7 +120,7 @@ export const TeacherResultsPage = () => {
       {fetched && (
         <Card>
           <CardHead
-            title={pupil ? `${pupil.user_name}${pupil.student?.studentCode ? ` · ${pupil.student.studentCode}` : ''}` : 'Result'}
+            title={pupil ? `${pupil.user_name}${pupil.student?.studentCode ? ` · ${admissionNumberOnly(pupil.student.studentCode)}` : ''}` : 'Result'}
             sub={`${subject} · ${className} · ${term}, ${session}`}
           />
           {results.loading ? (

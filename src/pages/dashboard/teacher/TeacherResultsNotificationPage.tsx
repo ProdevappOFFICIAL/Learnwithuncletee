@@ -17,6 +17,7 @@ import { useToast } from '@/components/ui/Toast';
 import { useResource } from '@/context/AuthContext';
 import { apiGet, apiPost } from '@/lib/api';
 import { useAcademicSettings } from '@/lib/academic';
+import { admissionNumberOnly } from '@/lib/student';
 import type { StudentRow } from '@/data/dashboard';
 import ReportCard, { type ReportSubject } from '@/components/ui/ReportCard';
 import {
@@ -285,7 +286,7 @@ export const TeacherResultsNotificationPage = () => {
       const classId = pupilClassId(pupil);
       if (classFilter && classId !== classFilter) return false;
       if (!needle) return true;
-      return [pupil.user_name, pupil.user_email, pupil.student?.studentCode, pupil.student?.className]
+      return [pupil.user_name, pupil.user_email, admissionNumberOnly(pupil.student?.studentCode), pupil.student?.className]
         .some((value) => String(value ?? '').toLowerCase().includes(needle));
     });
   }, [taskPupils, search, classFilter]);

@@ -3,6 +3,7 @@ import { PageMetadata } from '@/components/ui/PageMetadata';
 import { useAuth, useResource } from '@/context/AuthContext';
 import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
+import { admissionNumberOnly } from '@/lib/student';
 import { BookOpen, CheckCircle2, Clock, Loader2, Lock, LogOut, User } from 'lucide-react';
 
 interface ExamRow {
@@ -130,7 +131,7 @@ export const ExamDashboardPage = () => {
               </span>
               {user.student && (
                 <span className="text-xs text-muted">
-                  {user.student.className} · {user.student.studentCode}
+                  {user.student.className} · {admissionNumberOnly(user.student.studentCode)}
                 </span>
               )}
             </div>

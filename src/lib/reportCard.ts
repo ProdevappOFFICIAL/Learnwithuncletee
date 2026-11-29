@@ -1,5 +1,6 @@
 import type { GradeData } from '@/data/dashboard';
 import { siteInfo } from '@/data/content';
+import { admissionNumberOnly } from '@/lib/student';
 
 export interface ReportCardInput {
   pupilName: string;
@@ -52,7 +53,7 @@ export function printReportCard(input: ReportCardInput) {
     </div>
     <div class="meta">
       <div><b>Pupil:</b> ${pupilName}</div>
-      <div><b>Student ID:</b> ${studentCode ?? '—'}</div>
+      <div><b>Student ID:</b> ${admissionNumberOnly(studentCode) || '—'}</div>
       <div><b>Class:</b> ${className}</div>
       <div><b>Average:</b> ${avg.toFixed(1)}%</div>
     </div>

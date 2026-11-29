@@ -181,9 +181,9 @@ export const siteDefaults: Record<SitePageKey, any> = {
       { label: 'School Secretary', number: '+2348034422974', href: 'tel:+2348034422974' },
     ],
     email: 'info@learnwithuncletee.org',
-    hours: 'Opening hours to be confirmed',
+    hours: 'Contact the school office for current opening hours',
     footerText: 'Nurturing academic excellence, strong character and a supportive environment for every learner.',
-    copyright: 'Address, email and opening hours are pending confirmation.',
+    copyright: '© Learnwithuncletee. All rights reserved.',
     socials: [
       { label: 'Facebook', href: '' },
       { label: 'Instagram', href: '' },
@@ -252,7 +252,6 @@ export const siteDefaults: Record<SitePageKey, any> = {
       body: 'Learnwithuncletee welcomes families seeking a supportive environment where children are encouraged to think, create and build confidence. Our school community works in partnership with families at every stage of the learning journey.',
       image: '/school.JPG',
       caption: 'A welcoming community for every learner',
-      captionText: 'Replace with an approved school photograph.',
       linkLabel: 'Discover our story',
       linkTo: ROUTES.about,
     },
@@ -331,7 +330,6 @@ export const siteDefaults: Record<SitePageKey, any> = {
         'Our history and milestones belong here once confirmed by school leadership. We are building an environment where academic progress and personal growth go hand in hand.',
       ],
       image: '/img_1.jpeg',
-      notice: 'School founding year, history and milestones are placeholders pending confirmation.',
     },
     missionVision: [
       { title: 'Our Mission', text: 'To provide a supportive learning environment that nurtures academic excellence, strong character and confidence in every learner.' },
@@ -341,7 +339,6 @@ export const siteDefaults: Record<SitePageKey, any> = {
       eyebrow: 'What guides us',
       title: 'Our core values',
       items: values,
-      notice: "Values shown are proposed placeholders; confirm the school's official values.",
     },
     leadership: {
       eyebrow: 'Leadership',
@@ -380,14 +377,12 @@ export const siteDefaults: Record<SitePageKey, any> = {
       eyebrow: 'Academic programmes',
       title: 'Learning for every stage',
       text: 'Each pathway is designed to support development, curiosity and readiness for the next step.',
-      notice: 'Age ranges, class levels and learning outcomes are sample placeholders pending confirmation.',
       items: programmes,
     },
     curriculum: {
       eyebrow: 'Curriculum',
       title: 'A thoughtful approach to learning',
-      text: 'Our programmes are designed around a structured curriculum and age-appropriate learning goals. Exact curriculum frameworks, examination affiliations and subject combinations should be confirmed by the school before publication.',
-      notice: 'Curriculum implementation details are intentionally not asserted until officially confirmed.',
+      text: 'Our programmes are designed around a structured curriculum and age-appropriate learning goals.',
       approaches: ['Practical Learning', 'Project-Based Learning', 'Technology-Enabled Learning', 'Individual Support', 'Examination Preparation'],
     },
     subjects: {
@@ -401,7 +396,7 @@ export const siteDefaults: Record<SitePageKey, any> = {
         { name: 'Health & Wellbeing', subjects: ['Physical & Health Education'] },
       ],
       resourceTitle: 'Academic resources',
-      resourceText: 'Library, ICT facilities, laboratories and dedicated study spaces support classroom learning. Facility details are pending confirmation.',
+      resourceText: 'Library, ICT facilities, laboratories and dedicated study spaces support classroom learning.',
     },
     faqs: {
       eyebrow: 'Frequently asked questions',
@@ -426,7 +421,6 @@ export const siteDefaults: Record<SitePageKey, any> = {
       eyebrow: 'Who can apply',
       title: 'Find the right learning pathway',
       text: 'Applications are welcomed for our early years, primary and secondary programmes. Placement depends on age, previous learning and available spaces.',
-      notice: 'Admissions availability and age requirements need confirmation for each session.',
     },
     programmes,
     aside: {
@@ -447,12 +441,11 @@ export const siteDefaults: Record<SitePageKey, any> = {
       eyebrow: 'What to prepare',
       title: 'Entry documents',
       items: ['Birth certificate', 'Recent passport photograph', 'Previous school report', 'Transfer documents, if applicable', 'Medical information'],
-      notice: 'Document requirements may vary by level. Confirm the official list before applying.',
     },
     fees: {
       eyebrow: 'Fees & important dates',
       title: 'Get current information',
-      text: 'Fees, application deadlines, assessment dates and resumption information change by session. We do not publish fee amounts or dates here until they are confirmed.',
+      text: 'Fees, application deadlines, assessment dates and resumption information change by session. Contact the school for current details.',
       ctaLabel: 'Request current details',
       ctaTo: ROUTES.contact,
     },
@@ -478,14 +471,12 @@ export const siteDefaults: Record<SitePageKey, any> = {
       title: 'More than a timetable',
       text: 'Students learn through shared experiences: solving problems together, discovering interests, expressing ideas and caring for their community. We aim to make school a place where every child has room to contribute and grow.',
       image: '/academics.jpeg',
-      notice: 'School-specific schedules and activity details await confirmation.',
     },
     experiences: {
       eyebrow: 'Find your place',
       title: 'Ways to get involved',
       text: 'A balanced school experience includes space for teamwork, creativity and play.',
       items: experiences,
-      notice: 'Activity descriptions and images are illustrative placeholders.',
     },
     support: [
       { eyebrow: 'Boarding life', title: 'A supported home away from home', text: 'Boarding information should explain accommodation, supervision, meals, study routines, activities and welfare. Please contact the school for confirmed details.', ctaLabel: 'Explore accommodation', ctaTo: ROUTES.services },
@@ -507,7 +498,6 @@ export const siteDefaults: Record<SitePageKey, any> = {
       eyebrow: 'Support & opportunities',
       title: 'Services for the school community',
       text: 'Contact the school to confirm availability, schedules, eligibility and costs.',
-      notice: 'Services and features shown are sample placeholders. Confirm which are officially offered before publication.',
     },
     items: services,
     enquiry: {
@@ -529,7 +519,6 @@ export const siteDefaults: Record<SitePageKey, any> = {
       image: 'https://images.unsplash.com/photo-1562774053-701939374585?auto=format&fit=crop&w=1800&q=85',
     },
     categories: ['All', 'Campus', 'Academics', 'Students', 'Sports', 'Cultural', 'Events', 'Staff'],
-    notice: 'Photographs shown are placeholders. Replace with approved school images and captions.',
   },
 
   news: {
@@ -559,14 +548,12 @@ export const siteDefaults: Record<SitePageKey, any> = {
       eyebrow: 'Get in touch',
       title: 'Contact details',
       text: 'Call the Central Admin or School Secretary using the official numbers below.',
-      notice: 'Address, email, opening hours and map location are pending confirmation.',
     },
     form: {
       title: 'Send an enquiry',
       text: 'Choose a topic and share how we can help.',
       submitLabel: 'Send enquiry',
       topics: ['Admissions', 'Catering', 'Coaching', 'Accommodation', 'Portal support', 'General enquiry', 'Other'],
-      notice: 'Form preview only. A secure delivery service must be connected before launch.',
       sentText: 'Demo only: this form is not connected to a message service, so nothing was sent.',
     },
   },

@@ -42,7 +42,6 @@ export const ServicesPage = () => {
               </article>
             ))}
           </div>
-          {page.intro?.notice && <p className="mt-5 text-xs text-muted">{page.intro.notice}</p>}
         </Container>
       </section>
       <section className="bg-brand-50 py-14">

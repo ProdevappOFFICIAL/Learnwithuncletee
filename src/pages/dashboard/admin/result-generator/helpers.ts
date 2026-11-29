@@ -1,5 +1,6 @@
 import { REPORT_CARD_VARIANTS, type ReportSubject } from '@/components/ui/ReportCard';
 import type { StudentRow } from '@/data/dashboard';
+import { admissionNumberOnly } from '@/lib/student';
 import type {
   GeneratedReportCard,
   GeneratedSubject,
@@ -123,7 +124,7 @@ export const blankDraft = (
     session,
     term,
     studentName: student?.user_name ?? '',
-    admissionNumber: profile?.studentCode ?? '',
+    admissionNumber: admissionNumberOnly(profile?.studentCode),
     className: profile?.className ?? '',
     photoUrl: profile?.photoUrl ?? student?.img ?? '',
     attendanceFrom: range.from,
@@ -152,7 +153,7 @@ export const cardToDraft = (card: GeneratedReportCard): ReportCardDraft => {
     session: card.session,
     term: card.term,
     studentName: card.studentName,
-    admissionNumber: card.admissionNumber,
+    admissionNumber: admissionNumberOnly(card.admissionNumber),
     className: card.className,
     photoUrl: card.photoUrl,
     present: card.present ?? undefined,
@@ -178,7 +179,7 @@ export const draftPayload = (draft: ReportCardDraft) => ({
   session: draft.session,
   term: draft.term,
   studentName: draft.studentName,
-  admissionNumber: draft.admissionNumber,
+  admissionNumber: admissionNumberOnly(draft.admissionNumber),
   className: draft.className,
   photoUrl: draft.photoUrl,
   present: draft.present ?? null,

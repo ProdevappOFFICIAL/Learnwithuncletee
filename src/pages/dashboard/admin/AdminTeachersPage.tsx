@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, Modal, PageHeader, Pill, TableWrap, Td, Th } from '@/components/dashboard/DashboardUI';
 import { useResource } from '@/context/AuthContext';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
+import { staffCodeOnly } from '@/lib/student';
 import { UploadButton } from '@/lib/uploadthing';
 import type { CourseAssignmentItem, StaffRow, StatusAssignmentItem } from '@/data/dashboard';
 import { BookOpen, BadgeCheck, Pencil, Plus, Trash2 } from 'lucide-react';
@@ -282,7 +283,7 @@ export const AdminTeachersPage = () => {
                   return (
                     <tr key={s.id}>
                       <Td><StaffPicture row={s} /></Td>
-                      <Td><span className="font-bold">{s.user_name}</span><span className="block text-xs text-muted">{s.user_email}{s.teacher ? ` - ${s.teacher.staffCode}` : ''}</span></Td>
+                      <Td><span className="font-bold">{s.user_name}</span><span className="block text-xs text-muted">{s.user_email}{s.teacher ? ` - ${staffCodeOnly(s.teacher.staffCode)}` : ''}</span></Td>
                       <Td>
                         <span className="flex flex-wrap items-center gap-1.5">
                           <Pill tone="ink">{s.role}</Pill>

@@ -22,7 +22,6 @@ export const StudentLifePage = () => {
             <SiteText path="student-life.intro.eyebrow" value={page.intro?.eyebrow} as="p" className="text-xs font-bold uppercase tracking-widest text-brand-700" />
             <SiteText path="student-life.intro.title" value={page.intro?.title} as="h2" className="mt-3 text-3xl font-extrabold" />
             <SiteText path="student-life.intro.text" value={page.intro?.text} as="p" className="mt-4 leading-relaxed text-muted" multiline />
-            {page.intro?.notice && <p className="mt-5 text-xs text-muted">{page.intro.notice}</p>}
           </div>
           <SiteImage path="student-life.intro.image" src={page.intro?.image} alt="Students in a classroom" className="aspect-[4/3] w-full object-cover" />
         </Container>
@@ -45,7 +44,6 @@ export const StudentLifePage = () => {
               </article>
             ))}
           </div>
-          {page.experiences?.notice && <p className="mt-5 text-xs text-muted">{page.experiences.notice}</p>}
         </Container>
       </section>
       <section className="py-16 sm:py-20">

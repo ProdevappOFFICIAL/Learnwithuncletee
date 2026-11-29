@@ -41,7 +41,6 @@ export const AcademicsPage = () => {
               </article>
             ))}
           </div>
-          {page.programmesIntro?.notice && <p className="mt-5 text-xs text-muted">{page.programmesIntro.notice}</p>}
         </Container>
       </section>
       <section className="bg-brand-50 py-16 sm:py-20">
@@ -50,7 +49,6 @@ export const AcademicsPage = () => {
             <SiteText path="academics.curriculum.eyebrow" value={page.curriculum?.eyebrow} as="p" className="text-xs font-bold uppercase tracking-widest text-brand-700" />
             <SiteText path="academics.curriculum.title" value={page.curriculum?.title} as="h2" className="mt-3 text-3xl font-extrabold" />
             <SiteText path="academics.curriculum.text" value={page.curriculum?.text} as="p" className="mt-4 leading-relaxed text-muted" multiline />
-            {page.curriculum?.notice && <p className="mt-5 text-xs text-muted">{page.curriculum.notice}</p>}
           </div>
           <div className="grid gap-px bg-line sm:grid-cols-2">
             {(page.curriculum?.approaches ?? []).map((item: string, index: number) => (

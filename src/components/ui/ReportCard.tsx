@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from "react";
 import { LoaderCircle, Redo2, Sparkles, Undo2 } from "lucide-react";
 import { gradeBandFor, type GradingScale } from "@/lib/academic";
 import { apiPost } from "@/lib/api";
+import { admissionNumberOnly } from "@/lib/student";
 
 /* -------------------------------------------------------------------------- */
 /*  Types                                                                     */
@@ -344,7 +345,7 @@ export default function ReportCard({
     const fieldValue = (field: string): string => {
         const textFields: Record<string, string | undefined> = {
             studentName,
-            admissionNumber,
+            admissionNumber: admissionNumberOnly(admissionNumber),
             className,
             classTeacherRemark,
             principalComment,
@@ -657,7 +658,7 @@ export default function ReportCard({
                             className={`${td} px-[6px] align-top ${cellClass("admissionNumber")}`}
                             {...cellProps("admissionNumber")}
                         >
-                            {admissionNumber}
+                            {admissionNumberOnly(admissionNumber)}
                         </td>
                         <td
                             className={`${td} px-[6px] align-top ${cellClass("className")}`}

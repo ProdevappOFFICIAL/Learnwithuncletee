@@ -140,6 +140,9 @@ export const AccountDialog = ({ open, onClose }: { open: boolean; onClose: () =>
     setSecurityMsg(null);
     try {
       await apiPut('/users/profile/change-password', { currentPassword, newPassword, signOutOthers });
+      // Refresh the cached profile so the cleaned admission number (legacy
+      // `ID | password` values are stripped by the API) shows immediately.
+      await refresh().catch(() => {});
       setSecurityMsg('Password changed successfully.');
       setCurrentPassword('');
       setNewPassword('');

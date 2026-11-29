@@ -1,7 +1,6 @@
 import { Layout } from '@/components/layout/Layout';
 import { Container } from '@/components/ui/Container';
 import { PageHero } from '@/components/ui/PageHero';
-import { SampleNotice } from '@/components/ui/SampleNotice';
 import { ROUTES } from '@/routes/paths';
 import { ChevronRight } from 'lucide-react';
 import { SiteIcon, SiteImage, SiteLink, SiteText, useSiteLeadership, useSitePage } from '@/site/SiteContent';
@@ -43,11 +42,6 @@ export const AboutPage = () => {
             {(about.story?.paragraphs ?? []).map((paragraph: string, index: number) => (
               <SiteText key={index} path={`about.story.paragraphs.${index}`} value={paragraph} as="p" className="mt-5 leading-relaxed text-muted" multiline />
             ))}
-            {about.story?.notice && (
-              <div className="mt-6">
-                <SampleNotice>{about.story.notice}</SampleNotice>
-              </div>
-            )}
           </div>
           <SiteImage path="about.story.image" src={about.story?.image} alt="Students learning in a classroom" className="aspect-[4/3] w-full rounded-3xl object-cover" />
         </Container>
@@ -76,7 +70,6 @@ export const AboutPage = () => {
               </div>
             ))}
           </div>
-          {about.values?.notice && <div className="mt-5"><SampleNotice>{about.values.notice}</SampleNotice></div>}
         </Container>
       </section>
       <section className="bg-cream py-16 sm:py-20">

@@ -33,7 +33,6 @@ export const AdmissionsPage = () => {
                 </div>
               ))}
             </div>
-            {page.intro?.notice && <p className="mt-5 text-xs text-muted">{page.intro.notice}</p>}
           </div>
           <aside className="bg-brand-900 p-7 text-white">
             <SiteText path="admissions.aside.eyebrow" value={page.aside?.eyebrow} as="p" className="text-xs font-bold uppercase tracking-widest text-lime-accent" />
@@ -78,7 +77,6 @@ export const AdmissionsPage = () => {
                 </li>
               ))}
             </ul>
-            {page.documents?.notice && <p className="mt-5 text-xs text-muted">{page.documents.notice}</p>}
           </div>
           <div className="bg-brand-50 p-7">
             <SiteText path="admissions.fees.eyebrow" value={page.fees?.eyebrow} as="p" className="text-xs font-bold uppercase tracking-widest text-brand-700" />

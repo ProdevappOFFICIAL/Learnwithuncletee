@@ -16,6 +16,7 @@ import {
 } from '@/components/dashboard/DashboardUI';
 import { useResource } from '@/context/AuthContext';
 import { API_BASE, apiDelete, apiGet, apiPost, tokenStore } from '@/lib/api';
+import { admissionNumberOnly } from '@/lib/student';
 import { usePagedList } from '@/lib/pagedQuery';
 import type { ClassItem } from '@/data/dashboard';
 import { Download, LogIn, LogOut, Undo2 } from 'lucide-react';
@@ -415,7 +416,7 @@ export const AdminAttendancePage = () => {
                           <PersonPhoto row={r} />
                           <span>
                             <span className="block font-bold">{r.user_name}</span>
-                            <span className="block text-xs text-muted">{r.student?.studentCode ?? r.teacher?.staffCode ?? r.user_email}</span>
+                            <span className="block text-xs text-muted">{admissionNumberOnly(r.student?.studentCode || r.teacher?.staffCode || r.user_email)}</span>
                           </span>
                         </span>
                       </Td>

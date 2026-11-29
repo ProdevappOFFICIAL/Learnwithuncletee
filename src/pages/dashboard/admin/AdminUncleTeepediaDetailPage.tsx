@@ -499,7 +499,12 @@ const HostController = ({ sessionId }: { sessionId: string }) => {
     }
     try {
       if (socketHandle?.socket?.connected) {
-        await emitAck(socketHandle.socket, event, { ...payload, requestId: requestId() });
+        const response = await emitAck<{ state?: UncleTeepediaLiveState }>(
+          socketHandle.socket,
+          event,
+          { ...payload, requestId: requestId() },
+        );
+        if (response.state) setHostStateCache(client, sessionId, response.state);
       } else {
         await apiPost(path, payload);
         await hostQuery.refetch();
@@ -749,7 +754,9 @@ const HostController = ({ sessionId }: { sessionId: string }) => {
                   </Pill>
                 </div>
                 <p className="mt-2 text-xs font-semibold uppercase tracking-widest text-muted">
-                  Question {(participant.questionIndex ?? 0) + 1} / {participant.totalQuestions ?? 0}
+                  Question{' '}
+                  {Math.min((participant.questionIndex ?? 0) + 1, participant.totalQuestions ?? 0)}{' '}
+                  / {participant.totalQuestions ?? 0}
                 </p>
                 <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm text-ink">
                   {participant.currentQuestion?.question ?? 'All questions answered'}

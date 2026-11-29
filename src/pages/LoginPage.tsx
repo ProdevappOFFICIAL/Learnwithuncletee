@@ -134,7 +134,6 @@ export const LoginPage = () => {
           <p className="text-xs font-bold uppercase tracking-[.18em] text-lime-accent">School portal</p>
           <h1 className="mt-4 text-4xl font-extrabold sm:text-5xl">Your school day, connected.</h1>
           <p className="mt-4 max-w-lg leading-relaxed text-white/80">Access the school portal for student, parent, teacher and staff accounts.</p>
-          <p className="mt-5 text-xs text-white/60">Sample background image. Replace with an approved school photograph.</p>
         </div>
       </section>
 

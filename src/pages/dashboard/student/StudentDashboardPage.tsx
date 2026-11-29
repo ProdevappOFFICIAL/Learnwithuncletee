@@ -3,6 +3,7 @@ import { ROUTES } from '@/routes/paths';
 import { useAuth, useResource } from '@/context/AuthContext';
 import { BannerCard, Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pill, StatTile } from '@/components/dashboard/DashboardUI';
 import { activeConduct, useMyConduct } from './StudentConductPage';
+import { admissionNumberOnly } from '@/lib/student';
 import { ShieldAlert } from 'lucide-react';
 
 interface StudentOverview {
@@ -48,7 +49,7 @@ export const StudentDashboardPage = () => {
           <BannerCard
             eyebrow="First term · 2026/27"
             title="Your school day, connected."
-            text={`${data.profile?.className ?? 'Your class'} · ${data.profile?.studentCode ?? ''} · Keep up the excellent work!`}
+            text={`${data.profile?.className ?? 'Your class'} · ${admissionNumberOnly(data.profile?.studentCode)} · Keep up the excellent work!`}
             image="/school.JPG"
           />
 

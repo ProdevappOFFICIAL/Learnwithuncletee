@@ -3,7 +3,7 @@ import { Layout } from '@/components/layout/Layout';
 import { Container } from '@/components/ui/Container';
 import { PageHero } from '@/components/ui/PageHero';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { SiteText, useSiteGallery, useSitePage } from '@/site/SiteContent';
+import { useSiteGallery, useSitePage } from '@/site/SiteContent';
 import { galleryImages as fallbackImages } from '@/data/gallery';
 
 interface GalleryImageItem {
@@ -81,7 +81,6 @@ export const GalleryPage = () => {
               </button>
             ))}
           </div>
-          <SiteText path="gallery.notice" value={page.notice} as="p" className="mt-5 text-xs text-muted" multiline />
         </Container>
       </section>
       {activeImage && (

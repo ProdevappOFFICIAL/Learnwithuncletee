@@ -360,7 +360,10 @@ export const UncleTeepediaWatchPage = () => {
                             {onSeat
                               ? 'On the hot seat'
                               : isSharedLive
-                                ? `Question ${((participant as any).questionIndex ?? 0) + 1}`
+                                ? `Question ${Math.min(
+                                    ((participant as any).questionIndex ?? 0) + 1,
+                                    (participant as any).totalQuestions ?? 0,
+                                  )}`
                                 : participant.status.toLowerCase()}
                           </p>
                           {isSharedLive && (participant as any).currentQuestion?.question && (

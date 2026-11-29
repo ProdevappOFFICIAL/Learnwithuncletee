@@ -7,6 +7,7 @@ import { memberNav, roleMeta, type DashboardNavItem, type DashboardRole } from '
 import { siteInfo } from '@/data/content';
 import { avatarOf, useAuth } from '@/context/AuthContext';
 import { apiGet } from '@/lib/api';
+import { admissionNumberOnly, staffCodeOnly } from '@/lib/student';
 import { NotificationDrawer, readSeen, type FeedItem } from './NotificationDrawer';
 import { AccountDialog } from './AccountDialog';
 import { AccountSwitcherDialog } from './AccountSwitcherDialog';
@@ -317,11 +318,11 @@ export const DashboardLayout = ({ role, nav }: Props) => {
   const displayName = user?.user_name ?? meta.title;
   const detail =
     user?.role === 'STUDENT' && user.student
-      ? `${user.student.className} · ${user.student.studentCode}`
+      ? `${user.student.className} · ${admissionNumberOnly(user.student.studentCode)}`
       : user?.role === 'TEACHER' && user.teacher
-        ? `${user.teacher.department ?? 'Teacher'} · ${user.teacher.staffCode}`
+        ? `${user.teacher.department ?? 'Teacher'} · ${staffCodeOnly(user.teacher.staffCode)}`
         : user?.admin
-          ? `${user.admin.department ?? user.role} · ${user.admin.staffCode}`
+          ? `${user.admin.department ?? user.role} · ${staffCodeOnly(user.admin.staffCode)}`
           : (user?.role ?? 'Guest');
   const initials = user ? initialsOf(user.user_name) : meta.title.slice(0, 2).toUpperCase();
   const avatar = avatarOf(user);
