@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, Modal, PageHeader, Pill, TableWrap, Td, Th } from '@/components/dashboard/DashboardUI';
+import { PasswordCell } from '@/components/dashboard/PasswordCell';
 import StudentIDCard from '@/components/ui/StudentIDCard';
 import { useAuth, useResource } from '@/context/AuthContext';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
@@ -461,7 +462,12 @@ export const AdminStudentsPage = () => {
           active: form.active,
           photoUrl: form.photoUrl || null,
         });
-        setNotice(`"${form.user_name.trim()}" updated.`);
+        if (form.password.trim()) {
+          await apiPost(`/users/${editing.id}/password`, { password: form.password.trim() });
+          setNotice(`"${form.user_name.trim()}" updated and password changed.`);
+        } else {
+          setNotice(`"${form.user_name.trim()}" updated.`);
+        }
       } else {
         const res = await apiPost<{ login: { email: string; password: string }; profile: { studentCode: string } }>('/students', {
           user_name: form.user_name.trim(),
@@ -555,13 +561,14 @@ export const AdminStudentsPage = () => {
         ) : (
           <>
             <TableWrap>
-              <table className={`w-full min-w-[1080px] text-left text-sm transition-opacity ${list.isFetching ? 'opacity-60' : ''}`}>
-                <thead><tr><Th>Photo</Th><Th>Pupil</Th><Th>Class</Th><Th>Combination</Th><Th>Results</Th><Th>Discipline</Th><Th>ID Card</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
+              <table className={`w-full min-w-[1160px] text-left text-sm transition-opacity ${list.isFetching ? 'opacity-60' : ''}`}>
+                <thead><tr><Th>Photo</Th><Th>Pupil</Th><Th>Password</Th><Th>Class</Th><Th>Combination</Th><Th>Results</Th><Th>Discipline</Th><Th>ID Card</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id}>
                       <Td><PupilPhoto row={r} /></Td>
                       <Td><span className="font-bold">{r.user_name}</span><span className="block text-xs text-muted">{admissionNumberOnly(r.student?.studentCode) || r.user_email}</span></Td>
+                      <Td><PasswordCell value={r.password_text} /></Td>
                       <Td>{r.student?.className ?? '—'}</Td>
                       <Td className="text-muted">{r.student?.combination?.name ?? '—'}</Td>
                       <Td>
@@ -639,11 +646,21 @@ export const AdminStudentsPage = () => {
               className="mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500 disabled:bg-cream disabled:text-muted"
             />
           </label>
-          {!editing && (
-            <label className="block text-sm font-semibold">Password (optional — auto-generated if blank)
-              <input type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Auto-generate" className="mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500" />
-            </label>
-          )}
+          <label className="block text-sm font-semibold">
+            {editing ? 'Set new password (leave blank to keep current)' : 'Password (optional — auto-generated if blank)'}
+            <input
+              type="text"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder={editing ? 'Leave blank to keep current' : 'Auto-generate'}
+              className="mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500"
+            />
+            {editing?.password_text && (
+              <span className="mt-1 block text-xs text-muted">
+                Current password: <b className="font-mono">{editing.password_text}</b>
+              </span>
+            )}
+          </label>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-sm font-semibold">Grade (class)
               <select required value={form.classId} onChange={(e) => setForm({ ...form, classId: e.target.value })} className="mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm">
@@ -716,7 +733,7 @@ export const AdminStudentsPage = () => {
         </form>
       </Modal>
       {created && (
-        <Card className="hidden border-lime-accent p-4 text-sm" >
+        <Card className="border-lime-accent p-4 text-sm">
           <p className="font-extrabold text-brand-800">Last created login (copy before leaving):</p>
           <ul className="mt-2 space-y-1 font-mono text-[13px]">
             <li>Email: <b>{created.email}</b></li>

@@ -673,6 +673,8 @@ export interface StudentRow {
   active: boolean;
   img?: string | null;
   classId?: string | null;
+  /** Admin-only current password (visible on the Students directory). */
+  password_text?: string | null;
   class?: { id: string; name: string } | null;
   student?: {
     studentCode: string;
@@ -722,6 +724,8 @@ export interface StaffRow {
   role: string;
   active: boolean;
   img?: string | null;
+  /** Admin-only current password (visible on the Teachers directory). */
+  password_text?: string | null;
   teacher?: {
     staffCode: string;
     department?: string;

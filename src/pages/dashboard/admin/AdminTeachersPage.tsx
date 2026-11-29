@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, Modal, PageHeader, Pill, TableWrap, Td, Th } from '@/components/dashboard/DashboardUI';
+import { PasswordCell } from '@/components/dashboard/PasswordCell';
 import { useResource } from '@/context/AuthContext';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { staffCodeOnly } from '@/lib/student';
@@ -151,7 +152,12 @@ export const AdminTeachersPage = () => {
           user_name: form.user_name.trim(),
           active: form.active,
         });
-        setNotice(`"${form.user_name.trim()}" updated.`);
+        if (form.password.trim()) {
+          await apiPost(`/users/${editing.id}/password`, { password: form.password.trim() });
+          setNotice(`"${form.user_name.trim()}" updated and password changed.`);
+        } else {
+          setNotice(`"${form.user_name.trim()}" updated.`);
+        }
       } else {
         const res = await apiPost<{ login: { email: string; password: string }; profile: { staffCode: string } }>('/staff', {
           user_name: form.user_name.trim(),
@@ -275,8 +281,8 @@ export const AdminTeachersPage = () => {
         ) : (
           <>
           <TableWrap>
-            <table className={`w-full min-w-[1040px] text-left text-sm transition-opacity ${list.isFetching ? 'opacity-60' : ''}`}>
-              <thead><tr><Th>Picture</Th><Th>Staff</Th><Th>Role</Th><Th>Assigned courses</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
+            <table className={`w-full min-w-[1120px] text-left text-sm transition-opacity ${list.isFetching ? 'opacity-60' : ''}`}>
+              <thead><tr><Th>Picture</Th><Th>Staff</Th><Th>Password</Th><Th>Role</Th><Th>Assigned courses</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
               <tbody>
                 {data.map((s) => {
                   const courses = coursesByTeacher(s.id);
@@ -284,6 +290,7 @@ export const AdminTeachersPage = () => {
                     <tr key={s.id}>
                       <Td><StaffPicture row={s} /></Td>
                       <Td><span className="font-bold">{s.user_name}</span><span className="block text-xs text-muted">{s.user_email}{s.teacher ? ` - ${staffCodeOnly(s.teacher.staffCode)}` : ''}</span></Td>
+                      <Td><PasswordCell value={s.password_text} /></Td>
                       <Td>
                         <span className="flex flex-wrap items-center gap-1.5">
                           <Pill tone="ink">{s.role}</Pill>
@@ -374,11 +381,23 @@ export const AdminTeachersPage = () => {
               className="mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500 disabled:bg-cream disabled:text-muted"
             />
           </label>
+          <label className="block text-sm font-semibold">
+            {editing ? 'Set new password (leave blank to keep current)' : 'Password (optional - auto-generated if blank)'}
+            <input
+              type="text"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder={editing ? 'Leave blank to keep current' : 'Auto-generate'}
+              className="mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500"
+            />
+            {editing?.password_text && (
+              <span className="mt-1 block text-xs text-muted">
+                Current password: <b className="font-mono">{editing.password_text}</b>
+              </span>
+            )}
+          </label>
           {!editing && (
             <>
-              <label className="block text-sm font-semibold">Password (optional - auto-generated if blank)
-                <input type="text" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Auto-generate" className="mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500" />
-              </label>
               <div className="flex items-center gap-3">
                 {form.photoUrl ? (
                   <img src={form.photoUrl} alt="Avatar preview" className="h-11 w-11 rounded-full border border-line object-cover" />

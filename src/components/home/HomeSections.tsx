@@ -64,6 +64,9 @@ export const WelcomeSection = () => {
           <SiteImage path="home.welcome.image" src={welcome.image} alt="School building" className="aspect-[4/3] w-full border-8 border-lime-accent object-cover" />
           <div className="absolute -bottom-5 left-4 max-w-xs border-l-4 border-lime-accent bg-white p-5 shadow-lg sm:left-8">
             <SiteText path="home.welcome.caption" value={welcome.caption} as="p" className="text-lg font-bold text-brand-800" />
+            {welcome.captionText ? (
+              <SiteText path="home.welcome.captionText" value={welcome.captionText} as="p" className="mt-2 text-xs text-muted" />
+            ) : null}
           </div>
         </div>
       </Container>
