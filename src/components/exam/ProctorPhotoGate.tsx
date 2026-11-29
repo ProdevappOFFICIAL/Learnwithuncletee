@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, RefreshCw, ShieldCheck, UploadCloud, XCircle } from 'lucide-react';
-import { apiPost } from '@/lib/api';
+import { apiPost, tokenStore } from '@/lib/api';
 import { useAppUploadThing } from '@/lib/uploadthing';
 
 type GatePhase = 'ready' | 'live' | 'review' | 'uploading' | 'done' | 'error';
@@ -28,6 +28,10 @@ export const ProctorPhotoGate = ({
   const [cameraReady, setCameraReady] = useState(false);
 
   const { startUpload } = useAppUploadThing('proctorPhotoUploader' as any, {
+    headers: () => {
+      const token = tokenStore.get();
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    },
     onClientUploadComplete: () => {},
     onUploadError: (uploadError: any) => {
       setError(uploadError?.message ?? 'Upload failed');
@@ -92,10 +96,13 @@ export const ProctorPhotoGate = ({
       const file = new File([blob], `proctor-${sessionId}.jpg`, { type: 'image/jpeg' });
       const uploaded = (await startUpload([file])) as any[] | undefined;
       const fileInfo = uploaded?.[0];
-      if (!fileInfo?.ufsUrl) throw new Error('The photo upload did not return a file URL.');
+      const fileUrl = fileInfo?.ufsUrl ?? fileInfo?.url ?? fileInfo?.serverData?.url;
+      if (!fileUrl || !/^https?:\/\//i.test(String(fileUrl))) {
+        throw new Error('The photo upload did not return a file URL.');
+      }
       await apiPost(`/exam-sessions/online/${sessionId}/photo`, {
-        url: fileInfo.ufsUrl,
-        key: fileInfo.key ?? null,
+        url: fileUrl,
+        key: fileInfo?.key ?? fileInfo?.serverData?.key ?? null,
         source: 'WEBCAM',
       });
       setPhase('done');
