@@ -29,6 +29,7 @@ interface SessionRow {
   deployment?: { id: string; code: string } | null;
   session?: string | null;
   term?: string | null;
+  attemptNo?: number;
   clientEnvironment?: 'WEB' | 'DESKTOP';
   proctorPhotoStatus?: string;
   proctorPhotoUrl?: string | null;
@@ -189,7 +190,7 @@ export const AdminSessionOnline = () => {
                           </span>
                         )}
                       </Td>
-                      <Td>{r.exam?.exam_name ?? '—'}</Td>
+                      <Td>{r.exam?.exam_name ?? '—'}{r.attemptNo && r.attemptNo > 1 ? <span className="block text-xs text-muted">Attempt {r.attemptNo}</span> : null}</Td>
                       <Td className="text-muted text-xs">{r.session || '—'}{r.term ? ` · ${r.term}` : ''}</Td>
                       <Td className="text-muted">{r.user?.class?.name ?? '—'}</Td>
                       <Td>

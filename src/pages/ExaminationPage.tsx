@@ -25,6 +25,22 @@ export interface ExamQuestion {
   incorrect_answers?: string[];
 }
 
+export interface OnlinePublicSettings {
+  questionsPerSubject: number | null;
+  timeLimitMinutes: number | null;
+  passMark: number | null;
+  showScoreImmediately: boolean;
+  showCorrectAnswers: boolean;
+  allowRetake: boolean;
+  maxAttempts: number;
+  allowCalculator: boolean;
+  instructions: string | null;
+  opensAt: string | null;
+  closesAt: string | null;
+  graceMinutes: number;
+  negativeMarking: number;
+}
+
 export interface LiveExam {
   code: string;
   exam: {
@@ -34,6 +50,7 @@ export interface LiveExam {
     class?: { id: string; name: string } | null;
     _count?: { questions: number };
   };
+  settings?: OnlinePublicSettings | null;
 }
 
 interface ExamSecurityPolicy {
@@ -49,6 +66,7 @@ interface ExamSecurityPolicy {
 interface ExamPolicyResponse {
   deployment: { id: string; code: string; examId: string; mode: string };
   exam: { id: string; exam_name: string; minutes: number };
+  settings?: OnlinePublicSettings | null;
   environment: 'WEB' | 'DESKTOP';
   desktopVerified: boolean;
   securityProfile: { id: string; name: string } | null;
@@ -58,6 +76,9 @@ interface ExamPolicyResponse {
 
 interface OnlineSessionStart {
   id: string;
+  attemptNo?: number;
+  startedAt?: string | null;
+  timeLeft?: number | null;
   proctorPhotoStatus?: 'NOT_REQUIRED' | 'PENDING' | 'CAPTURED' | 'VERIFIED' | 'REJECTED';
   proctorPhotoUrl?: string | null;
   clientEnvironment?: 'WEB' | 'DESKTOP';
@@ -69,9 +90,31 @@ interface QuestionFeed {
   subjects: Array<{ id: string; name: string }>;
   gate: { className: string; combinationName: string | null } | null;
   deployment?: { id: string; code: string; securityProfileId: string | null };
+  attempt?: { id: string; attemptNo: number } | null;
+  settings?: OnlinePublicSettings | null;
   environment?: 'WEB' | 'DESKTOP';
   security?: ExamSecurityPolicy;
 }
+
+interface ReviewQuestion {
+  questionId: string;
+  questionText: string;
+  studentAnswer: string | null;
+  correctAnswer: string;
+  isCorrect: boolean;
+}
+
+interface ReviewPayload {
+  questionDetail: ReviewQuestion[];
+}
+
+const plainText = (value: string) => {
+  try {
+    return new DOMParser().parseFromString(value, 'text/html').body.textContent || value;
+  } catch {
+    return value;
+  }
+};
 
 type Phase = 'loading' | 'unavailable' | 'login' | 'photo' | 'done';
 
@@ -87,9 +130,12 @@ export const ExaminationPage = () => {
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [exam, setExam] = useState<LiveExam['exam'] | null>(null);
+  const [settings, setSettings] = useState<OnlinePublicSettings | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [photoSessionId, setPhotoSessionId] = useState<string | null>(null);
+  const [photoStartedAt, setPhotoStartedAt] = useState<string | null>(null);
+  const [photoAttemptNo, setPhotoAttemptNo] = useState<number>(1);
   const [photoExamName, setPhotoExamName] = useState('');
   const [sittingUser, setSittingUser] = useState<{ id: string; user_name: string } | null>(null);
   const [sittingPolicy, setSittingPolicy] = useState<ExamPolicyResponse | null>(null);
@@ -99,10 +145,23 @@ export const ExaminationPage = () => {
   const [password, setPassword] = useState('');
 
   // result shown after redirect-back from exam room (via sessionStorage)
-  const [result] = useState<{ attempted: number; total: number } | null>(() => {
+  const [result] = useState<{
+    attempted: number;
+    total: number;
+    score?: number | null;
+    passMark?: number | null;
+  } | null>(() => {
     try {
       const raw = sessionStorage.getItem(`exam_result_${code}`);
       if (raw) { sessionStorage.removeItem(`exam_result_${code}`); return JSON.parse(raw); }
+    } catch { /* ignore */ }
+    return null;
+  });
+
+  const [review] = useState<ReviewPayload | null>(() => {
+    try {
+      const raw = sessionStorage.getItem(`exam_review_${code}`);
+      if (raw) { sessionStorage.removeItem(`exam_review_${code}`); return JSON.parse(raw); }
     } catch { /* ignore */ }
     return null;
   });
@@ -115,6 +174,7 @@ export const ExaminationPage = () => {
       .then((res) => {
         if (cancelled) return;
         setExam(res.data.exam);
+        setSettings(res.data.settings ?? null);
         setPhase(result ? 'done' : 'login');
       })
       .catch((e: any) => {
@@ -139,6 +199,8 @@ export const ExaminationPage = () => {
     me: { id: string; user_name: string },
     policyData: ExamPolicyResponse,
     startedSessionId?: string | null,
+    startedAtIso?: string | null,
+    startedAttemptNo?: number,
   ) => {
     if (!exam) return;
     if (policyData.environment === 'WEB' && !policyData.policy.allowExternalBrowser) {
@@ -186,37 +248,33 @@ export const ExaminationPage = () => {
         subjects: feed.data.subjects,
         gate: feed.data.gate,
         userId: me.id,
-        startedAt: Date.now(),
+        startedAt: startedAtIso ? new Date(startedAtIso).getTime() : Date.now(),
         sessionId: startedSessionId,
+        settings: feed.data.settings ?? policyData.settings ?? null,
+        attempt: feed.data.attempt ?? (startedAttemptNo ? { id: startedSessionId, attemptNo: startedAttemptNo } : null),
         environment: policyData.environment,
         security: policyData.policy,
       }),
     );
+    // A retake must not inherit the previous attempt's picked/typed answers.
+    const attemptKey = `exam_session_${code}:attempt`;
+    const attemptNo = String(feed.data.attempt?.attemptNo ?? 1);
+    if (sessionStorage.getItem(attemptKey) !== attemptNo) {
+      sessionStorage.removeItem(`exam_session_${code}:progress`);
+      sessionStorage.setItem(attemptKey, attemptNo);
+    }
     window.location.href = ROUTES.examinationRoom.replace(':code', code);
   };
 
   const beginSitting = async (me: { id: string; user_name: string }) => {
     if (!exam) return;
-    // Submission lock: a locked online row means this pupil already
-    // participated — block re-entry until the admin flips the switch off.
-    const lockCheck = await apiGet<Array<{ submitted?: boolean }>>('/results', {
-      userId: me.id,
-      examId: exam.id,
-      limit: 1,
-    });
-    if ((lockCheck.data ?? []).some((r) => r.submitted === true)) {
-      setError(
-        `You have already participated in ${exam.exam_name} — you can't log in again until the admin re-opens it. Contact your teacher.`,
-      );
-      return;
-    }
-
     const policyResponse = await apiGet<ExamPolicyResponse>(
       `/exam-deployments/by-code/${code}/policy`,
     );
     const policyData = policyResponse.data;
     setSittingUser(me);
     setSittingPolicy(policyData);
+    setSettings(policyData.settings ?? null);
 
     if (policyData.environment === 'WEB' && !policyData.policy.allowExternalBrowser) {
       setError('This examination must be opened in the Learning with Uncle T Browser.');
@@ -241,6 +299,8 @@ export const ExaminationPage = () => {
     });
 
     const photoReady = ['CAPTURED', 'VERIFIED'].includes(String(started.data.proctorPhotoStatus));
+    setPhotoStartedAt(started.data.startedAt ?? null);
+    setPhotoAttemptNo(started.data.attemptNo ?? 1);
     if (policyData.policy.photoRequired && !photoReady) {
       setPhotoSessionId(started.data.id);
       setPhotoExamName(exam.exam_name);
@@ -248,13 +308,13 @@ export const ExaminationPage = () => {
       return;
     }
 
-    await loadQuestionsAndOpen(me, policyData, started.data.id);
+    await loadQuestionsAndOpen(me, policyData, started.data.id, started.data.startedAt, started.data.attemptNo);
   };
 
   const finishPhotoGate = async () => {
     if (!sittingUser || !sittingPolicy) return;
     try {
-      await loadQuestionsAndOpen(sittingUser, sittingPolicy, photoSessionId);
+      await loadQuestionsAndOpen(sittingUser, sittingPolicy, photoSessionId, photoStartedAt, photoAttemptNo);
     } catch (err: any) {
       setError(err?.message ?? 'Could not open the examination.');
       setPhase('login');
@@ -347,6 +407,19 @@ export const ExaminationPage = () => {
             {exam && phase !== 'done' && (
               <p className="mt-5 inline-flex items-center gap-2 rounded bg-white/10 px-4 py-2 font-mono text-sm font-bold tracking-widest text-lime-accent">
                 CODE: {code.toUpperCase()}
+              </p>
+            )}
+            {settings?.instructions && phase !== 'done' && (
+              <div className="mt-5 max-w-lg whitespace-pre-line rounded border border-white/20 bg-white/10 p-4 text-sm leading-relaxed text-white/85">
+                {settings.instructions}
+              </div>
+            )}
+            {settings && phase !== 'done' && (
+              <p className="mt-3 text-xs text-white/60">
+                {settings.allowRetake
+                  ? `Up to ${settings.maxAttempts} attempts allowed`
+                  : 'One attempt per pupil'}
+                {settings.timeLimitMinutes ? ` · ${settings.timeLimitMinutes} minutes` : ''}
               </p>
             )}
           </div>
@@ -479,9 +552,43 @@ export const ExaminationPage = () => {
                   </span>
                   <p className="mt-6 text-xs font-bold uppercase tracking-widest text-brand-700">Examination complete</p>
                   <h2 className="mt-3 text-3xl font-extrabold">Submitted!</h2>
-                  <p className="mt-3 text-sm leading-relaxed text-muted">
-                    You attempted {result.attempted} of {result.total} questions. Your score is hidden — the school will release results.
-                  </p>
+                  {result.score != null ? (
+                    <>
+                      <p className="mt-4 text-5xl font-extrabold text-brand-800">{Math.round(result.score)}%</p>
+                      {result.passMark != null && (
+                        <p className={`mt-2 text-sm font-bold ${result.score >= result.passMark ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          {result.score >= result.passMark ? 'Passed' : 'Below pass mark'} · pass mark {result.passMark}%
+                        </p>
+                      )}
+                      <p className="mt-3 text-sm leading-relaxed text-muted">
+                        You attempted {result.attempted} of {result.total} questions.
+                      </p>
+                    </>
+                  ) : (
+                    <p className="mt-3 text-sm leading-relaxed text-muted">
+                      You attempted {result.attempted} of {result.total} questions. Your score is hidden — the school will release results.
+                    </p>
+                  )}
+                  {review && review.questionDetail.length > 0 && (
+                    <details className="mt-6 rounded border border-line bg-white p-4 text-left">
+                      <summary className="cursor-pointer text-sm font-bold text-brand-700">
+                        Review answers ({review.questionDetail.length})
+                      </summary>
+                      <ul className="mt-3 space-y-3">
+                        {review.questionDetail.map((question, index) => (
+                          <li key={question.questionId} className="border-t border-line pt-3 text-sm">
+                            <p className="font-semibold">{index + 1}. {plainText(question.questionText)}</p>
+                            <p className={question.isCorrect ? 'mt-1 text-emerald-700' : 'mt-1 text-rose-700'}>
+                              Your answer: {question.studentAnswer ?? <em>No answer</em>}
+                            </p>
+                            {!question.isCorrect && (
+                              <p className="mt-1 text-emerald-700">Correct answer: {question.correctAnswer}</p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                   <Link
                     to={ROUTES.examDashboard}
                     className="mt-8 inline-flex min-h-12 w-full items-center justify-center rounded bg-brand-900 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700"

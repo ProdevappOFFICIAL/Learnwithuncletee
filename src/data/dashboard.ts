@@ -829,12 +829,40 @@ export interface CourseAssignmentItem {
   class?: { name: string } | null;
 }
 
+export interface OnlineDeploymentSettings {
+  questionsPerSubject: number | null;
+  perSubjectCounts: Record<string, number>;
+  randomizeQuestions: boolean;
+  shuffleQuestions: boolean;
+  shuffleOptions: boolean;
+  timeLimitMinutes: number | null;
+  passMark: number | null;
+  showScoreImmediately: boolean;
+  showCorrectAnswers: boolean;
+  allowRetake: boolean;
+  maxAttempts: number;
+  allowCalculator: boolean;
+  instructions: string | null;
+  opensAt: string | null;
+  closesAt: string | null;
+  graceMinutes: number;
+  negativeMarking: number;
+}
+
+export interface ExamDeploymentScope {
+  classIds?: string[];
+  examIds?: string[];
+  subjectIds?: string[];
+}
+
 export interface ExamDeploymentItem {
   id: string;
   code: string;
   mode: "ONLINE" | "OFFLINE";
   status: "DRAFT" | "LIVE" | "ENDED";
   createdAt: string;
-  exam?: { id: string; exam_name: string; minutes: number } | null;
+  exam?: { id: string; exam_name: string; minutes: number; classId?: string; class?: { id: string; name: string } | null } | null;
+  scope?: ExamDeploymentScope | null;
+  settings?: OnlineDeploymentSettings | null;
   deploymentSecurity?: { id: string; name: string; mode: "ONLINE" | "OFFLINE"; isDefault?: boolean } | null;
 }

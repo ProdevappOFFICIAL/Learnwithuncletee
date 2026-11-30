@@ -31,6 +31,7 @@ interface SessionDetail {
   lastActive?: string | null;
   lastAction?: string | null;
   currentQuestion?: number | null;
+  attemptNo?: number;
   totalQuestions: number;
   answeredCount: number;
   correctCount: number;
@@ -133,6 +134,9 @@ export const AdminSessionDetailPage = () => {
               </p>
               <p className="font-bold text-sm text-ink">{session.exam?.exam_name ?? '—'}</p>
               <p className="text-xs text-muted">{session.exam?.minutes} min allowed</p>
+              {session.attemptNo && session.attemptNo > 1 && (
+                <p className="text-xs font-semibold text-violet-700">Attempt {session.attemptNo}</p>
+              )}
               {session.deployment && <p className="text-xs font-mono text-violet-700">{session.deployment.code}</p>}
             </div>
             {/* Status */}

@@ -327,6 +327,22 @@ interface ExamSession extends ExamRoomPolicy {
   gate?: { className: string; combinationName: string | null } | null;
   userId: string;
   startedAt: number; // Date.now() ms
+  settings?: {
+    questionsPerSubject: number | null;
+    timeLimitMinutes: number | null;
+    passMark: number | null;
+    showScoreImmediately: boolean;
+    showCorrectAnswers: boolean;
+    allowRetake: boolean;
+    maxAttempts: number;
+    allowCalculator: boolean;
+    instructions: string | null;
+    opensAt: string | null;
+    closesAt: string | null;
+    graceMinutes: number;
+    negativeMarking: number;
+  } | null;
+  attempt?: { id: string; attemptNo: number } | null;
 }
 
 interface RoomProgress {
@@ -451,13 +467,14 @@ export const ExamRoomPage = () => {
       apiPost('/exam-sessions/online/save-progress', {
         userId,
         examId: exam.id,
+        sessionId: session?.sessionId ?? null,
         answers,
         timeLeft: snapshot.secondsLeft,
         currentQuestion: snapshot.currentQ,
         action,
       }).catch(() => { /* non-blocking activity log */ });
     },
-    [userId, exam?.id, submitted],
+    [userId, exam?.id, submitted, session?.sessionId],
   );
 
   useEffect(() => {
@@ -648,6 +665,7 @@ export const ExamRoomPage = () => {
       const res = await apiPost<{ overallScore: number; attempted_questions: number; total_questions: number }>('/results', {
         userId,
         examId: exam.id,
+        sessionId: session?.sessionId ?? null,
         deploymentType: 'ONLINE',
         attempted_questions: questionAttempts.filter((a) => a.attempted).length,
         total_questions: questions.length,
@@ -664,6 +682,7 @@ export const ExamRoomPage = () => {
         const finalised = await apiPost<{ unlockToken?: string }>('/exam-sessions/online/submit', {
           userId,
           examId: exam.id,
+          sessionId: session?.sessionId ?? null,
           answers: combinedAnswers,
           timeLeft: secondsLeft,
           overallScore: res.data.overallScore,
@@ -673,6 +692,16 @@ export const ExamRoomPage = () => {
       } catch {
         /* result is already saved; navigation will still exit desktop exam mode */
       }
+
+      if (session?.settings?.showCorrectAnswers && session.sessionId) {
+        try {
+          const review = await apiGet(`/exam-sessions/online/${session.sessionId}/review`);
+          sessionStorage.setItem(`exam_review_${code}`, JSON.stringify(review.data));
+        } catch {
+          /* review is optional — the submission already succeeded */
+        }
+      }
+
       const desktopBridge = (window as any).learnWithUncleTee;
       if (desktopBridge?.exitExamMode) {
         try {
@@ -688,7 +717,12 @@ export const ExamRoomPage = () => {
       // Store counts only (never the score) for ExaminationPage to display on redirect
       sessionStorage.setItem(
         `exam_result_${code}`,
-        JSON.stringify({ attempted: res.data.attempted_questions, total: res.data.total_questions }),
+        JSON.stringify({
+          attempted: res.data.attempted_questions,
+          total: res.data.total_questions,
+          score: session?.settings?.showScoreImmediately ? res.data.overallScore : null,
+          passMark: session?.settings?.passMark ?? null,
+        }),
       );
       // Remove the beforeunload guard then navigate back to login/done page
       window.location.replace(ROUTES.examination.replace(':code', code));
@@ -873,15 +907,17 @@ export const ExamRoomPage = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              <button
-                type="button"
-                onClick={openCalculator}
-                aria-label="Open calculator"
-                title="Calculator"
-                className="flex h-9 w-9 items-center justify-center rounded border border-line text-brand-800 transition-colors hover:bg-brand-50"
-              >
-                <Calculator size={16} aria-hidden="true" />
-              </button>
+              {session?.settings?.allowCalculator !== false && (
+                <button
+                  type="button"
+                  onClick={openCalculator}
+                  aria-label="Open calculator"
+                  title="Calculator"
+                  className="flex h-9 w-9 items-center justify-center rounded border border-line text-brand-800 transition-colors hover:bg-brand-50"
+                >
+                  <Calculator size={16} aria-hidden="true" />
+                </button>
+              )}
 
               {sitter && (
                 <span

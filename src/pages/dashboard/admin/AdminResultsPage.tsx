@@ -18,6 +18,7 @@ interface ExamAttemptRow {
   attempted_questions: number;
   total_questions: number;
   date: string;
+  attemptNo?: number;
   user?: { user_name: string; user_email: string; class?: { name: string } | null };
   exam?: { exam_name: string };
   proctorPhotoUrl?: string | null;
@@ -305,7 +306,7 @@ export const AdminResultsPage = () => {
                       <span className="font-bold">{row.user?.user_name ?? '—'}</span>
                       <span className="block text-xs text-muted">{row.user?.user_email ?? ''}</span>
                     </Td>
-                    <Td>{row.exam?.exam_name ?? '—'}</Td>
+                    <Td>{row.exam?.exam_name ?? '—'}{row.attemptNo && row.attemptNo > 1 ? <span className="block text-xs text-muted">Attempt {row.attemptNo}</span> : null}</Td>
                     <Td className="text-muted">{row.user?.class?.name ?? effectiveClass}</Td>
                     <Td>
                       <Pill tone={row.origin === 'OFFLINE' ? 'amber' : 'sky'}>
