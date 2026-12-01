@@ -96,7 +96,7 @@ export const NewsDetailPage = () => {
   const copyLink = async () => {
     // Copy the OG-preview URL so social bots can see the banner + title.
     // Human recipients are instantly redirected to the real article page.
-    const rawApiUrl = (import.meta as any).env?.VITE_API_URL ?? 'https://api.learnwithuncletee.org';
+    const rawApiUrl = (import.meta as any).env?.VITE_API_URL ?? 'https://blog.learnwithuncletee.org';
     const origin = rawApiUrl.replace(/\/api\/?$/, '').replace(/\/$/, '');
     const shareUrl = id
       ? `${origin}/api/og/news/${id}`

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pagination, Pill } from '@/components/dashboard/DashboardUI';
-import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
+import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, Modal, PageHeader, Pagination, Pill } from '@/components/dashboard/DashboardUI';
+import { apiDelete, apiDownload, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { usePagedList } from '@/lib/pagedQuery';
 import { UploadButton } from '@/lib/uploadthing';
 import { ROUTES } from '@/routes/paths';
-import type { FormFieldItem, FormItem } from '@/data/dashboard';
-import { ArrowDown, ArrowUp, Check, Copy, ExternalLink, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
+import type { FormFieldItem, FormItem, FormResponseItem } from '@/data/dashboard';
+import { ArrowDown, ArrowUp, Check, Copy, Download, ExternalLink, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 
 type FieldType = 'TEXT' | 'FILL_BLANK' | 'MULTIPLE_CHOICE' | 'TRUE_FALSE' | 'FILE' | 'PAYMENT';
 
@@ -52,6 +52,179 @@ const toDraft = (f: FormFieldItem, i: number): DraftField => ({
 
 const inputClass = 'mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500';
 
+/**
+ * Response picker for Excel export. Selection survives page changes; "Export
+ * all" is resolved server-side so it covers every response, not just this page.
+ */
+const FormResponsesExportDialog = ({
+  form,
+  onClose,
+  onDone,
+}: {
+  form: FormItem;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) => {
+  const responses = usePagedList<FormResponseItem>(
+    ['form-export-responses', form.id],
+    (page, limit) => apiGet<FormResponseItem[]>(`/forms/${form.id}/responses`, { page, limit }),
+    { initialLimit: 20, staleTime: 0 },
+  );
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [exporting, setExporting] = useState<'selected' | 'all' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const pageIds = responses.rows.map((row) => row.id);
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+  const someOnPageSelected = !allOnPageSelected && pageIds.some((id) => selected.has(id));
+
+  const toggleRow = (id: string) => {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const togglePage = () => {
+    setSelected((previous) => {
+      const next = new Set(previous);
+      if (allOnPageSelected) pageIds.forEach((id) => next.delete(id));
+      else pageIds.forEach((id) => next.add(id));
+      return next;
+    });
+  };
+
+  const runExport = async (which: 'selected' | 'all') => {
+    const count = which === 'selected' ? selected.size : responses.total;
+    if (count === 0) return;
+    setExporting(which);
+    setError(null);
+    try {
+      const { filename } = await apiDownload(
+        `/forms/${form.id}/responses/export`,
+        which === 'selected' ? { ids: [...selected].join(',') } : undefined,
+      );
+      onDone(`Exported ${count} response(s) to ${filename}.`);
+    } catch (err: any) {
+      setError(err?.message ?? 'Export failed');
+    } finally {
+      setExporting(null);
+    }
+  };
+
+  return (
+    <Modal open onClose={onClose} title="Export responses" size="lg">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="min-w-0">
+          <p className="truncate font-display text-base font-extrabold">{form.title}</p>
+          <p className="mt-1 text-xs text-muted">
+            {responses.total} response(s) — tick the ones to export, or export every response.
+          </p>
+        </div>
+        {selected.size > 0 && (
+          <button type="button" onClick={() => setSelected(new Set())} className="text-xs font-bold text-brand-700 hover:underline">
+            Clear selection
+          </button>
+        )}
+      </div>
+
+      {error && <p role="alert" className="mt-4 border-l-2 border-rose-400 bg-rose-50 px-3 py-2 text-sm text-rose-800">{error}</p>}
+
+      {responses.isPending ? (
+        <div className="mt-4"><LoadingSkeleton rows={4} /></div>
+      ) : responses.isError ? (
+        <div className="mt-4"><ErrorState message="Could not load responses" onRetry={() => responses.refetch()} /></div>
+      ) : responses.rows.length === 0 ? (
+        <div className="mt-4"><EmptyState message="No responses yet — share the public link." /></div>
+      ) : (
+        <>
+          <div className="mt-4 flex items-center justify-between gap-2 border border-line border-b-0 bg-cream px-4 py-2.5">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-bold">
+              <input
+                type="checkbox"
+                checked={allOnPageSelected}
+                onChange={togglePage}
+                ref={(node) => {
+                  if (node) node.indeterminate = someOnPageSelected;
+                }}
+                aria-label="Select all responses on this page"
+                className="h-4 w-4 accent-brand-700"
+              />
+              Select page
+            </label>
+            <span className="text-xs text-muted">
+              {selected.size > 0 ? `${selected.size} selected` : `${responses.total} available`}
+            </span>
+          </div>
+          <ul className={`max-h-80 divide-y divide-line overflow-y-auto border border-line transition-opacity ${responses.isFetching ? 'opacity-60' : ''}`}>
+            {responses.rows.map((response) => (
+              <li key={response.id}>
+                <label className="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-brand-50/50">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(response.id)}
+                    onChange={() => toggleRow(response.id)}
+                    aria-label={`Select response from ${response.email}`}
+                    className="mt-1 h-4 w-4 accent-brand-700"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold">{response.email}</span>
+                    <span className="block text-xs text-muted">
+                      {new Date(response.createdAt).toLocaleString()}
+                      {response.phone ? ` · ${response.phone}` : ''}
+                    </span>
+                  </span>
+                  {response.paymentRef && (
+                    <Pill tone={response.paymentStatus === 'PAID' ? 'emerald' : 'amber'}>
+                      {response.paymentStatus === 'PAID' ? 'Paid' : 'Unpaid'}
+                    </Pill>
+                  )}
+                </label>
+              </li>
+            ))}
+          </ul>
+          <Pagination
+            total={responses.total}
+            page={responses.page}
+            pageCount={responses.pageCount}
+            limit={responses.limit}
+            onPage={responses.setPage}
+            onLimit={responses.setLimit}
+            disabled={responses.isFetching}
+            noun="response(s)"
+          />
+        </>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+        <p className="text-xs text-muted">Uploaded files export as name + link. Selected rows may span pages.</p>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => runExport('selected')}
+            disabled={selected.size === 0 || exporting !== null}
+            className="inline-flex min-h-10 items-center rounded border border-line px-4 text-xs font-bold hover:border-brand-500 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download aria-hidden="true" size={13} className="mr-1.5" />
+            {exporting === 'selected' ? 'Exporting…' : `Export selected${selected.size > 0 ? ` (${selected.size})` : ''}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => runExport('all')}
+            disabled={responses.total === 0 || exporting !== null}
+            className="inline-flex min-h-10 items-center rounded bg-brand-900 px-4 text-xs font-bold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download aria-hidden="true" size={13} className="mr-1.5" />
+            {exporting === 'all' ? 'Exporting…' : `Export all (${responses.total})`}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+};
+
 export const AdminFormsPage = () => {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
@@ -73,6 +246,7 @@ export const AdminFormsPage = () => {
   // Keys of questions currently failing validation (empty label/options).
   const [invalidKeys, setInvalidKeys] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [exportForm, setExportForm] = useState<FormItem | null>(null);
   const navigate = useNavigate();
 
   const resetBuilder = () => {
@@ -438,6 +612,14 @@ export const AdminFormsPage = () => {
                       {f.isPublished && (
                         <button type="button" onClick={() => toggle(f, { isClosed: !f.isClosed })} className="rounded border border-line px-3 py-1.5 text-xs font-bold hover:border-brand-500 hover:text-brand-700">{f.isClosed ? 'Reopen' : 'Close'}</button>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => { setNotice(null); setExportForm(f); }}
+                        title="Export responses to Excel"
+                        className="inline-flex items-center rounded border border-line px-3 py-1.5 text-xs font-bold hover:border-brand-500 hover:text-brand-700"
+                      >
+                        <Download aria-hidden="true" size={14} className="mr-1" /> Export
+                      </button>
                       <button type="button" onClick={() => remove(f)} className="rounded border border-line px-3 py-1.5 text-xs font-bold text-rose-700 hover:border-rose-300">Delete</button>
                     </div>
                   </li>
@@ -457,6 +639,17 @@ export const AdminFormsPage = () => {
           )}
         </Card>
       </div>
+
+      {exportForm && (
+        <FormResponsesExportDialog
+          form={exportForm}
+          onClose={() => setExportForm(null)}
+          onDone={(message) => {
+            setExportForm(null);
+            setNotice(message);
+          }}
+        />
+      )}
     </div>
   );
 };
