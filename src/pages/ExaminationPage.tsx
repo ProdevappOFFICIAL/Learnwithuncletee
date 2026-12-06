@@ -6,6 +6,7 @@ import { apiGet, apiGetPublic, apiPost } from '@/lib/api';
 import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
 import { ProctorPhotoGate } from '@/components/exam/ProctorPhotoGate';
+import { QuestionAttachment } from '@/components/exam/QuestionAttachment';
 import { CheckCircle2, ChevronLeft } from 'lucide-react';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -102,6 +103,8 @@ interface ReviewQuestion {
   studentAnswer: string | null;
   correctAnswer: string;
   isCorrect: boolean;
+  /** Attachment carried over from the question feed so reviews can show images. */
+  questionFile?: string | null;
 }
 
 interface ReviewPayload {
@@ -584,6 +587,13 @@ export const ExaminationPage = () => {
                             {!question.isCorrect && (
                               <p className="mt-1 text-emerald-700">Correct answer: {question.correctAnswer}</p>
                             )}
+                            {question.questionFile?.trim() ? (
+                              <QuestionAttachment
+                                key={question.questionId}
+                                src={question.questionFile.trim()}
+                                alt={`Question ${index + 1} attachment`}
+                              />
+                            ) : null}
                           </li>
                         ))}
                       </ul>

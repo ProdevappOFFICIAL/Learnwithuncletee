@@ -4,6 +4,7 @@ import { PageMetadata } from '@/components/ui/PageMetadata';
 import { apiGet, apiPost } from '@/lib/api';
 import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
+import { QuestionAttachment } from '@/components/exam/QuestionAttachment';
 import {
   AlertTriangle,
   Calculator,
@@ -12,8 +13,6 @@ import {
   ChevronRight,
   Clock,
   Delete,
-  FileText,
-  Image as ImageIcon,
   Send,
   X,
 } from 'lucide-react';
@@ -252,17 +251,7 @@ const Kbd = ({ children }: { children: string }) => (
   <kbd className="rounded border border-line bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-ink">{children}</kbd>
 );
 
-// ─── Attachment helpers ───────────────────────────────────────────────────────
-
-const isImageFile = (src: string) =>
-  /\.(png|jpe?g|gif|webp)(\?|#|$)/i.test(src) || /^data:image\//i.test(src);
-
-/** Browser-openable now (URL / data / blob / site-relative). Plain offline
- * paths are shown as text — they resolve later on exam devices. */
-const isOpenableFile = (src: string) =>
-  /^(https?:|data:|blob:)/i.test(src) || src.startsWith('/');
-
-// ─── Attachment dialog (images render inside; other files open in browser) ───
+// ─── Full-size image dialog ───────────────────────────────────────────────────
 
 const AttachmentDialog = ({ src, onClose }: { src: string; onClose: () => void }) => {
   useEffect(() => {
@@ -696,7 +685,21 @@ export const ExamRoomPage = () => {
       if (session?.settings?.showCorrectAnswers && session.sessionId) {
         try {
           const review = await apiGet(`/exam-sessions/online/${session.sessionId}/review`);
-          sessionStorage.setItem(`exam_review_${code}`, JSON.stringify(review.data));
+          // The review payload is answer-only; attach the question images from
+          // the feed so ExaminationPage can show them under each answer.
+          const files = new Map(
+            questions.map((question) => [question.id, question.question_file?.trim() || null]),
+          );
+          const questionDetail = Array.isArray(review.data?.questionDetail)
+            ? review.data.questionDetail.map((item: any) => ({
+                ...item,
+                questionFile: files.get(String(item.questionId)) ?? null,
+              }))
+            : [];
+          sessionStorage.setItem(
+            `exam_review_${code}`,
+            JSON.stringify({ ...review.data, questionDetail }),
+          );
         } catch {
           /* review is optional — the submission already succeeded */
         }
@@ -1011,43 +1014,6 @@ export const ExamRoomPage = () => {
                 </Suspense>
               </div>
 
-              {q.question_file?.trim() ? (
-                <div className="mt-5 rounded border border-line bg-cream px-4 py-3">
-                  <p className="text-xs font-bold uppercase tracking-widest text-muted">Attachment</p>
-                  {(() => {
-                    const file = q.question_file!.trim();
-                    if (!isOpenableFile(file)) {
-                      return (
-                        <p className="mt-1.5 font-mono text-xs text-muted">
-                          Offline file: {file} <span className="font-sans">(available on exam devices)</span>
-                        </p>
-                      );
-                    }
-                    if (isImageFile(file)) {
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => setAttachOpen(true)}
-                          className="mt-2 inline-flex min-h-10 items-center gap-2 rounded border border-line bg-white px-4 text-xs font-bold hover:border-brand-500 hover:text-brand-700"
-                        >
-                          <ImageIcon size={14} aria-hidden="true" /> View image
-                        </button>
-                      );
-                    }
-                    return (
-                      <a
-                        href={file}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="mt-2 inline-flex min-h-10 items-center gap-2 rounded border border-line bg-white px-4 text-xs font-bold hover:border-brand-500 hover:text-brand-700"
-                      >
-                        <FileText size={14} aria-hidden="true" /> Open file in browser
-                      </a>
-                    );
-                  })()}
-                </div>
-              ) : null}
-
               <div className="mt-6 space-y-3">
                 {q.type === 'FILL_IN_THE_BLANK' ? (
                   <div>
@@ -1133,6 +1099,15 @@ export const ExamRoomPage = () => {
                   </div>
                 )}
               </div>
+
+              {q.question_file?.trim() ? (
+                <QuestionAttachment
+                  key={q.question_file}
+                  src={q.question_file.trim()}
+                  alt={`Question ${safeCurrent + 1} attachment`}
+                  onOpenImage={() => setAttachOpen(true)}
+                />
+              ) : null}
             </article>
 
             {/* ── Prev / Next ── */}

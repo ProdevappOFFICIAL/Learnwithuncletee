@@ -1,6 +1,7 @@
 import { Suspense, lazy, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpenCheck, Check, CircleSlash, Minus, Paperclip, X } from 'lucide-react';
+import { ArrowLeft, BookOpenCheck, Check, CircleSlash, Minus, X } from 'lucide-react';
+import { QuestionAttachment } from '@/components/exam/QuestionAttachment';
 import {
   Card,
   CardHead,
@@ -81,8 +82,6 @@ const optionsOf = (a: QuestionAttemptDetail): string[] =>
 
 const pct = (n: number) => `${Math.round(n * 10) / 10}%`;
 
-const isImageUrl = (url: string) => /\.(png|jpe?g|gif|webp|avif|bmp|svg)(\?|#|$)/i.test(url);
-
 /** One question attempt, rendered as an answer sheet line. */
 const AttemptCard = ({ attempt, index }: { attempt: QuestionAttemptDetail; index: number }) => {
   const verdict = verdictOf(attempt);
@@ -122,18 +121,6 @@ const AttemptCard = ({ attempt, index }: { attempt: QuestionAttemptDetail; index
             <QuestionContent markdown={attempt.question.question} />
           </Suspense>
         </div>
-
-        {attempt.question.question_file?.trim() && (
-          <a
-            href={attempt.question.question_file.trim()}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded border border-line px-3 py-1.5 text-xs font-bold text-brand-700 hover:border-brand-500 hover:bg-brand-50"
-          >
-            <Paperclip size={13} aria-hidden="true" />
-            {isImageUrl(attempt.question.question_file) ? 'View question image' : 'Open question file'}
-          </a>
-        )}
 
         {isFill ? (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -207,6 +194,14 @@ const AttemptCard = ({ attempt, index }: { attempt: QuestionAttemptDetail; index
             )}
           </ul>
         )}
+
+        {attempt.question.question_file?.trim() ? (
+          <QuestionAttachment
+            key={attempt.question.question_file}
+            src={attempt.question.question_file.trim()}
+            alt={`Question ${index + 1} attachment`}
+          />
+        ) : null}
 
         {!answered && (
           <p className="flex items-center gap-1.5 text-xs font-bold text-amber-800">
