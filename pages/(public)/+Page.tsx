@@ -17,7 +17,7 @@ const makeClient = (data: Data) => {
       },
     },
   });
-  for (const seed of data.seeds) {
+  for (const seed of data?.seeds ?? []) {
     client.setQueryData(seed.key as any, seed.value);
   }
   return client;

@@ -1,9 +1,16 @@
 import { useData } from 'vike-react/useData';
 import type { Data } from './+data';
+import type { PublicSeo } from '@/seo/publicData';
 
 export function Head() {
   const data = useData<Data>();
-  const seo = data.seo;
+  const seo: PublicSeo = data?.seo ?? {
+    title: 'Learnwithuncletee | Nurturing Future Leaders',
+    description:
+      'Academic excellence, strong character and a supportive environment for every learner at Learnwithuncletee.',
+    image: 'https://learnwithuncletee.org/school.JPG',
+    robots: 'index, follow, max-image-preview:large, max-snippet:-1',
+  };
   const image = seo.image || '/school.JPG';
   const jsonLd = seo.jsonLd
     ? Array.isArray(seo.jsonLd)

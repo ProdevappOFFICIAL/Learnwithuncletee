@@ -166,6 +166,10 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   entry(ROUTES.examinationRoom, 'Examination Room'),
   entry(ROUTES.formPublic, 'School Form'),
   entry(ROUTES.formSuccess, 'Form Submitted'),
+
+  // Live show + website preview (private, never indexed)
+  entry('/uncle-teepedia/watch/:id', 'UncleTeepedia Live'),
+  entry('/site-preview/:key', 'Site Preview'),
 ];
 
 const normalisePath = (pathname: string): string => {

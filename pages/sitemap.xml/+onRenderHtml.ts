@@ -29,6 +29,7 @@ async function newsItems(): Promise<Notice[]> {
     for (let page = 1; page <= 10; page += 1) {
       const response = await fetch(`${API_URL}/public-notices?page=${page}&limit=100`, {
         headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(4000),
       });
       if (!response.ok) break;
       const payload = (await response.json()) as { data?: Notice[]; meta?: { page?: number; limit?: number; total?: number } };

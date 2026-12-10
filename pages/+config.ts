@@ -6,7 +6,6 @@ export default {
   title: 'Learnwithuncletee | Nurturing Future Leaders',
   description:
     'Academic excellence, strong character and a supportive environment for every learner at Learnwithuncletee.',
-  image: '/school.JPG',
   lang: 'en',
   ssr: true,
   prerender: false,

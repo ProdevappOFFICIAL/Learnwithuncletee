@@ -52,6 +52,7 @@ async function getJson<T>(path: string): Promise<T | null> {
   try {
     const response = await fetch(`${API_URL}${path}`, {
       headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(4000),
     });
     if (!response.ok) return null;
     return (await response.json()) as T;
@@ -101,12 +102,13 @@ const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
 
 export async function buildPublicData(urlOriginal: string): Promise<PublicPageData> {
   const pathname = normalisePath(urlOriginal);
-  const key = pageKeyByPath[pathname];
+  const key =
+    pageKeyByPath[pathname] ?? (pathname.startsWith('/news/') ? ('news' as SitePageKey) : undefined);
   const fallback = defaultSeoFor(key);
 
-  const pageContent = key ? await getJson<{ content?: any }>(`/site-content/${key}`) : null;
-  const globalContent = await getJson<{ content?: any }>('/site-content/global');
-  const [testimonials, gallery, leadership] = await Promise.all([
+  const [pageContent, globalContent, testimonials, gallery, leadership] = await Promise.all([
+    key ? getJson<{ content?: any }>(`/site-content/${key}`) : Promise.resolve(null),
+    getJson<{ content?: any }>('/site-content/global'),
     getJson<any[]>('/site-content/testimonials'),
     getJson<any[]>('/site-content/gallery'),
     getJson<any[]>('/site-content/leadership'),
