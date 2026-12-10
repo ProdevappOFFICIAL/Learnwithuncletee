@@ -8,7 +8,7 @@ export function Head() {
     title: 'Learnwithuncletee | Nurturing Future Leaders',
     description:
       'Academic excellence, strong character and a supportive environment for every learner at Learnwithuncletee.',
-    image: 'https://learnwithuncletee.org/school.JPG',
+    image: 'https://www.learnwithuncletee.org/school.JPG',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1',
   };
   const image = seo.image || '/school.JPG';

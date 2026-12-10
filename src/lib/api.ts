@@ -40,7 +40,8 @@ function notifySessionDead() {
 }
 
 export const API_BASE =
-  (import.meta as any).env?.VITE_API_URL?.replace(/\/$/, '') ?? 'http://localhost:4000/api';
+  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ??
+  'http://localhost:4000/api';
 
 const TOKEN_KEY = 'lwu_access_token';
 const REFRESH_KEY = 'lwu_refresh_token';

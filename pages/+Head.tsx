@@ -1,4 +1,4 @@
-const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://learnwithuncletee.org').replace(/\/$/, '');
+const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://www.learnwithuncletee.org').replace(/\/$/, '');
 
 const organisation = {
   '@context': 'https://schema.org',
@@ -15,7 +15,6 @@ const organisation = {
   image: `${SITE_URL}/school.JPG`,
   description:
     'A welcoming school community focused on academic excellence, character development and student growth.',
-  sameAs: ['https://www.learnwithuncletee.org'],
 };
 
 const website = {

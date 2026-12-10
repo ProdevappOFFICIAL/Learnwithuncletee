@@ -76,11 +76,11 @@ export const NewsPage = () => {
             '@type': 'CollectionPage',
             name: 'News & Events — Learnwithuncletee',
             description: 'School updates, upcoming moments and stories from the Learnwithuncletee learning community.',
-            url: 'https://learnwithuncletee.org/news',
+            url: 'https://www.learnwithuncletee.org/news',
             publisher: {
               '@type': 'Organization',
               name: 'Learnwithuncletee',
-              logo: { '@type': 'ImageObject', url: 'https://learnwithuncletee.org/logo.png' },
+              logo: { '@type': 'ImageObject', url: 'https://www.learnwithuncletee.org/logo.png' },
             },
             ...(articles && articles.length > 0
               ? {
@@ -89,7 +89,7 @@ export const NewsPage = () => {
                     itemListElement: articles.slice(0, 10).map((a, i) => ({
                       '@type': 'ListItem',
                       position: i + 1,
-                      url: `https://learnwithuncletee.org/news/${a.id}`,
+                      url: `https://www.learnwithuncletee.org/news/${a.id}`,
                       name: a.title,
                     })),
                   },
@@ -100,8 +100,8 @@ export const NewsPage = () => {
             '@context': 'https://schema.org',
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://learnwithuncletee.org' },
-              { '@type': 'ListItem', position: 2, name: 'News & Events', item: 'https://learnwithuncletee.org/news' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.learnwithuncletee.org' },
+              { '@type': 'ListItem', position: 2, name: 'News & Events', item: 'https://www.learnwithuncletee.org/news' },
             ],
           },
         ]}

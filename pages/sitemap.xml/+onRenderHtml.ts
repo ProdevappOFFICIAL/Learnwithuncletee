@@ -1,6 +1,6 @@
 import type { PageContextServer } from 'vike/types';
 
-const SITE_URL = (process.env.SITE_URL || 'https://learnwithuncletee.org').replace(/\/$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://www.learnwithuncletee.org').replace(/\/$/, '');
 const API_URL = (() => {
   const raw = process.env.SEO_API_URL || process.env.VITE_API_URL || 'http://localhost:4000/api';
   if (/^https?:\/\//i.test(raw)) return raw.replace(/\/$/, '');

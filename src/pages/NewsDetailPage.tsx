@@ -96,7 +96,8 @@ export const NewsDetailPage = () => {
   const copyLink = async () => {
     // Copy the OG-preview URL so social bots can see the banner + title.
     // Human recipients are instantly redirected to the real article page.
-    const rawApiUrl = (import.meta as any).env?.VITE_API_URL ?? 'https://blog.learnwithuncletee.org';
+    const rawApiUrl =
+      (import.meta.env.VITE_API_URL as string | undefined) ?? 'https://blog.learnwithuncletee.org';
     const origin = rawApiUrl.replace(/\/api\/?$/, '').replace(/\/$/, '');
     const shareUrl = id
       ? `${origin}/api/og/news/${id}`
@@ -138,11 +139,11 @@ export const NewsDetailPage = () => {
               image: [article.coverUrl ?? `${typeof window !== 'undefined' ? window.location.origin : ''}/school.JPG`],
               datePublished: article.createdAt,
               dateModified: article.updatedAt ?? article.createdAt,
-              author: [{ '@type': 'Organization', name: 'Learnwithuncletee', url: 'https://learnwithuncletee.org' }],
+              author: [{ '@type': 'Organization', name: 'Learnwithuncletee', url: 'https://www.learnwithuncletee.org' }],
               publisher: {
                 '@type': 'Organization',
                 name: 'Learnwithuncletee',
-                logo: { '@type': 'ImageObject', url: 'https://learnwithuncletee.org/logo.png' },
+                logo: { '@type': 'ImageObject', url: 'https://www.learnwithuncletee.org/logo.png' },
               },
               url: typeof window !== 'undefined' ? window.location.href : '',
               articleSection: article.category,
@@ -153,8 +154,8 @@ export const NewsDetailPage = () => {
               '@context': 'https://schema.org',
               '@type': 'BreadcrumbList',
               itemListElement: [
-                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://learnwithuncletee.org' },
-                { '@type': 'ListItem', position: 2, name: 'News', item: 'https://learnwithuncletee.org/news' },
+                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.learnwithuncletee.org' },
+                { '@type': 'ListItem', position: 2, name: 'News', item: 'https://www.learnwithuncletee.org/news' },
                 { '@type': 'ListItem', position: 3, name: article.title, item: typeof window !== 'undefined' ? window.location.href : '' },
               ],
             },

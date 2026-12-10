@@ -8,4 +8,4 @@ Disallow: /form
 Disallow: /site-preview
 Disallow: /uncle-teepedia/watch
 
-Sitemap: https://learnwithuncletee.org/sitemap.xml
+Sitemap: https://www.learnwithuncletee.org/sitemap.xml
