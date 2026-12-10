@@ -24,7 +24,12 @@ export type PublicPageData = {
 const SITE_URL = (process.env.SITE_URL || 'https://www.learnwithuncletee.org').replace(/\/$/, '');
 
 const API_URL = (() => {
-  const raw = process.env.SEO_API_URL || process.env.VITE_API_URL || 'http://localhost:4000/api';
+  const raw =
+    process.env.SEO_API_URL ||
+    process.env.VITE_API_URL ||
+    (process.env.NODE_ENV === 'production'
+      ? 'https://blog.learnwithuncletee.org/api'
+      : 'http://localhost:4000/api');
   if (/^https?:\/\//i.test(raw)) return raw.replace(/\/$/, '');
   if (raw.startsWith('/')) return `http://localhost:4000${raw}`;
   return `http://localhost:4000/${raw}`;
