@@ -1,0 +1,100 @@
+{
+  "_-mdxeditor-f315b28a.ECpEd3iJ.css": {
+    "file": "assets/static/-mdxeditor-f315b28a.ECpEd3iJ.css",
+    "src": "_-mdxeditor-f315b28a.ECpEd3iJ.css"
+  },
+  "_chunk-BnUTFh9l.js": {
+    "file": "chunks/chunk-BnUTFh9l.js",
+    "name": "+Layout",
+    "css": [
+      "assets/static/src_styles_global-00f5cfaf.tYnvr6S2.css"
+    ]
+  },
+  "_chunk-CgONu52Y.js": {
+    "file": "chunks/chunk-CgONu52Y.js",
+    "name": "pageMeta"
+  },
+  "_chunk-dB2aXaE6.js": {
+    "file": "chunks/chunk-dB2aXaE6.js",
+    "name": "+Head"
+  },
+  "_src_styles_global-00f5cfaf.tYnvr6S2.css": {
+    "file": "assets/static/src_styles_global-00f5cfaf.tYnvr6S2.css",
+    "src": "_src_styles_global-00f5cfaf.tYnvr6S2.css"
+  },
+  "pages/+server.ts?vercel_node": {
+    "file": "functions/pages_-server_18fs0h.func/index.js",
+    "name": "functions/pages_-server_18fs0h.func/index",
+    "src": "pages/+server.ts?vercel_node",
+    "isEntry": true,
+    "dynamicImports": [
+      "virtual:vike:page-entry:server:/pages/_error",
+      "virtual:vike:page-entry:server:/pages/sitemap.xml",
+      "virtual:vike:page-entry:server:/pages/(app)",
+      "virtual:vike:page-entry:server:/pages/(public)"
+    ]
+  },
+  "src/lib/mdxEditor.tsx": {
+    "file": "chunks/chunk-B1QB-N88.js",
+    "name": "mdxEditor",
+    "src": "src/lib/mdxEditor.tsx",
+    "isDynamicEntry": true,
+    "css": [
+      "assets/static/-mdxeditor-f315b28a.ECpEd3iJ.css"
+    ]
+  },
+  "virtual:vike:page-entry:server:/pages/(app)": {
+    "file": "entries/pages/(app).js",
+    "name": "entries/pages/(app)",
+    "src": "virtual:vike:page-entry:server:/pages/(app)",
+    "isEntry": true,
+    "isDynamicEntry": true,
+    "imports": [
+      "_chunk-dB2aXaE6.js",
+      "_chunk-CgONu52Y.js"
+    ]
+  },
+  "virtual:vike:page-entry:server:/pages/(public)": {
+    "file": "entries/pages/(public).js",
+    "name": "entries/pages/(public)",
+    "src": "virtual:vike:page-entry:server:/pages/(public)",
+    "isEntry": true,
+    "isDynamicEntry": true,
+    "imports": [
+      "_chunk-CgONu52Y.js",
+      "_chunk-dB2aXaE6.js",
+      "_chunk-BnUTFh9l.js"
+    ],
+    "dynamicImports": [
+      "src/lib/mdxEditor.tsx"
+    ]
+  },
+  "virtual:vike:page-entry:server:/pages/_error": {
+    "file": "entries/pages/_error.js",
+    "name": "entries/pages/_error",
+    "src": "virtual:vike:page-entry:server:/pages/_error",
+    "isEntry": true,
+    "isDynamicEntry": true,
+    "imports": [
+      "_chunk-dB2aXaE6.js",
+      "_chunk-BnUTFh9l.js"
+    ]
+  },
+  "virtual:vike:page-entry:server:/pages/sitemap.xml": {
+    "file": "entries/pages/sitemap.xml.js",
+    "name": "entries/pages/sitemap.xml",
+    "src": "virtual:vike:page-entry:server:/pages/sitemap.xml",
+    "isEntry": true,
+    "isDynamicEntry": true,
+    "imports": [
+      "_chunk-dB2aXaE6.js",
+      "_chunk-BnUTFh9l.js"
+    ]
+  },
+  "virtual:vite-plugin-vercel:entry:__DUMMY__": {
+    "file": "__DUMMY__.js",
+    "name": "__DUMMY__",
+    "src": "virtual:vite-plugin-vercel:entry:__DUMMY__",
+    "isEntry": true
+  }
+}
