@@ -55,7 +55,7 @@ interface ClassSetup {
   classId: string;
   className: string;
   subjects: SubjectItem[];
-  exam: ExamItem | null;
+  exam: (ExamItem & { exam_type?: string | null }) | null;
 }
 
 interface ResultNotificationSetting {
@@ -75,6 +75,9 @@ const selectClass =
 
 const isExaminationExam = (name: string) => /examination/i.test(name);
 
+const isExamPaper = (exam: { exam_name: string; exam_type?: string | null }) =>
+  exam.exam_type === 'EXAM' || isExaminationExam(exam.exam_name);
+
 const subjectIdsFor = (setup: ClassSetup, selected: Record<string, string[]>) =>
   selected[setup.classId] ?? [];
 
@@ -90,6 +93,8 @@ const matchingSubject = (
 ): SubjectItem | null => {
   const name = subject.name.trim().toLowerCase();
   const code = subject.code?.trim().toLowerCase() ?? '';
+  const exact = candidates.find((candidate) => candidate.id === subject.id);
+  if (exact) return exact;
   let best: { subject: SubjectItem; rank: number } | null = null;
   for (const candidate of candidates) {
     if (candidate.id === subject.id) continue;
@@ -193,7 +198,7 @@ export const AdminResultsNotificationPage = () => {
             classId,
             className: classes.find((item) => item.id === classId)?.name ?? 'Class',
             subjects: subjects.data ?? [],
-            exam: (exams.data ?? []).find((exam) => isExaminationExam(exam.exam_name)) ?? null,
+            exam: (exams.data ?? []).find((exam) => isExamPaper(exam as any)) ?? null,
           } satisfies ClassSetup;
         }),
       );

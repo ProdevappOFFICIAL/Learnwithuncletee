@@ -10,7 +10,7 @@ import type { CourseAssignmentItem, StaffRow, StatusAssignmentItem } from '@/dat
 import { BookOpen, BadgeCheck, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/routes/paths';
-import { CourseAssignmentWizard, type InitialAssignTeacher } from './teacher-assign/CourseAssignmentWizard';
+import { TeachingAssignmentMatrix, type InitialAssignTeacher } from './teacher-assign/TeachingAssignmentMatrix';
 
 // Same caching strategy as the student directory: 5-min stale directory data,
 // 30-min garbage collection, previous-page rows kept during page turns, and
@@ -441,7 +441,7 @@ export const AdminTeachersPage = () => {
         </form>
       </Modal>
 
-      <CourseAssignmentWizard
+      <TeachingAssignmentMatrix
         open={assignWizard.open}
         onClose={() => setAssignWizard({ open: false, teacher: null })}
         initialTeacher={assignWizard.teacher}

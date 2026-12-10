@@ -5,6 +5,7 @@ import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, Modal, PageHea
 import { useAuth } from '@/context/AuthContext';
 import { apiDelete, apiGet, apiPost, apiPut } from '@/lib/api';
 import { LIST_STALE, usePagedList } from '@/lib/pagedQuery';
+import { ROUTES } from '@/routes/paths';
 import { ChevronRight, Download, GraduationCap, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ClassExportModal } from './exam-database/ClassExportModal';
 
@@ -114,9 +115,17 @@ export const ExamClassesPage = () => {
         title="Classes"
         text="The whole examination footprint, then drill into a class to manage its exams."
         actions={
-          <button type="button" onClick={openCreate} className="inline-flex min-h-11 items-center rounded bg-brand-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
-            <Plus aria-hidden="true" size={16} className="mr-2" /> Add New Class
-          </button>
+          <>
+            <Link to={ROUTES.adminAllSubjects} className="inline-flex min-h-11 items-center rounded border border-line bg-white px-4 py-2.5 text-sm font-bold hover:border-brand-500 hover:text-brand-700">
+              Subject Library
+            </Link>
+            <Link to={ROUTES.adminAllExams} className="inline-flex min-h-11 items-center rounded border border-line bg-white px-4 py-2.5 text-sm font-bold hover:border-brand-500 hover:text-brand-700">
+              All Exams
+            </Link>
+            <button type="button" onClick={openCreate} className="inline-flex min-h-11 items-center rounded bg-brand-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
+              <Plus aria-hidden="true" size={16} className="mr-2" /> Add New Class
+            </button>
+          </>
         }
       />
       {notice && <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">{notice}</p>}
@@ -129,8 +138,8 @@ export const ExamClassesPage = () => {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label="Classes" value={String(stats.classes)} hint="grades with exams" />
           <StatTile label="Exams" value={String(stats.exams)} hint={`${stats.visibleExams} visible · ${stats.hiddenExams} hidden`} />
-          <StatTile label="Subjects" value={String(stats.subjects)} hint="across all exams" />
-          <StatTile label="Questions" value={String(stats.questions)} hint="in question banks" />
+          <StatTile label="Subjects" value={String(stats.subjects)} hint="canonical library" />
+          <StatTile label="Questions" value={String(stats.questions)} hint="reusable question bank" />
           <StatTile label="Attempts" value={String(stats.attempts)} hint="pupil sittings recorded" />
           <StatTile label="Pupils" value={String(stats.pupils)} hint="eligible candidates" />
         </div>

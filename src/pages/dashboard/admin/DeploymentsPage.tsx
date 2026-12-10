@@ -21,6 +21,11 @@ interface SubjectRow extends SubjectItem {
 
 interface ExamRow extends ExamItem {
   classId: string;
+  classIds?: string[];
+  offerings?: Array<{ id: string; classId: string; combinationId?: string | null }>;
+  exam_type?: string | null;
+  session?: string | null;
+  term?: string | null;
   class?: { name: string } | null;
 }
 
@@ -311,8 +316,17 @@ export const DeploymentsPage = () => {
   );
   const classNameOf = (id: string) => classList.find((c) => c.id === id)?.name ?? 'Class';
 
+  /** Shared papers can belong to several classes through ExamOffering. */
+  const examClassIds = (exam: ExamRow) => {
+    const ids = new Set<string>();
+    if (exam.classId) ids.add(exam.classId);
+    for (const id of exam.classIds ?? []) ids.add(id);
+    for (const offering of exam.offerings ?? []) if (offering.classId) ids.add(offering.classId);
+    return ids;
+  };
+
   const onlineExamOptions = useMemo(
-    () => examList.filter((exam) => !onlineClassId || exam.classId === onlineClassId),
+    () => examList.filter((exam) => !onlineClassId || examClassIds(exam).has(onlineClassId)),
     [examList, onlineClassId],
   );
   const onlineExamSubjects = useMemo(
@@ -340,11 +354,13 @@ export const DeploymentsPage = () => {
 
   const examsByClass = useMemo(() => {
     const map = new Map<string, ExamRow[]>();
-    for (const e of examList) {
-      if (!selClasses.includes(e.classId)) continue;
-      const arr = map.get(e.classId) ?? [];
-      arr.push(e);
-      map.set(e.classId, arr);
+    for (const exam of examList) {
+      for (const classId of examClassIds(exam)) {
+        if (!selClasses.includes(classId)) continue;
+        const arr = map.get(classId) ?? [];
+        arr.push(exam);
+        map.set(classId, arr);
+      }
     }
     return [...map.entries()];
   }, [examList, selClasses]);
@@ -361,13 +377,13 @@ export const DeploymentsPage = () => {
     setSelClasses(next);
     if (!next.includes(id)) {
       // Unchecking a class drops its exams (and now-orphaned subject picks stay harmless).
-      const classExamIds = new Set(examList.filter((e) => e.classId === id).map((e) => e.id));
+      const classExamIds = new Set(examList.filter((e) => examClassIds(e).has(id)).map((e) => e.id));
       setSelExams((prev) => prev.filter((x) => !classExamIds.has(x)));
     }
   };
 
   const toggleAllInClass = (classId: string) => {
-    const ids = examList.filter((e) => e.classId === classId).map((e) => e.id);
+    const ids = examList.filter((e) => examClassIds(e).has(classId)).map((e) => e.id);
     const allOn = ids.every((x) => selExams.includes(x));
     setSelExams((prev) => (allOn ? prev.filter((x) => !ids.includes(x)) : [...new Set([...prev, ...ids])]));
   };
@@ -447,7 +463,12 @@ export const DeploymentsPage = () => {
 
   const openOnlineGear = (d: OfflineDeployment) => {
     setOnlineGearFor(d);
-    setOnlineGearClassId(d.scope?.classIds?.[0] ?? d.exam?.classId ?? '');
+    const offeringClass =
+      (d as any).offerings?.[0]?.classId ??
+      d.exam?.classId ??
+      d.scope?.classIds?.[0] ??
+      '';
+    setOnlineGearClassId(d.scope?.classIds?.[0] ?? offeringClass);
     setOnlineGearSubjects(d.scope?.subjectIds ?? []);
     setOnlineGearSettings(onlineSettingsOf(d.settings));
     setNotice(null);

@@ -7,7 +7,9 @@ import { useAcademicSettings } from '@/lib/academic';
 import { usePagedList } from '@/lib/pagedQuery';
 import { UploadButton } from '@/lib/uploadthing';
 import { ROUTES } from '@/routes/paths';
-import { HelpCircle, LoaderCircle, Paperclip, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { TERM_OPTIONS, sessionOptions } from '@/data/dashboard';
+import { HelpCircle, Library, LoaderCircle, Paperclip, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { AttachQuestionsModal } from './exam-builder/AttachQuestionsModal';
 
 const QuestionEditor = lazy(() => import('@/lib/mdxEditor').then((m) => ({ default: m.NewsEditor })));
 const QuestionContent = lazy(() => import('@/lib/mdxEditor').then((m) => ({ default: m.NewsContent })));
@@ -29,6 +31,12 @@ interface QuestionItem {
   incorrect_answers: string[];
   explanation?: string | null;
   question_file?: string | null;
+  session?: string | null;
+  term?: string | null;
+  examId?: string | null;
+  exam?: { exam_name: string } | null;
+  classId?: string | null;
+  class?: { name: string } | null;
 }
 
 type FileMode = 'none' | 'online' | 'offline';
@@ -44,19 +52,27 @@ export const SubjectQuestionsPage = () => {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<QuestionType | ''>('');
   const academic = useAcademicSettings();
-  const session = academic.data?.data.session ?? '';
-  const term = academic.data?.data.term ?? '';
+  const currentSession = academic.data?.data.session ?? '';
+  const sessionChoices = academic.data?.data.sessionOptions ?? sessionOptions();
+  // Default to all periods so legacy questions stay visible. The backend
+  // treats "all" as “do not filter”.
+  const [sessionFilter, setSessionFilter] = useState('all');
+  const [termFilter, setTermFilter] = useState('all');
+  const [attachOpen, setAttachOpen] = useState(false);
 
   const questions = usePagedList<QuestionItem>(
-    ['subject-questions', examId, subjectId, query, typeFilter, session, term],
+    ['subject-questions', examId, subjectId, classId, query, typeFilter, sessionFilter, termFilter],
     (page, limit) =>
       apiGet<QuestionItem[]>('/questions', {
         examId,
         subjectId,
+        // Shared papers: backend returns rows for this class plus common
+        // (classId = null) questions only.
+        classId: classId || undefined,
         searchTerm: query || undefined,
         type: typeFilter || undefined,
-        session: session || undefined,
-        term: term || undefined,
+        session: sessionFilter,
+        term: termFilter,
         page,
         limit,
       }),
@@ -201,7 +217,24 @@ export const SubjectQuestionsPage = () => {
       <PageHeader
         eyebrow="Exam & Test · Questions"
         title="Questions"
-        text="Every question in this subject. Pupils answer these when they sit the exam."
+        text="Every question attached to this paper for this class. Reuse questions from the shared bank, or compose a new one — pupils answer these when they sit the exam."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={ROUTES.adminQuestionBank}
+              className="inline-flex min-h-11 items-center rounded border border-line bg-white px-4 py-2.5 text-sm font-bold hover:border-brand-500 hover:text-brand-700"
+            >
+              <Library aria-hidden="true" size={15} className="mr-2" /> Question Bank
+            </Link>
+            <button
+              type="button"
+              onClick={() => setAttachOpen(true)}
+              className="inline-flex min-h-11 items-center rounded border border-brand-500 px-4 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-50"
+            >
+              <Paperclip aria-hidden="true" size={15} className="mr-2" /> Attach existing questions
+            </button>
+          </div>
+        }
       />
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:text-sm">
         <Link to={ROUTES.adminExams} className="font-bold text-brand-700 hover:text-brand-500">Classes</Link>
@@ -384,7 +417,7 @@ export const SubjectQuestionsPage = () => {
         </Card>
 
         <Card className="min-w-0">
-          <CardHead title="Question bank" sub={`${questions.total} shown${session || term ? ` · ${session}${term ? ` · ${term}` : ''}` : ''}`} />
+          <CardHead title="Questions in this paper" sub={`${questions.total} shown · ${sessionFilter === 'all' ? 'all sessions' : sessionFilter} · ${termFilter === 'all' ? 'all terms' : termFilter}`} />
           <form
             className="flex flex-wrap gap-2 border-b border-line px-4 py-4 sm:px-5"
             onSubmit={(e) => {
@@ -401,6 +434,31 @@ export const SubjectQuestionsPage = () => {
               className="min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500 sm:max-w-xs"
             />
             <select
+              value={sessionFilter}
+              onChange={(e) => { setSessionFilter(e.target.value); questions.resetPage(); }}
+              aria-label="Filter by session"
+              className="min-h-11 w-full rounded border border-line bg-white px-3 text-sm font-semibold sm:w-auto"
+            >
+              <option value="all">All sessions</option>
+              {currentSession && !sessionChoices.includes(currentSession) && (
+                <option value={currentSession}>{currentSession}</option>
+              )}
+              {sessionChoices.map((sessionOption) => (
+                <option key={sessionOption} value={sessionOption}>{sessionOption}</option>
+              ))}
+            </select>
+            <select
+              value={termFilter}
+              onChange={(e) => { setTermFilter(e.target.value); questions.resetPage(); }}
+              aria-label="Filter by term"
+              className="min-h-11 w-full rounded border border-line bg-white px-3 text-sm font-semibold sm:w-auto"
+            >
+              <option value="all">All terms</option>
+              {TERM_OPTIONS.map((termOption) => (
+                <option key={termOption} value={termOption}>{termOption}</option>
+              ))}
+            </select>
+            <select
               value={typeFilter}
               onChange={(e) => { setTypeFilter(e.target.value as QuestionType | ''); questions.resetPage(); }}
               aria-label="Filter by question type"
@@ -409,8 +467,8 @@ export const SubjectQuestionsPage = () => {
               {QUESTION_TYPES.map((t) => <option key={t.label} value={t.value}>{t.label}</option>)}
             </select>
             <button type="submit" className="min-h-11 flex-1 rounded bg-brand-900 px-4 text-sm font-bold text-white hover:bg-brand-700 sm:flex-none">Search</button>
-            {(search || typeFilter) && (
-              <button type="button" onClick={() => { setSearch(''); setQuery(''); setTypeFilter(''); questions.resetPage(); }} className="min-h-11 flex-1 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink sm:flex-none">
+            {(search || typeFilter || sessionFilter !== 'all' || termFilter !== 'all') && (
+              <button type="button" onClick={() => { setSearch(''); setQuery(''); setTypeFilter(''); setSessionFilter('all'); setTermFilter('all'); questions.resetPage(); }} className="min-h-11 flex-1 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink sm:flex-none">
                 Reset
               </button>
             )}
@@ -420,7 +478,7 @@ export const SubjectQuestionsPage = () => {
           ) : questions.isError ? (
             <div className="px-4 py-5 sm:px-5"><ErrorState message="Could not load questions" onRetry={() => questions.refetch()} /></div>
           ) : questions.rows.length === 0 ? (
-            <div className="px-4 py-5 sm:px-5"><EmptyState message={query || typeFilter ? 'No questions match your filters.' : 'No questions yet — compose the first one.'} /></div>
+            <div className="px-4 py-5 sm:px-5"><EmptyState message={query || typeFilter || sessionFilter !== 'all' || termFilter !== 'all' ? 'No questions match your filters.' : 'No questions yet — compose the first one or attach existing questions from the bank.'} /></div>
           ) : (
             <>
               <ul className={`divide-y divide-line transition-opacity ${questions.isFetching ? 'opacity-60' : ''}`}>
@@ -450,6 +508,17 @@ export const SubjectQuestionsPage = () => {
                               <> · <span className="inline-flex items-center gap-1 font-bold text-brand-700"><Paperclip size={11} aria-hidden="true" /> File attached</span></>
                             ) : null}
                           </p>
+                          {(q.session || q.term || (q.examId && q.examId !== examId && q.exam?.exam_name)) && (
+                            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-semibold text-muted">
+                              {q.session && <span>{q.session}</span>}
+                              {q.term && <span>· {q.term}</span>}
+                              {q.examId && q.examId !== examId && q.exam?.exam_name && (
+                                <span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-sky-700">
+                                  Shared · from {q.exam.exam_name}
+                                </span>
+                              )}
+                            </p>
+                          )}
                           {q.explanation && <p className="mt-1 break-words text-xs italic text-muted [overflow-wrap:anywhere]">{q.explanation}</p>}
                         </div>
                       </div>
@@ -480,6 +549,19 @@ export const SubjectQuestionsPage = () => {
           )}
         </Card>
       </div>
+
+      <AttachQuestionsModal
+        open={attachOpen}
+        onClose={() => setAttachOpen(false)}
+        examId={examId}
+        subjectId={subjectId}
+        classId={classId}
+        existingIds={questions.rows.map((question) => question.id)}
+        onAttached={(count) => {
+          setNotice(`${count} existing question(s) attached to this paper for ${classId ? 'this class' : 'the paper'}.`);
+          questions.invalidate();
+        }}
+      />
     </div>
   );
 };

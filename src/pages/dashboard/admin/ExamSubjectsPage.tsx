@@ -10,20 +10,28 @@ import { usePagedList } from '@/lib/pagedQuery';
 import { ROUTES } from '@/routes/paths';
 import {
   BookOpen, Check, CheckSquare, ChevronDown, ChevronRight, ChevronUp,
-  Download, HelpCircle, Loader2, Pencil, Plus, Square, Trash2,
+  Download, HelpCircle, Library, Loader2, Pencil, Plus, Square, Unlink,
 } from 'lucide-react';
+import { AddSubjectsModal } from './exam-builder/AddSubjectsModal';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 interface SubjectItem {
   id: string;
   name: string;
+  nameKey?: string | null;
   code?: string | null;
   description?: string | null;
+  active?: boolean;
   classes?: Array<{ id: string; name: string }>;
+  classSubjects?: Array<{
+    code?: string | null;
+    displayName?: string | null;
+    class?: { id: string; name: string } | null;
+  }>;
   // Exams in the same class that share this subject (returned when classId filter is set)
   exams?: Array<{ id: string; exam_name: string; combination: { name: string } | null }>;
-  _count?: { questions?: number };
+  _count?: { questions?: number; exams?: number; classes?: number };
 }
 
 interface ExamInfo {
@@ -463,23 +471,31 @@ export const ExamSubjectsPage = () => {
   // ── Create / Edit modal ────────────────────────────────────────────────────
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<SubjectItem | null>(null);
-  const [form, setForm] = useState({ name: '', code: '', description: '' });
+  const [form, setForm] = useState({ name: '', code: '', description: '', active: true });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // ── Add existing subjects ──────────────────────────────────────────────────
+  const [addOpen, setAddOpen] = useState(false);
 
   // ── Import dialog ──────────────────────────────────────────────────────────
   const [importOpen, setImportOpen] = useState(false);
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: '', code: '', description: '' });
+    setForm({ name: '', code: '', description: '', active: true });
     setNotice(null);
     setModalOpen(true);
   };
 
   const openEdit = (subject: SubjectItem) => {
     setEditing(subject);
-    setForm({ name: subject.name, code: subject.code ?? '', description: subject.description ?? '' });
+    setForm({
+      name: subject.name,
+      code: subject.code ?? '',
+      description: subject.description ?? '',
+      active: subject.active ?? true,
+    });
     setNotice(null);
     setModalOpen(true);
   };
@@ -492,18 +508,23 @@ export const ExamSubjectsPage = () => {
     try {
       const payload = {
         name: form.name.trim(),
-        code: form.code.trim() || undefined,
-        description: form.description.trim() || undefined,
-        workspaceId: user?.workspaceId,
-        classIds: [classId],
-        examIds: [examId],
+        code: form.code.trim() || null,
+        description: form.description.trim() || null,
+        active: form.active,
       };
       if (editing) {
+        // Edit the canonical library record only. Sending classIds/examIds here
+        // would re-set every relation and unlink the subject elsewhere.
         await apiPut(`/subjects/${editing.id}`, payload);
-        setNotice(`Subject "${form.name.trim()}" updated.`);
+        setNotice(`Subject "${form.name.trim()}" updated in the library. Other exams and classes are untouched.`);
       } else {
-        await apiPost('/subjects', payload);
-        setNotice(`Subject "${form.name.trim()}" created under this exam's class.`);
+        await apiPost('/subjects', {
+          ...payload,
+          workspaceId: user?.workspaceId,
+          classIds: classId ? [classId] : undefined,
+          examIds: examId ? [examId] : undefined,
+        });
+        setNotice(`Subject "${form.name.trim()}" created in the library and linked to this exam.`);
       }
       setModalOpen(false);
       setEditing(null);
@@ -515,27 +536,39 @@ export const ExamSubjectsPage = () => {
     }
   };
 
-  const remove = async (subject: SubjectItem) => {
-    if (!confirm(`Delete subject "${subject.name}"? Its questions are removed too. This cannot be undone.`)) return;
+  const removeFromExam = async (subject: SubjectItem) => {
+    if (
+      !confirm(
+        `Remove "${subject.name}" from this exam?\n\nThe subject and its questions stay in the Subject Library and in any other exams that use it.`,
+      )
+    )
+      return;
     try {
-      await apiDelete(`/subjects/${subject.id}`);
-      setNotice(`Subject "${subject.name}" deleted.`);
+      await apiDelete(`/exams/${examId}/subjects/${subject.id}?classId=${encodeURIComponent(classId)}`);
+      setNotice(`"${subject.name}" removed from this exam. The subject is still in the library.`);
       subjects.invalidate();
     } catch (err: any) {
-      setNotice(err?.message ?? 'Delete failed');
+      setNotice(err?.message ?? 'Could not remove this subject from the exam.');
     }
   };
 
   const examName = exam.data?.exam_name ?? 'Exam';
+  const linkedIds = subjects.rows.map((subject) => subject.id);
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow={`Exam & Test · ${examName}`}
         title={`Subjects — ${examName}`}
-        text="Subjects in this exam. Select a subject to manage its questions."
+        text="Link canonical subjects from the workspace library to this paper. The same subject can be shared by any number of exams and classes."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to={ROUTES.adminAllSubjects}
+              className="inline-flex min-h-11 items-center rounded border border-line bg-white px-4 py-2.5 text-sm font-bold text-ink hover:border-brand-500 hover:text-brand-700"
+            >
+              <Library aria-hidden="true" size={16} className="mr-2" /> Subject Library
+            </Link>
             <button
               type="button"
               onClick={() => setImportOpen(true)}
@@ -543,8 +576,15 @@ export const ExamSubjectsPage = () => {
             >
               <Download aria-hidden="true" size={16} className="mr-2" /> Import from Exam
             </button>
+            <button
+              type="button"
+              onClick={() => { setNotice(null); setAddOpen(true); }}
+              className="inline-flex min-h-11 items-center rounded border border-brand-500 px-4 py-2.5 text-sm font-bold text-brand-700 hover:bg-brand-50"
+            >
+              <Plus aria-hidden="true" size={16} className="mr-2" /> Add existing subjects
+            </button>
             <button type="button" onClick={openCreate} className="inline-flex min-h-11 items-center rounded bg-brand-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
-              <Plus aria-hidden="true" size={16} className="mr-2" /> Add New Subject
+              <Plus aria-hidden="true" size={16} className="mr-2" /> Create new subject
             </button>
           </div>
         }
@@ -559,6 +599,15 @@ export const ExamSubjectsPage = () => {
         <span className="text-ink" aria-current="page">Subjects</span>
       </nav>
       {notice && <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">{notice}</p>}
+
+      <div className="flex items-start gap-3 border border-line bg-cream px-4 py-3 text-xs leading-relaxed text-muted">
+        <Library size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-brand-700" />
+        <p>
+          <b className="text-ink">Subjects are shared.</b> This exam only links them. Remove a subject
+          from the paper without deleting it from the library, or add a subject another class/exam
+          already uses.
+        </p>
+      </div>
 
       <Card>
         <CardHead title="Subjects in this exam" sub={`${subjects.total} shown`} />
@@ -586,56 +635,77 @@ export const ExamSubjectsPage = () => {
           <div className="px-5 py-5"><ErrorState message="Could not load subjects" onRetry={() => subjects.refetch()} /></div>
         ) : subjects.rows.length === 0 ? (
           <div className="px-5 py-5">
-            <EmptyState message={query ? 'No subjects match your search.' : 'No subjects in this exam yet — add the first one or import from another exam.'} />
+            <EmptyState message={query ? 'No subjects match your search.' : 'No subjects linked to this exam yet — add existing library subjects or create one.'} />
           </div>
         ) : (
           <>
             <ul className={`divide-y divide-line transition-opacity ${subjects.isFetching ? 'opacity-60' : ''}`}>
-              {subjects.rows.map((subject) => (
-                <li key={subject.id} className="group flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-                  <Link to={`/dashboard/admin/exams/${classId}/${examId}/${subject.id}`} className="flex min-w-0 flex-1 items-center gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 group-hover:bg-brand-500 group-hover:text-white">
-                      <BookOpen size={18} aria-hidden="true" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate font-display text-base font-extrabold group-hover:text-brand-700">
-                        {subject.name}
-                        {subject.code && <span className="ml-2 text-xs font-bold text-muted">{subject.code}</span>}
+              {subjects.rows.map((subject) => {
+                const siblings = (subject.exams ?? []).filter((item) => item.id !== examId);
+                const classLabels = (subject.classes ?? []).map((item) => item.name);
+                return (
+                  <li key={subject.id} className="group flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                    <Link to={`/dashboard/admin/exams/${classId}/${examId}/${subject.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 group-hover:bg-brand-500 group-hover:text-white">
+                        <BookOpen size={18} aria-hidden="true" />
                       </span>
-                      {/* Shared-subject chip: shown when this subject exists in >1 exam in this class */}
-                      {subject.exams && subject.exams.length > 1 && (() => {
-                        const siblings = subject.exams.filter((e) => e.id !== examId);
-                        const labels = siblings.map((e) =>
-                          e.combination?.name ?? 'General'
-                        );
-                        return (
+                      <span className="min-w-0">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="truncate font-display text-base font-extrabold group-hover:text-brand-700">
+                            {subject.name}
+                          </span>
+                          {subject.code && (
+                            <span className="rounded border border-line bg-cream px-1.5 py-0.5 font-mono text-[10px] font-bold text-brand-800">
+                              {subject.code}
+                            </span>
+                          )}
+                          {subject.active === false && (
+                            <span className="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                              Inactive
+                            </span>
+                          )}
+                        </span>
+                        {siblings.length > 0 && (
                           <span
-                            title={`Also in: ${labels.join(', ')}`}
+                            title={`Also in: ${siblings.map((item) => item.exam_name).join(', ')}`}
                             className="mt-1 inline-flex items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700"
                           >
-                            <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="4"/></svg>
-                            Shared · {labels.join(' & ')}
+                            <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor" aria-hidden="true"><circle cx="4" cy="4" r="4" /></svg>
+                            Shared · {siblings.length} other exam{siblings.length === 1 ? '' : 's'}
                           </span>
-                        );
-                      })()}
-                      <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
-                        {subject.description && <span className="truncate">{subject.description}</span>}
-                        {subject.description && <span>·</span>}
-                        <span className="inline-flex items-center gap-1"><HelpCircle size={12} aria-hidden="true" /> {subject._count?.questions ?? 0} questions</span>
+                        )}
+                        <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
+                          {subject.description && <span className="truncate">{subject.description}</span>}
+                          {subject.description && <span>·</span>}
+                          <span className="inline-flex items-center gap-1"><HelpCircle size={12} aria-hidden="true" /> {subject._count?.questions ?? 0} questions</span>
+                          {classLabels.length > 0 && (
+                            <>
+                              <span>·</span>
+                              <span className="truncate">Offered by {classLabels.slice(0, 3).join(', ')}{classLabels.length > 3 ? ` +${classLabels.length - 3}` : ''}</span>
+                            </>
+                          )}
+                        </span>
                       </span>
+                      <ChevronRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-muted group-hover:text-brand-700" />
+                    </Link>
+                    <span className="flex shrink-0 gap-2 border-t border-line pt-3 sm:border-t-0 sm:pt-0 sm:pl-4">
+                      <button type="button" onClick={() => openEdit(subject)} aria-label={`Edit ${subject.name}`} title="Edit the library subject" className="inline-flex min-h-9 items-center justify-center rounded border border-line px-3 text-xs font-bold hover:border-brand-500 hover:text-brand-700">
+                        <Pencil aria-hidden="true" size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removeFromExam(subject)}
+                        aria-label={`Remove ${subject.name} from this exam`}
+                        title="Remove from this exam (keeps the subject in the library)"
+                        className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded border border-line px-3 text-xs font-bold text-rose-700 hover:border-rose-300"
+                      >
+                        <Unlink aria-hidden="true" size={14} />
+                        <span className="hidden sm:inline">Remove from exam</span>
+                      </button>
                     </span>
-                    <ChevronRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-muted group-hover:text-brand-700" />
-                  </Link>
-                  <span className="flex shrink-0 gap-2 border-t border-line pt-3 sm:border-t-0 sm:pt-0 sm:pl-4">
-                    <button type="button" onClick={() => openEdit(subject)} aria-label={`Edit ${subject.name}`} title="Edit" className="rounded border border-line px-3 py-1.5 text-xs font-bold hover:border-brand-500 hover:text-brand-700">
-                      <Pencil aria-hidden="true" size={14} />
-                    </button>
-                    <button type="button" onClick={() => remove(subject)} aria-label={`Delete ${subject.name}`} title="Delete" className="rounded border border-line px-3 py-1.5 text-xs font-bold text-rose-700 hover:border-rose-300">
-                      <Trash2 aria-hidden="true" size={14} />
-                    </button>
-                  </span>
-                </li>
-              ))}
+                  </li>
+                );
+              })}
             </ul>
             <Pagination
               total={subjects.total}
@@ -652,8 +722,13 @@ export const ExamSubjectsPage = () => {
       </Card>
 
       {/* ── Create / Edit Subject modal ── */}
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit Subject' : 'New Subject'}>
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title={editing ? 'Edit library subject' : 'Create library subject'}>
         <form onSubmit={save} className="space-y-4">
+          <p className="text-xs leading-relaxed text-muted">
+            {editing
+              ? 'Only the canonical library record changes. This will not unlink the subject from other exams or classes.'
+              : 'The subject is created once in the workspace library, then linked to this class and exam.'}
+          </p>
           <div>
             <label className="text-sm font-semibold" htmlFor="subject-name">Subject Name</label>
             <input id="subject-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Mathematics" required className={`${inputClass} text-sm`} />
@@ -666,6 +741,16 @@ export const ExamSubjectsPage = () => {
             <label className="text-sm font-semibold" htmlFor="subject-description">Description (optional)</label>
             <textarea id="subject-description" rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What does this subject cover?" className="mt-2 w-full rounded border border-line bg-white px-3 py-3 text-sm outline-none focus:border-brand-500" />
           </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={form.active}
+            onClick={() => setForm({ ...form, active: !form.active })}
+            className={`flex min-h-11 w-full items-center justify-between rounded border px-4 text-sm font-bold ${form.active ? 'border-brand-500 bg-brand-50 text-brand-700' : 'border-line bg-white text-muted'}`}
+          >
+            <span>Active in the subject library</span>
+            <span>{form.active ? 'Active' : 'Inactive'}</span>
+          </button>
           {notice && <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">{notice}</p>}
           <div className="flex gap-3">
             <button type="button" onClick={() => setModalOpen(false)} className="min-h-11 flex-1 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink">Cancel</button>
@@ -675,6 +760,19 @@ export const ExamSubjectsPage = () => {
           </div>
         </form>
       </Modal>
+
+      {/* ── Add existing library subjects ── */}
+      <AddSubjectsModal
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        classId={classId}
+        examId={examId}
+        linkedIds={linkedIds}
+        onAdded={(count) => {
+          setNotice(`${count} existing subject(s) linked to this exam.`);
+          subjects.invalidate();
+        }}
+      />
 
       {/* ── Import dialog ── */}
       <ImportDialog

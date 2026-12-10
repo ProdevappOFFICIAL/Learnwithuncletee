@@ -803,18 +803,79 @@ export interface CombinationItem {  id: string;
   _count?: { students: number };
 }
 
+export type ExamType = 'CBT1' | 'CBT2' | 'EXAM' | 'TEST' | 'OTHER';
+
+/** One class sitting a shared paper. */
+export interface ExamOfferingItem {
+  id?: string;
+  classId: string;
+  combinationId?: string | null;
+  visible?: boolean;
+  opensAt?: string | null;
+  closesAt?: string | null;
+  class?: { id?: string; name: string } | null;
+  combination?: { id?: string; name: string } | null;
+  _count?: { subjects?: number; questions?: number };
+}
+
+/** A class that offers a canonical subject (subject.classes). */
+export interface SubjectClassLink {
+  id: string;
+  name: string;
+  code?: string | null;
+  displayName?: string | null;
+  active?: boolean;
+  classId?: string;
+}
+
+/** Explicit class-subject offering row (subject.classSubjects). */
+export interface SubjectClassSubjectLink {
+  classId?: string;
+  code?: string | null;
+  displayName?: string | null;
+  active?: boolean;
+  class?: { id: string; name: string } | null;
+}
+
 export interface ExamItem {
   id: string;
   exam_name: string;
   minutes: number;
   visible?: boolean;
   classId: string;
+  /** Known CBT1/CBT2/EXAM/TEST values plus legacy API strings. */
+  exam_type?: ExamType | string | null;
+  session?: string | null;
+  term?: string | null;
+  /** Classes sitting this shared paper. Legacy exams may only have classId. */
+  offerings?: ExamOfferingItem[];
+  classIds?: string[];
+  active?: boolean;
+  combinationId?: string | null;
+  combination?: { id: string; name: string } | null;
+  class?: { id?: string; name: string } | null;
+  _count?: { questions?: number; results?: number; subjects?: number; offerings?: number };
+  students?: number;
 }
 
 export interface SubjectItem {
   id: string;
   name: string;
+  nameKey?: string | null;
   code?: string | null;
+  description?: string | null;
+  active?: boolean;
+  /** Classes that offer this canonical subject. */
+  classes?: SubjectClassLink[];
+  /** Explicit offering rows when the API returns them. */
+  classSubjects?: SubjectClassSubjectLink[];
+  /** Exams sharing this subject (scoped to a class when classId is supplied). */
+  exams?: Array<{
+    id: string;
+    exam_name: string;
+    combination?: { name: string } | null;
+  }>;
+  _count?: { questions?: number; exams?: number; classes?: number; classSubjects?: number };
 }
 
 export interface CourseAssignmentItem {
