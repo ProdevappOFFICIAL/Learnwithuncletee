@@ -98,9 +98,7 @@ const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
     type: 'website',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1',
   };
-};
-
-export async function buildPublicData(urlOriginal: string): Promise<PublicPageData> {
+};export async function buildPublicData(urlOriginal: string): Promise<PublicPageData> {
   const pathname = normalisePath(urlOriginal);
   const key =
     pageKeyByPath[pathname] ?? (pathname.startsWith('/news/') ? ('news' as SitePageKey) : undefined);

@@ -64,8 +64,8 @@ export const NewsPage = () => {
   return (
     <Layout>
       <PageMetadata
-        title="News & Events"
-        description="School updates, upcoming moments and stories from the Learnwithuncletee learning community."
+        title={page.seoTitle || 'News & Events'}
+        description={page.seoDescription || 'School updates, upcoming moments and stories from the Learnwithuncletee learning community.'}
         image="/school.JPG"
         type="website"
         author="Learnwithuncletee"

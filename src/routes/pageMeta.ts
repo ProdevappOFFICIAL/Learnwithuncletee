@@ -166,6 +166,8 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   entry(ROUTES.examinationRoom, 'Examination Room'),
   entry(ROUTES.formPublic, 'School Form'),
   entry(ROUTES.formSuccess, 'Form Submitted'),
+  entry('/form', 'School Form'),
+  entry('/site-preview', 'Site Preview'),
 
   // Live show + website preview (private, never indexed)
   entry('/uncle-teepedia/watch/:id', 'UncleTeepedia Live'),
