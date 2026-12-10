@@ -33,7 +33,7 @@ export default function Page() {
     <QueryClientProvider client={client}>
       <AuthProvider deferred>
         {isServer ? (
-          <StaticRouter location={pageContext.urlOriginal}>
+          <StaticRouter location={pageContext.urlPathname}>
             <PublicRoutes />
           </StaticRouter>
         ) : (

@@ -62,7 +62,15 @@ async function getJson<T>(path: string): Promise<T | null> {
 
 const normalisePath = (value: string) => {
   if (!value) return '/';
-  const path = value.split('?')[0].split('#')[0];
+  let raw = value;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      raw = new URL(raw).pathname;
+    } catch {
+      /* use the raw value and let the rest of the pipeline deal with it */
+    }
+  }
+  const path = raw.split('?')[0].split('#')[0];
   if (path.length > 1 && path.endsWith('/')) return path.slice(0, -1);
   return path;
 };

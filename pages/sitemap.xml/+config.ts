@@ -1,6 +1,7 @@
 import type { Config } from 'vike/types';
 
 export default {
+  route: '/sitemap.xml',
   ssr: true,
   prerender: false,
   headersResponse: {
