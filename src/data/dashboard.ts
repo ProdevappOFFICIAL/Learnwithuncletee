@@ -5,7 +5,6 @@ import {
   Cloud,
   CloudOff,
   Cog,
-  Database,
   FileBarChart2,
   FileQuestion,
   FileText,
@@ -419,12 +418,6 @@ export const adminNav: DashboardNavItem[] = [
           },
         ],
       },
-      {
-        to: ROUTES.adminDatabase,
-        label: "Database",
-        icon: Database,
-        permission: "results.read",
-      },
     ],
   },
   {
@@ -555,20 +548,6 @@ export interface GradeData {
   grade: string;
   remark?: string | null;
   published: boolean;
-}
-
-export interface ResultDocData {
-  id: string;
-  title: string;
-  className: string;
-  session: string;
-  term: string;
-  subject?: string | null;
-  studentId?: string | null;
-  student?: { user_name: string } | null;
-  fileUrl: string;
-  createdAt: string;
-  uploader?: { user_name: string };
 }
 
 /** Grade (class) options for result filters and entry forms. */
@@ -748,18 +727,6 @@ export interface DisciplineActionItem {  id: string;
   createdAt: string;
   student?: { id: string; user_name: string; user_email: string } | null;
   creator?: { id: string; user_name: string } | null;
-}
-
-export interface ResultDocItem {
-  id: string;
-  title: string;
-  className: string;
-  session: string;
-  term: string;
-  subject?: string | null;
-  studentId?: string | null;
-  fileUrl: string;
-  createdAt: string;
 }
 
 export interface FormFieldItem {

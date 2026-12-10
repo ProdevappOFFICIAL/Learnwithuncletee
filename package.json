@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview",
+    "dev": "vike dev",
+    "build": "tsc -b && vike build",
+    "preview": "vike preview",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix"
   },
@@ -26,7 +26,8 @@
     "remark-gfm": "4.0.1",
     "socket.io-client": "^4.8.4",
     "uploadthing": "7.7.4",
-    "vike": "^0.4.271"
+    "vike": "^0.4.271",
+    "vike-react": "^0.6.33"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.1.12",
@@ -40,7 +41,8 @@
     "oxlint-tsgolint": "0.24.0",
     "tailwindcss": "4.1.12",
     "typescript": "5.8.3",
-    "vite": "7.1.4"
+    "vite": "7.1.4",
+    "vite-plugin-vercel": "^11.2.0"
   },
   "engines": {
     "node": ">=20.19.0"

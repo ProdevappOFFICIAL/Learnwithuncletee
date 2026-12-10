@@ -8,8 +8,7 @@ import { usePagedList } from '@/lib/pagedQuery';
 import { ROUTES } from '@/routes/paths';
 import type { ClassItem, CombinationItem, ExamItem, ExamType, SubjectItem } from '@/data/dashboard';
 import { sessionOptions } from '@/data/dashboard';
-import { BookOpen, ChevronRight, Clock, Download, Eye, EyeOff, FileText, Pencil, Plus, Share2, Trash2, Users } from 'lucide-react';
-import { ClassExportModal } from './exam-database/ClassExportModal';
+import { BookOpen, ChevronRight, Clock, Eye, EyeOff, FileText, Pencil, Plus, Share2, Trash2, Users } from 'lucide-react';
 import { EXAM_TYPE_OPTIONS, ExamTypeBadge, examClassIds, toExamType } from './exam-builder/ExamTypeBadge';
 import { ShareExamModal } from './exam-builder/ShareExamModal';
 
@@ -78,7 +77,6 @@ export const ClassExamsPage = () => {
   });
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [exportOpen, setExportOpen] = useState(false);
   const [shareExam, setShareExam] = useState<ExamItem | null>(null);
 
   const openCreate = () => {
@@ -209,14 +207,9 @@ export const ClassExamsPage = () => {
         title={`Exams — ${className}`}
         text="Create papers for this class, or share one paper with several classes. Each class keeps its own offering while subjects and questions stay shared."
         actions={
-          <>
-            <button type="button" onClick={() => setExportOpen(true)} disabled={!classId} className="inline-flex min-h-11 items-center rounded border border-line bg-white px-5 py-2.5 text-sm font-bold text-ink hover:border-brand-500 hover:text-brand-700 disabled:opacity-50">
-              <Download aria-hidden="true" size={16} className="mr-2" /> Export Class
-            </button>
-            <button type="button" onClick={openCreate} className="inline-flex min-h-11 items-center rounded bg-brand-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
-              <Plus aria-hidden="true" size={16} className="mr-2" /> Add New Exam
-            </button>
-          </>
+          <button type="button" onClick={openCreate} className="inline-flex min-h-11 items-center rounded bg-brand-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
+            <Plus aria-hidden="true" size={16} className="mr-2" /> Add New Exam
+          </button>
         }
       />
       <nav aria-label="Breadcrumb" className="text-sm text-muted">
@@ -460,22 +453,6 @@ export const ClassExamsPage = () => {
         onShared={(count) => {
           setNotice(`Shared "${shareExam?.exam_name ?? 'exam'}" with ${count} additional class(es).`);
           exams.invalidate();
-        }}
-      />
-
-      <ClassExportModal
-        open={exportOpen}
-        onClose={() => setExportOpen(false)}
-        classId={classId}
-        classLabel={className}
-        onExported={(result) => {
-          setNotice(
-            result.deletedExams > 0
-              ? `Exported ${className} to "${result.database.name}" and removed ${result.deletedExams} exam(s) from Exam & Test.`
-              : `Exported ${className} to "${result.database.name}" (${result.snapshot.summary.exams} exam(s), ${result.snapshot.summary.results} result(s)).`,
-          );
-          exams.invalidate();
-          cls.reload();
         }}
       />
     </div>

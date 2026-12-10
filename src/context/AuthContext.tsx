@@ -142,11 +142,23 @@ async function fetchMe(): Promise<SessionUser | null> {
   }
 }
 
-export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+export const AuthProvider = ({
+  children,
+  deferred = false,
+}: {
+  children: React.ReactNode;
+  /**
+   * Public SSR pages render signed-out markup on the server. Deferring the
+   * stored-account snapshot avoids a hydration mismatch; the session query
+   * still revalidates immediately after hydration.
+   */
+  deferred?: boolean;
+}) => {
   // Restore the last account snapshot synchronously so the login page and
   // guards can route instantly while /dashboard/me revalidates in the
   // background. The API still verifies the session on every request.
   const [initialAccount] = useState(() => {
+    if (deferred) return null;
     const account = accountStore.active();
     const hasCredentials = Boolean(tokenStore.get() || refreshTokenStore.get());
     return account && hasCredentials ? account : null;

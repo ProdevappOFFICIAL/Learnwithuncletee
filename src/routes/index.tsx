@@ -64,8 +64,6 @@ import { AdminMemberPage } from '@/pages/dashboard/admin/AdminMemberPage';
 import { AdminWebsitePage } from '@/pages/dashboard/admin/AdminWebsitePage';
 import { AdminWebsitePagesPage } from '@/pages/dashboard/admin/AdminWebsitePagesPage';
 import { ExamClassesPage } from '@/pages/dashboard/admin/ExamClassesPage';
-import { AdminDatabasePage } from '@/pages/dashboard/admin/AdminDatabasePage';
-import { AdminDatabaseDetailPage } from '@/pages/dashboard/admin/AdminDatabaseDetailPage';
 import { AdminPrincipalCommentsPage, TeacherClassTeacherCommentsPage } from '@/pages/dashboard/admin/AdminPrincipalCommentsPage';
 import { AllExamsPage } from '@/pages/dashboard/admin/AllExamsPage';
 import { AllSubjectsPage } from '@/pages/dashboard/admin/AllSubjectsPage';
@@ -217,8 +215,6 @@ const appRoutes = [
           { path: 'forms/preview', element: <AdminFormPreviewPage /> },
           { path: 'forms/responses', element: <FormResponsesPage /> },
           { path: 'exams', element: <ExamClassesPage /> },
-          { path: 'database', element: <AdminDatabasePage /> },
-          { path: 'database/:databaseId', element: <AdminDatabaseDetailPage /> },
           { path: 'exams/all', element: <AllExamsPage /> },
           { path: 'exams/subjects', element: <AllSubjectsPage /> },
           { path: 'exams/questions', element: <AllQuestionsPage /> },

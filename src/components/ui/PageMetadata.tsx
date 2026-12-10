@@ -1,4 +1,10 @@
 import { useEffect } from 'react';
+import {
+  SITE_NAME,
+  isPrivatePath,
+  resolveProtectedPageMeta,
+  withSiteName,
+} from '@/routes/pageMeta';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -54,6 +60,19 @@ const setLink = (rel: string, href: string) => {
   el.href = href;
 };
 
+/** Colours every robots tag (stale ones included) with a single directive. */
+const setRobots = (content: string) => {
+  const metas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="robots"]'));
+  const [first, ...rest] = metas;
+  const el = first ?? document.createElement('meta');
+  if (!first) {
+    el.setAttribute('name', 'robots');
+    document.head.append(el);
+  }
+  el.content = content;
+  rest.forEach((stale) => stale.remove());
+};
+
 const upsertJsonLd = (id: string, data: object | object[]) => {
   const payload = Array.isArray(data) ? data : [data];
   let el = document.querySelector<HTMLScriptElement>(`script[data-lwu-ld="${id}"]`);
@@ -97,19 +116,34 @@ export const PageMetadata = ({
   jsonLd,
 }: SeoProps) => {
   useEffect(() => {
-    const SITE = 'Learnwithuncletee';
-    const fullTitle = `${title} | ${SITE}`;
-    const pageUrl  = url ?? (typeof window !== 'undefined' ? window.location.href : '');
+    const SITE = SITE_NAME;
+    // Protected routes own their titles/robots centrally so stale page-level
+    // effects can never overwrite the dashboard shell's metadata.
+    const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+    const protectedMeta = resolveProtectedPageMeta(pathname);
+    const privatePage = isPrivatePath(pathname);
+    const fullTitle = withSiteName(protectedMeta?.title ?? title);
+    const robotsValue = privatePage ? 'noindex, nofollow' : robots;
+    const cleanPath =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${window.location.pathname === '/' ? '' : window.location.pathname}`
+        : '';
+    const pageUrl = url ?? cleanPath;
     const imageUrl = absoluteUrl(image);
 
     // ── title + basic meta ──────────────────────────────────────────────────
     document.title = fullTitle;
     setMeta('name', 'description', description);
     setMeta('name', 'author', author);
-    setMeta('name', 'robots', robots);
+    setRobots(robotsValue);
 
     // ── canonical ───────────────────────────────────────────────────────────
-    if (pageUrl) setLink('canonical', pageUrl);
+    if (privatePage) {
+      // Private pages never carry a canonical URL.
+      document.querySelectorAll('link[rel="canonical"]').forEach((el) => el.remove());
+    } else if (pageUrl) {
+      setLink('canonical', pageUrl);
+    }
 
     // ── Open Graph ──────────────────────────────────────────────────────────
     setMeta('property', 'og:site_name',  SITE);

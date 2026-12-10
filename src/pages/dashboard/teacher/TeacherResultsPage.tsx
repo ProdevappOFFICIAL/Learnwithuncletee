@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pill, TableWrap, Td, Th } from '@/components/dashboard/DashboardUI';
 import { useAuth, useResource } from '@/context/AuthContext';
 import { admissionNumberOnly } from '@/lib/student';
-import { TERM_OPTIONS, sessionOptions, type GradeData, type ResultDocData } from '@/data/dashboard';
+import { TERM_OPTIONS, sessionOptions, type GradeData } from '@/data/dashboard';
 import type { StudentRow } from '@/data/dashboard';
-import { Download, FileText } from 'lucide-react';
 
 interface ClassRow extends GradeData {
   studentId: string;
@@ -47,10 +46,6 @@ export const TeacherResultsPage = () => {
     fetched ? '/school-results/class' : null,
     { subject, className, session, term },
   );
-  const docs = useResource<ResultDocData[]>(
-    fetched ? '/result-documents' : null,
-    { className, session, term, studentId: studentId || undefined },
-  );
 
   const selectClass = 'mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm font-bold';
   const canFetch = subject !== '' && className !== '' && studentId !== '';
@@ -62,7 +57,6 @@ export const TeacherResultsPage = () => {
 
   const pupil = (pupils.data ?? []).find((p) => p.id === studentId);
   const rows = (results.data ?? []).filter((r) => r.studentId === studentId);
-  const sheet = (docs.data ?? []).find((d) => d.studentId === studentId) ?? docs.data?.[0];
 
   return (
     <div className="space-y-6">
@@ -147,23 +141,6 @@ export const TeacherResultsPage = () => {
               </table>
             </TableWrap>
           )}
-          <div className="border-t border-line px-5 py-4">
-            {docs.loading ? (
-              <LoadingSkeleton rows={1} />
-            ) : sheet ? (
-              <a
-                href={sheet.fileUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex min-h-11 items-center gap-2 rounded bg-brand-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700"
-              >
-                <FileText size={16} aria-hidden="true" /> Open report sheet
-                <Download size={14} aria-hidden="true" className="text-white/70" />
-              </a>
-            ) : (
-              <p className="text-xs text-muted">No report sheet uploaded for this pupil and term yet.</p>
-            )}
-          </div>
         </Card>
       )}
     </div>

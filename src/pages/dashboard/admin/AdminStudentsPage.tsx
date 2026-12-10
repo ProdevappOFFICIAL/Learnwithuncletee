@@ -8,8 +8,8 @@ import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { admissionNumberOnly } from '@/lib/student';
 import { downloadStudentIdCard } from '@/lib/studentIdCard';
 import { UploadButton } from '@/lib/uploadthing';
-import type { ClassItem, CombinationItem, DisciplineActionItem, ResultDocItem, StudentRow } from '@/data/dashboard';
-import { Download, FileText, Gavel, IdCard, Pencil, Plus, Trash2 } from 'lucide-react';
+import type { ClassItem, CombinationItem, DisciplineActionItem, StudentRow } from '@/data/dashboard';
+import { Download, Gavel, IdCard, Pencil, Plus, Trash2 } from 'lucide-react';
 
 interface PendingUser {
   id: string;
@@ -161,49 +161,6 @@ const PupilIDCard = ({ row, onClose }: { row: StudentRow; onClose: () => void })
           {busy ? 'Preparing…' : 'Download ID Card'}
         </button>
       </div>
-    </Modal>
-  );
-};
-
-/** Uploaded result sheets belonging to one pupil. */
-const PupilResults = ({ row, onClose }: { row: StudentRow; onClose: () => void }) => {
-  const docs = useQuery({
-    queryKey: ['student-results', row.id],
-    queryFn: () => apiGet<ResultDocItem[]>('/result-documents', { studentId: row.id }),
-    staleTime: LIST_STALE,
-    gcTime: LIST_GC,
-  });
-  const list = docs.data?.data ?? [];
-
-  return (
-    <Modal open onClose={onClose} title={`Results — ${row.user_name}`}>
-      {docs.isPending ? (
-        <LoadingSkeleton rows={3} />
-      ) : docs.isError || !docs.data ? (
-        <ErrorState message="Could not load results" onRetry={() => docs.refetch()} />
-      ) : list.length === 0 ? (
-        <EmptyState message="No uploaded results for this pupil yet." />
-      ) : (
-        <ul className="divide-y divide-line">
-          {list.map((d) => (
-            <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <FileText aria-hidden="true" size={18} className="shrink-0 text-brand-700" />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold">{d.title}</p>
-                  <p className="text-xs text-muted">
-                    {[d.subject, d.session, d.term].filter(Boolean).join(' · ')}
-                    {' · '}{new Date(d.createdAt).toLocaleDateString()}
-                  </p>
-                </div>
-              </div>
-              <a href={d.fileUrl} target="_blank" rel="noreferrer" className="rounded border border-line px-3 py-1.5 text-xs font-bold hover:border-brand-500 hover:text-brand-700">
-                Open PDF
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
     </Modal>
   );
 };
@@ -416,7 +373,6 @@ export const AdminStudentsPage = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [rowBusy, setRowBusy] = useState<string | null>(null);
-  const [resultsRow, setResultsRow] = useState<StudentRow | null>(null);
   const [disciplineRow, setDisciplineRow] = useState<StudentRow | null>(null);
   const [idCardRow, setIdCardRow] = useState<StudentRow | null>(null);
 
@@ -562,7 +518,7 @@ export const AdminStudentsPage = () => {
           <>
             <TableWrap>
               <table className={`w-full min-w-[1160px] text-left text-sm transition-opacity ${list.isFetching ? 'opacity-60' : ''}`}>
-                <thead><tr><Th>Photo</Th><Th>Pupil</Th><Th>Password</Th><Th>Class</Th><Th>Combination</Th><Th>Results</Th><Th>Discipline</Th><Th>ID Card</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
+                <thead><tr><Th>Photo</Th><Th>Pupil</Th><Th>Password</Th><Th>Class</Th><Th>Combination</Th><Th>Discipline</Th><Th>ID Card</Th><Th>Status</Th><Th><span className="sr-only">Actions</span></Th></tr></thead>
                 <tbody>
                   {rows.map((r) => (
                     <tr key={r.id}>
@@ -571,11 +527,6 @@ export const AdminStudentsPage = () => {
                       <Td><PasswordCell value={r.password_text} /></Td>
                       <Td>{r.student?.className ?? '—'}</Td>
                       <Td className="text-muted">{r.student?.combination?.name ?? '—'}</Td>
-                      <Td>
-                        <button type="button" onClick={() => setResultsRow(r)} title="View uploaded results" className="inline-flex items-center gap-1.5 rounded border border-line px-2.5 py-1.5 text-xs font-bold hover:border-brand-500 hover:text-brand-700">
-                          <FileText aria-hidden="true" size={14} /> View
-                        </button>
-                      </Td>
                       <Td>
                         <button type="button" onClick={() => setDisciplineRow(r)} title="Record or review discipline actions" className="inline-flex items-center gap-1.5 rounded border border-line px-2.5 py-1.5 text-xs font-bold hover:border-brand-500 hover:text-brand-700">
                           <Gavel aria-hidden="true" size={14} /> Manage
@@ -742,7 +693,6 @@ export const AdminStudentsPage = () => {
           </ul>
         </Card>
       )}
-      {resultsRow && <PupilResults row={resultsRow} onClose={() => setResultsRow(null)} />}
       {disciplineRow && <PupilDiscipline row={disciplineRow} onClose={() => setDisciplineRow(null)} />}
       {idCardRow && <PupilIDCard row={idCardRow} onClose={() => setIdCardRow(null)} />}
     </div>

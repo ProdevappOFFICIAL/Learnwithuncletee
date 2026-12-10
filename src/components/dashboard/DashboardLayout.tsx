@@ -3,6 +3,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LogOut, Menu, Search, Sparkles, X, ArrowLeftRight } from 'lucide-react';
 import { ROUTES } from '@/routes/paths';
+import {
+  PROTECTED_ROBOTS,
+  dashboardFallbackTitle,
+  resolveProtectedPageMeta,
+  withSiteName,
+} from '@/routes/pageMeta';
 import { memberNav, roleMeta, type DashboardNavItem, type DashboardRole } from '@/data/dashboard';
 import { siteInfo } from '@/data/content';
 import { avatarOf, useAuth } from '@/context/AuthContext';
@@ -131,6 +137,26 @@ export const DashboardLayout = ({ role, nav }: Props) => {
     return best;
   };
   const activeLabel = findActiveLabel(visibleNav);
+
+  // Protected pages own their document metadata: a distinct title per route,
+  // noindex/nofollow, and no canonical URL. Runs on every navigation so the
+  // SPA can never keep a public page's title or robots directive.
+  useEffect(() => {
+    const pageMeta = resolveProtectedPageMeta(location.pathname);
+    document.title = withSiteName(pageMeta?.title ?? dashboardFallbackTitle(role));
+
+    const robotsMetas = Array.from(document.querySelectorAll<HTMLMetaElement>('meta[name="robots"]'));
+    const [first, ...rest] = robotsMetas;
+    const robots = first ?? document.createElement('meta');
+    if (!first) {
+      robots.setAttribute('name', 'robots');
+      document.head.append(robots);
+    }
+    robots.content = PROTECTED_ROBOTS;
+    rest.forEach((stale) => stale.remove());
+
+    document.querySelectorAll('link[rel="canonical"]').forEach((el) => el.remove());
+  }, [location.key, location.pathname, role]);
 
   // Expanded groups, keyed by label path (labels repeat, e.g. two "Results").
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});

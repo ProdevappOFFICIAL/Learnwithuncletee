@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/routes/paths';
+import { loginPageTitle, parseLoginRole } from '@/routes/pageMeta';
 import { siteInfo } from '@/data/content';
 import { PageMetadata } from '@/components/ui/PageMetadata';
 import { ChevronLeft } from 'lucide-react';
@@ -27,20 +28,28 @@ const ROLES: { value: RoleHint; label: string; placeholder: string; fieldLabel: 
 ];
 
 export const LoginPage = () => {
+  const [searchParams] = useSearchParams();
   const [mode, setMode] = useState<Mode>('login');
-  const [roleHint, setRoleHint] = useState<RoleHint>('STUDENT');
+  const [roleHint, setRoleHint] = useState<RoleHint>(() => parseLoginRole(searchParams.get('role')) ?? 'STUDENT');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
   const { login, user, loading: sessionLoading, accounts, switchAccount } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
   const fromDesktop = searchParams.get('source') === 'desktop';
 
   const switchMode = (m: Mode) => { setMode(m); setError(null); setSuccess(null); };
 
   const currentRole = ROLES.find((r) => r.value === roleHint) ?? ROLES[0];
+
+  const pageTitle = loginPageTitle(mode, roleHint);
+  const pageDescription =
+    mode === 'signup'
+      ? 'Create a student or parent account for the Learnwithuncletee school portal.'
+      : mode === 'recovery'
+        ? `Recover the ${currentRole.label.toLowerCase()} account you use for the Learnwithuncletee school portal.`
+        : `${currentRole.label} sign-in for the Learnwithuncletee school portal.`;
 
   // Already signed in? Never show the credential form again — send the account
   // to the dashboard for its actual role (or the desktop hand-off page).
@@ -119,7 +128,7 @@ export const LoginPage = () => {
 
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_.95fr]">
-      <PageMetadata title="Portal Login" description="Sign-in access for students, parents, teachers and staff at Learnwithuncletee." />
+      <PageMetadata title={pageTitle} description={pageDescription} robots="noindex, nofollow" />
 
       {/* ── Left hero panel ── */}
       <section
