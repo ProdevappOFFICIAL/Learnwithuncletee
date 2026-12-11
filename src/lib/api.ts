@@ -39,9 +39,20 @@ function notifySessionDead() {
   }
 }
 
+const productionApiOrigin = 'https://blog.learnwithuncletee.org';
+const configuredApiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
+const normalisedApiUrl = configuredApiUrl?.startsWith('/')
+  ? `${import.meta.env.PROD ? productionApiOrigin : ''}${configuredApiUrl}`
+  : configuredApiUrl;
+const configuredApiIsLocal = /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(normalisedApiUrl ?? '');
+const fallbackApiUrl = import.meta.env.PROD
+  ? 'https://blog.learnwithuncletee.org/api'
+  : 'http://localhost:4000/api';
+
 export const API_BASE =
-  (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') ??
-  (import.meta.env.PROD ? 'https://blog.learnwithuncletee.org/api' : 'http://localhost:4000/api');
+  normalisedApiUrl && !(import.meta.env.PROD && configuredApiIsLocal)
+    ? normalisedApiUrl
+    : fallbackApiUrl;
 
 const TOKEN_KEY = 'lwu_access_token';
 const REFRESH_KEY = 'lwu_refresh_token';

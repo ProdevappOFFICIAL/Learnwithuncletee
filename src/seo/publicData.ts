@@ -24,15 +24,19 @@ export type PublicPageData = {
 const SITE_URL = (process.env.SITE_URL || 'https://www.learnwithuncletee.org').replace(/\/$/, '');
 
 const API_URL = (() => {
+  const isProduction = process.env.NODE_ENV === 'production';
+  const fallback = isProduction
+    ? 'https://blog.learnwithuncletee.org/api'
+    : 'http://localhost:4000/api';
+  const configured = process.env.SEO_API_URL || process.env.VITE_API_URL;
   const raw =
-    process.env.SEO_API_URL ||
-    process.env.VITE_API_URL ||
-    (process.env.NODE_ENV === 'production'
-      ? 'https://blog.learnwithuncletee.org/api'
-      : 'http://localhost:4000/api');
+    configured && !(isProduction && /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(configured))
+      ? configured
+      : fallback;
   if (/^https?:\/\//i.test(raw)) return raw.replace(/\/$/, '');
-  if (raw.startsWith('/')) return `http://localhost:4000${raw}`;
-  return `http://localhost:4000/${raw}`;
+  const origin = isProduction ? 'https://blog.learnwithuncletee.org' : 'http://localhost:4000';
+  if (raw.startsWith('/')) return `${origin}${raw}`;
+  return `${origin}/${raw}`;
 })();
 
 const pageKeyByPath: Record<string, SitePageKey> = {
