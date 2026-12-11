@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Pencil, Plus, Printer, ReceiptText, RotateCcw, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, Download, Pencil, Plus, Printer, ReceiptText, RotateCcw, Trash2 } from 'lucide-react';
 import {
   Card,
   CardHead,
@@ -15,7 +15,7 @@ import {
   Td,
   Th,
 } from '@/components/dashboard/DashboardUI';
-import { apiDelete, apiGet, apiPatch, apiPost, formatNaira } from '@/lib/api';
+import { API_BASE, apiDelete, apiGet, apiPatch, apiPost, formatNaira, tokenStore } from '@/lib/api';
 import { useAcademicSettings } from '@/lib/academic';
 import { printPaymentReceipt } from '@/lib/receipt';
 import { useAuth } from '@/context/AuthContext';
@@ -116,6 +116,7 @@ export const FinancePaymentsPage = () => {
   const [form, setForm] = useState(emptyForm);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [downloadingLedger, setDownloadingLedger] = useState(false);
 
   useEffect(() => {
     if (!session && academic.data?.data.session) setSession(academic.data.data.session);
@@ -182,6 +183,35 @@ export const FinancePaymentsPage = () => {
       qc.invalidateQueries({ queryKey: ['finance-report'] }),
       qc.invalidateQueries({ queryKey: ['admin-overview'] }),
     ]);
+
+  const downloadLedgerPdf = async () => {
+    if (!session || !term) return;
+    setDownloadingLedger(true);
+    setNotice(null);
+    try {
+      const params = new URLSearchParams({ session, term, format: 'pdf' });
+      if (classId) params.set('classId', classId);
+      if (query) params.set('search', query);
+      const response = await fetch(`${API_BASE}/finance/reports/ledger/export?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${tokenStore.get() ?? ''}` },
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload?.message ?? 'Could not download the student ledger');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `student-ledger-${session.replace(/\//g, '-')}-${term.replace(/\s+/g, '-')}.pdf`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (error: any) {
+      setNotice(error?.message ?? 'Could not download the student ledger');
+    } finally {
+      setDownloadingLedger(false);
+    }
+  };
 
   const reversals = useQuery({
     queryKey: ['finance-reversals', 'PENDING'],
@@ -279,12 +309,18 @@ export const FinancePaymentsPage = () => {
   };
 
   const deletePayment = async (payment: Payment) => {
-    if (!window.confirm(`Delete payment ${payment.receiptNo} for ${money(payment.amountKobo)}? This removes it from the ledger and cannot be undone.`)) {
-      return;
-    }
+    const message =
+      payment.status === 'REVERSED'
+        ? `Delete payment ${payment.receiptNo} and its reversal history? The original receipt and any linked reversal transaction will be removed permanently.`
+        : `Delete payment ${payment.receiptNo} for ${money(payment.amountKobo)}? This removes it from the ledger and cannot be undone.`;
+    if (!window.confirm(message)) return;
     try {
       await apiDelete(`/finance/payments/${payment.id}`);
-      setNotice(`Payment ${payment.receiptNo} deleted.`);
+      setNotice(
+        payment.status === 'REVERSED'
+          ? `Payment ${payment.receiptNo} and its reversal records were deleted.`
+          : `Payment ${payment.receiptNo} deleted.`,
+      );
       await refreshLedgerViews();
     } catch (error: any) {
       setNotice(error?.message ?? 'Could not delete the payment');
@@ -363,9 +399,14 @@ export const FinancePaymentsPage = () => {
             <h3 className="font-display text-base font-extrabold text-ink">Student ledgers</h3>
             <p className="mt-0.5 text-xs text-muted">{ledger.data?.meta.total ?? 0} student(s) · {session || '—'} · {term || '—'}</p>
           </div>
-          <button type="button" onClick={openPayment} className="inline-flex min-h-10 items-center rounded bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-700">
-            <Plus size={15} className="mr-2" /> Record payment
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={downloadLedgerPdf} disabled={downloadingLedger || !session || !term} className="inline-flex min-h-10 items-center rounded border border-line bg-white px-4 text-sm font-bold hover:border-brand-500 hover:text-brand-700 disabled:opacity-60">
+              <Download size={15} className="mr-2" /> {downloadingLedger ? 'Preparing…' : 'Ledger PDF'}
+            </button>
+            <button type="button" onClick={openPayment} className="inline-flex min-h-10 items-center rounded bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-700">
+              <Plus size={15} className="mr-2" /> Record payment
+            </button>
+          </div>
         </div>
         <form
           className="flex flex-wrap gap-2 border-b border-line px-5 py-4"
@@ -467,14 +508,14 @@ export const FinancePaymentsPage = () => {
                                               </button>
                                             )}
                                             {canApprove && payment.status !== 'REVERSED' && payment.amountKobo > 0 && (
-                                              <>
-                                                <button type="button" onClick={() => openEdit(payment, row)} className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
-                                                  <Pencil size={12} /> Edit
-                                                </button>
-                                                <button type="button" onClick={() => deletePayment(payment)} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:underline">
-                                                  <Trash2 size={12} /> Delete
-                                                </button>
-                                              </>
+                                              <button type="button" onClick={() => openEdit(payment, row)} className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
+                                                <Pencil size={12} /> Edit
+                                              </button>
+                                            )}
+                                            {canApprove && payment.amountKobo > 0 && (
+                                              <button type="button" onClick={() => deletePayment(payment)} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:underline">
+                                                <Trash2 size={12} /> Delete
+                                              </button>
                                             )}
                                           </div>
                                         </Td>

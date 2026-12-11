@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Plus, X } from 'lucide-react';
+import { Check, Plus, Trash2, X } from 'lucide-react';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, Modal, PageHeader, Pill, TableWrap, Td, Th } from '@/components/dashboard/DashboardUI';
 import { UploadButton } from '@/lib/uploadthing';
-import { apiGet, apiPost, formatNaira } from '@/lib/api';
+import { apiDelete, apiGet, apiPost, formatNaira } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 
 type Expense = {
@@ -79,6 +79,21 @@ export const FinanceExpendituresPage = () => {
     }
   };
 
+  const remove = async (expense: Expense) => {
+    if (!window.confirm(`Delete expenditure "${expense.description}" of ${formatNaira(expense.amountKobo)}? This cannot be undone.`)) return;
+    try {
+      await apiDelete(`/finance/expenditures/${expense.id}`);
+      setNotice('Expenditure deleted.');
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['finance-expenditures'] }),
+        qc.invalidateQueries({ queryKey: ['finance-report'] }),
+        qc.invalidateQueries({ queryKey: ['admin-overview'] }),
+      ]);
+    } catch (error: any) {
+      setNotice(error?.message ?? 'Could not delete the expenditure');
+    }
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -124,7 +139,7 @@ export const FinanceExpendituresPage = () => {
                   <Th>Amount</Th>
                   <Th>Evidence</Th>
                   <Th>Status</Th>
-                  <Th>Approval</Th>
+                  <Th>Approval / Actions</Th>
                 </tr>
               </thead>
               <tbody>
@@ -138,14 +153,20 @@ export const FinanceExpendituresPage = () => {
                     <Td>{expense.evidenceUrl ? <a href={expense.evidenceUrl} target="_blank" rel="noreferrer" className="font-bold text-brand-700 underline">View</a> : '—'}</Td>
                     <Td><Pill tone={expense.status === 'APPROVED' ? 'emerald' : expense.status === 'REJECTED' ? 'rose' : 'amber'}>{expense.status}</Pill></Td>
                     <Td>
-                      {canApprove && expense.status === 'PENDING' ? (
-                        <div className="flex gap-2">
-                          <button type="button" onClick={() => decide(expense, 'approve')} className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline"><Check size={13} /> Approve</button>
-                          <button type="button" onClick={() => decide(expense, 'reject')} className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 hover:underline"><X size={13} /> Reject</button>
-                        </div>
-                      ) : (
-                        <span className="text-xs text-muted">{expense.rejectionReason || '—'}</span>
-                      )}
+                      <div className="flex flex-wrap items-center gap-3">
+                        {canApprove && expense.status === 'PENDING' && (
+                          <>
+                            <button type="button" onClick={() => decide(expense, 'approve')} className="inline-flex items-center gap-1 text-xs font-bold text-brand-700 hover:underline"><Check size={13} /> Approve</button>
+                            <button type="button" onClick={() => decide(expense, 'reject')} className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 hover:underline"><X size={13} /> Reject</button>
+                          </>
+                        )}
+                        {canApprove && (
+                          <button type="button" onClick={() => remove(expense)} className="inline-flex items-center gap-1 text-xs font-bold text-rose-700 hover:underline"><Trash2 size={13} /> Delete</button>
+                        )}
+                        {expense.status !== 'PENDING' && expense.rejectionReason && (
+                          <span className="text-xs text-muted">{expense.rejectionReason}</span>
+                        )}
+                      </div>
                     </Td>
                   </tr>
                 ))}
