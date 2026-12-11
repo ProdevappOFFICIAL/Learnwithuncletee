@@ -25,6 +25,7 @@ export type UploadEndpoint =
   | 'assignmentUploader'
   | 'lessonMaterialUploader'
   | 'galleryUploader'
+  | 'financeReceiptUploader'
   | 'formResponseUploader'
   | 'proctorPhotoUploader';
 

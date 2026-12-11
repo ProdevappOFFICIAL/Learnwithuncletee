@@ -32,6 +32,7 @@ import { StudentAssignmentsPage } from '@/pages/dashboard/student/StudentAssignm
 import { StudentVirtualClassPage } from '@/pages/dashboard/student/StudentVirtualClassPage';
 import { StudentMaterialsPage } from '@/pages/dashboard/student/StudentMaterialsPage';
 import { StudentConductPage } from '@/pages/dashboard/student/StudentConductPage';
+import { StudentTransactionsPage } from '@/pages/dashboard/student/StudentTransactionsPage';
 import { TeacherDashboardPage } from '@/pages/dashboard/teacher/TeacherDashboardPage';
 import { TeacherAttendancePage } from '@/pages/dashboard/teacher/TeacherAttendancePage';
 import { TeacherAssignmentsPage } from '@/pages/dashboard/teacher/TeacherAssignmentsPage';
@@ -88,6 +89,12 @@ import { AdminSessionOffline } from '@/pages/dashboard/admin/AdminSessionOffline
 import { AdminSessionDetailPage } from '@/pages/dashboard/admin/AdminSessionDetailPage';
 import { AdminUncleTeepediaPage } from '@/pages/dashboard/admin/AdminUncleTeepediaPage';
 import { AdminUncleTeepediaDetailPage } from '@/pages/dashboard/admin/AdminUncleTeepediaDetailPage';
+import { AdminCalendarPage } from '@/pages/dashboard/admin/AdminCalendarPage';
+import { AdminFinancePage } from '@/pages/dashboard/admin/AdminFinancePage';
+import { FinancePaymentsPage } from '@/pages/dashboard/admin/FinancePaymentsPage';
+import { FinanceExpendituresPage } from '@/pages/dashboard/admin/FinanceExpendituresPage';
+import { FinanceReportsPage } from '@/pages/dashboard/admin/FinanceReportsPage';
+import { FinanceSettingsPage } from '@/pages/dashboard/admin/FinanceSettingsPage';
 import { StudentUncleTeepediaPage } from '@/pages/dashboard/student/StudentUncleTeepediaPage';
 import { StudentUncleTeepediaPlayPage } from '@/pages/dashboard/student/StudentUncleTeepediaPlayPage';
 
@@ -151,6 +158,7 @@ const appRoutes = [
           { path: 'virtual-class', element: <StudentVirtualClassPage /> },
           { path: 'materials', element: <StudentMaterialsPage /> },
           { path: 'conduct', element: <StudentConductPage /> },
+          { path: 'transactions', element: <StudentTransactionsPage /> },
           { path: 'uncleteepedia', element: <StudentUncleTeepediaPage /> },
           { path: 'uncleteepedia/:sessionId', element: <StudentUncleTeepediaPlayPage /> },
         ],
@@ -203,6 +211,17 @@ const appRoutes = [
           { path: 'attendance', element: <AdminAttendancePage /> },
           { path: 'attendance', element: <AdminAttendancePage /> },
           { path: 'fees', element: <AdminFeesPage /> },
+          {
+            path: 'finance',
+            element: <AdminFinancePage />,
+            children: [
+              { index: true, element: <FinancePaymentsPage /> },
+              { path: 'expenditures', element: <FinanceExpendituresPage /> },
+              { path: 'reports', element: <FinanceReportsPage /> },
+              { path: 'settings', element: <FinanceSettingsPage /> },
+            ],
+          },
+          { path: 'calendar', element: <AdminCalendarPage /> },
           { path: 'results', element: <AdminResultsPage /> },
           { path: 'results-notification', element: <AdminResultsNotificationPage /> },
           { path: 'ppt-marker', element: <AdminPPTMarkerPage /> },

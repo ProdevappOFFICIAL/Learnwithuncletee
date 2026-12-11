@@ -7,7 +7,6 @@ import { useAcademicSettings } from '@/lib/academic';
 import { usePagedList } from '@/lib/pagedQuery';
 import { ROUTES } from '@/routes/paths';
 import type { ClassItem, CombinationItem, ExamItem, ExamType, SubjectItem } from '@/data/dashboard';
-import { sessionOptions } from '@/data/dashboard';
 import { BookOpen, ChevronRight, Clock, Eye, EyeOff, FileText, Pencil, Plus, Share2, Trash2, Users } from 'lucide-react';
 import { EXAM_TYPE_OPTIONS, ExamTypeBadge, examClassIds, toExamType } from './exam-builder/ExamTypeBadge';
 import { ShareExamModal } from './exam-builder/ShareExamModal';
@@ -27,8 +26,6 @@ interface ExamForm {
   visible: boolean;
   combinationId: string;
   exam_type: ExamType | '';
-  session: string;
-  term: string;
   startWithClassSubjects: boolean;
 }
 
@@ -46,7 +43,6 @@ export const ClassExamsPage = () => {
 
   const currentSession = academic.data?.data.session ?? '';
   const currentTerm = academic.data?.data.term ?? '';
-  const sessionChoices = academic.data?.data.sessionOptions ?? sessionOptions();
 
   const exams = usePagedList<ExamItem>(
     ['class-exams', classId, query],
@@ -71,8 +67,6 @@ export const ClassExamsPage = () => {
     visible: true,
     combinationId: '',
     exam_type: 'EXAM',
-    session: '',
-    term: '',
     startWithClassSubjects: true,
   });
   const [busy, setBusy] = useState(false);
@@ -87,8 +81,6 @@ export const ClassExamsPage = () => {
       visible: true,
       combinationId: '',
       exam_type: 'EXAM',
-      session: currentSession,
-      term: currentTerm,
       startWithClassSubjects: true,
     });
     setNotice(null);
@@ -103,8 +95,6 @@ export const ClassExamsPage = () => {
       visible: exam.visible ?? true,
       combinationId: exam.combinationId ?? exam.combination?.id ?? '',
       exam_type: toExamType(exam.exam_type),
-      session: exam.session ?? '',
-      term: exam.term ?? '',
       startWithClassSubjects: false,
     });
     setNotice(null);
@@ -124,8 +114,6 @@ export const ClassExamsPage = () => {
       visible: form.visible,
       combinationId: form.combinationId || null,
       exam_type: form.exam_type || null,
-      session: form.session || null,
-      term: form.term || null,
     };
     setBusy(true);
     setNotice(null);
@@ -373,26 +361,9 @@ export const ClassExamsPage = () => {
               <input type="number" min={1} value={form.minutes} onChange={(e) => setForm({ ...form, minutes: e.target.value })} required className={inputClass} />
             </label>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block text-sm font-semibold">Session
-              <select value={form.session} onChange={(e) => setForm({ ...form, session: e.target.value })} className={inputClass}>
-                <option value="">Not set</option>
-                {form.session && !sessionChoices.includes(form.session) && (
-                  <option value={form.session}>{form.session}</option>
-                )}
-                {sessionChoices.map((session) => (
-                  <option key={session} value={session}>{session}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm font-semibold">Term
-              <select value={form.term} onChange={(e) => setForm({ ...form, term: e.target.value })} className={inputClass}>
-                <option value="">Not set</option>
-                <option value="First Term">First Term</option>
-                <option value="Second Term">Second Term</option>
-                <option value="Third Term">Third Term</option>
-              </select>
-            </label>
+          <div className="rounded border border-line bg-cream px-4 py-3 text-xs text-muted">
+            This paper is saved under the current school period:{' '}
+            <b>{currentSession || 'session not set'}</b> · <b>{currentTerm || 'term not set'}</b>.
           </div>
           <div className="grid grid-cols-2 gap-3">
             <label className="block text-sm font-semibold">Assigned Combination

@@ -1,6 +1,7 @@
 import {
   BadgeCheck,
   BookOpenCheck,
+  CalendarDays,
   ClipboardList,
   Cloud,
   CloudOff,
@@ -27,6 +28,7 @@ import {
   UserCog,
   Users,
   Video,
+  Wallet,
 } from "lucide-react";
 import { ROUTES } from "@/routes/paths";
 
@@ -44,12 +46,20 @@ export interface DashboardNavItem {
   requiresPrincipal?: boolean;
   /** Class-teacher entries stay hidden unless a class is attached to the status. */
   requiresClassTeacher?: boolean;
+  /** Bursar-only entries stay hidden for ordinary member accounts. */
+  requiresBursar?: boolean;
   /** Nested children — rendered as a collapsible subgroup. */
   children?: DashboardNavItem[];
 }
 
 export const memberNav: DashboardNavItem[] = [
   { to: ROUTES.adminDashboard, label: "Dashboard", icon: LayoutDashboard },
+  {
+    to: ROUTES.adminFinance,
+    label: "Payments & Transactions",
+    icon: Wallet,
+    requiresBursar: true,
+  },
   {
     to: ROUTES.adminAttendance,
     label: "Attendance",
@@ -120,6 +130,12 @@ export const studentNav: DashboardNavItem[] = [
     label: "Conduct",
     icon: ShieldAlert,
     permission: "discipline.read",
+  },
+  {
+    to: ROUTES.studentTransactions,
+    label: "My Transactions",
+    icon: Wallet,
+    permission: "fees.read",
   },
 ];
 
@@ -239,6 +255,12 @@ export const adminNav: DashboardNavItem[] = [
     label: "Attendance",
     icon: MapPin,
     permission: "attendance.read",
+  },
+  {
+    to: ROUTES.adminFinance,
+    label: "Payments & Transactions",
+    icon: Wallet,
+    permission: "finance.read",
   },
   /* {
     to: ROUTES.adminFees,
@@ -435,6 +457,12 @@ export const adminNav: DashboardNavItem[] = [
         to: ROUTES.adminSettings,
         label: "General",
         icon: Cog,
+        permission: "settings.read",
+      },
+      {
+        to: ROUTES.adminCalendar,
+        label: "School Calendar",
+        icon: CalendarDays,
         permission: "settings.read",
       },
       {

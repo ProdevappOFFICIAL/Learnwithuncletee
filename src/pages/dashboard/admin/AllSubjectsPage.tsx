@@ -6,7 +6,7 @@ import { apiDelete, apiGet, apiPost, apiPut } from '@/lib/api';
 import { usePagedList } from '@/lib/pagedQuery';
 import type { ClassItem, SubjectItem } from '@/data/dashboard';
 import { ROUTES } from '@/routes/paths';
-import { BookOpen, GraduationCap, HelpCircle, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
+import { BookOpen, CalendarDays, GraduationCap, HelpCircle, Layers, Pencil, Plus, Trash2 } from 'lucide-react';
 
 const inputClass = 'mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500';
 
@@ -156,6 +156,12 @@ export const AllSubjectsPage = () => {
               className="inline-flex min-h-11 items-center rounded border border-line bg-white px-4 py-2.5 text-sm font-bold hover:border-brand-500 hover:text-brand-700"
             >
               <GraduationCap aria-hidden="true" size={15} className="mr-2" /> All Exams
+            </Link>
+            <Link
+              to={ROUTES.adminCalendar}
+              className="inline-flex min-h-11 items-center rounded border border-line bg-white px-4 py-2.5 text-sm font-bold hover:border-brand-500 hover:text-brand-700"
+            >
+              <CalendarDays aria-hidden="true" size={15} className="mr-2" /> School Calendar
             </Link>
             <button type="button" onClick={openCreate} className="inline-flex min-h-11 items-center rounded bg-brand-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700">
               <Plus aria-hidden="true" size={16} className="mr-2" /> New Subject

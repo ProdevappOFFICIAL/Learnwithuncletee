@@ -1,0 +1,497 @@
+import { Fragment, useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ChevronDown, ChevronRight, Plus, Printer, ReceiptText, RotateCcw } from 'lucide-react';
+import {
+  Card,
+  CardHead,
+  EmptyState,
+  ErrorState,
+  LoadingSkeleton,
+  Modal,
+  Pagination,
+  Pill,
+  StatTile,
+  TableWrap,
+  Td,
+  Th,
+} from '@/components/dashboard/DashboardUI';
+import { apiGet, apiPost, formatNaira } from '@/lib/api';
+import { useAcademicSettings } from '@/lib/academic';
+import { printPaymentReceipt } from '@/lib/receipt';
+import { useAuth } from '@/context/AuthContext';
+
+type Payment = {
+  id: string;
+  receiptNo: string;
+  transactionId: string;
+  amountKobo: number;
+  category: string;
+  method: string;
+  paidAt: string;
+  status: string;
+  description?: string | null;
+  session: string;
+  term: string;
+};
+
+type LedgerRow = {
+  id: string;
+  studentId: string;
+  admissionNumber: string;
+  name: string;
+  className: string;
+  chargedKobo: number;
+  paidKobo: number;
+  outstandingKobo: number;
+  payments: Payment[];
+};
+
+type LedgerResponse = {
+  session: string;
+  term: string;
+  rows: LedgerRow[];
+  meta: { total: number; page: number; limit: number };
+};
+
+type StudentOption = {
+  id: string;
+  user_name: string;
+  user_email: string;
+  student?: { studentCode?: string; className?: string } | null;
+};
+
+type Summary = {
+  chargedKobo: number;
+  collectedKobo: number;
+  outstandingKobo: number;
+  students: number;
+  feeSchedules?: number;
+};
+
+type ReversalRequest = {
+  id: string;
+  reason: string;
+  status: string;
+  createdAt: string;
+  payment?: {
+    receiptNo: string;
+    amountKobo: number;
+    student?: { user_name: string } | null;
+  } | null;
+};
+
+const input = 'mt-2 min-h-11 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500';
+const money = formatNaira;
+
+const emptyForm = {
+  studentId: '',
+  session: '',
+  term: '',
+  category: 'SCHOOL_FEE',
+  method: 'TRANSFER',
+  amountNaira: '',
+  paidAt: new Date().toISOString().slice(0, 10),
+  description: '',
+};
+
+export const FinancePaymentsPage = () => {
+  const qc = useQueryClient();
+  const { user } = useAuth();
+  const canApprove = user?.role === 'ADMIN' || user?.role === 'OWNER';
+  const academic = useAcademicSettings();
+  const [session, setSession] = useState('');
+  const [term, setTerm] = useState('');
+  const [classId, setClassId] = useState('');
+  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!session && academic.data?.data.session) setSession(academic.data.data.session);
+    if (!term && academic.data?.data.term) setTerm(academic.data.data.term);
+  }, [academic.data?.data.session, academic.data?.data.term, session, term]);
+
+  const classes = useQuery({
+    queryKey: ['finance-classes'],
+    queryFn: async () => (await apiGet<Array<{ id: string; name: string }>>('/classes', { limit: 200 })).data,
+    staleTime: 5 * 60_000,
+  });
+
+  const summary = useQuery({
+    queryKey: ['finance-summary', session, term, classId],
+    queryFn: async () => (await apiGet<Summary>('/finance/summary', { session, term, classId: classId || undefined })).data,
+    enabled: Boolean(session && term),
+  });
+
+  const ledger = useQuery({
+    queryKey: ['finance-ledger', session, term, classId, query, page],
+    queryFn: async () =>
+      (await apiGet<LedgerResponse>('/finance/ledger', {
+        session,
+        term,
+        classId: classId || undefined,
+        search: query || undefined,
+        page,
+        limit: 20,
+      })).data,
+    enabled: Boolean(session && term),
+  });
+
+  const students = useQuery({
+    queryKey: ['finance-student-options'],
+    queryFn: async () => (await apiGet<StudentOption[]>('/students', { limit: 500 })).data,
+    enabled: modalOpen,
+    staleTime: 5 * 60_000,
+  });
+
+  const reversals = useQuery({
+    queryKey: ['finance-reversals', 'PENDING'],
+    queryFn: async () => (await apiGet<ReversalRequest[]>('/finance/reversals', { status: 'PENDING' })).data,
+    enabled: canApprove,
+  });
+
+  const selectedStudent = useMemo(
+    () => (students.data ?? []).find((student) => student.id === form.studentId),
+    [students.data, form.studentId],
+  );
+
+  const resetFilters = () => {
+    setSession(academic.data?.data.session ?? '');
+    setTerm(academic.data?.data.term ?? '');
+    setClassId('');
+    setSearch('');
+    setQuery('');
+    setPage(1);
+  };
+
+  const openPayment = () => {
+    setForm({
+      ...emptyForm,
+      session: session || academic.data?.data.session || '',
+      term: term || academic.data?.data.term || '',
+      paidAt: new Date().toISOString().slice(0, 10),
+    });
+    setNotice(null);
+    setModalOpen(true);
+  };
+
+  const savePayment = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!form.studentId || !form.amountNaira) {
+      setNotice('Select a student and enter an amount.');
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    try {
+      const response = await apiPost<{ payment: Payment; student: any }>('/finance/payments', {
+        studentId: form.studentId,
+        session: form.session,
+        term: form.term,
+        category: form.category,
+        method: form.method,
+        amountNaira: Number(form.amountNaira),
+        paidAt: form.paidAt,
+        description: form.description,
+      });
+      setModalOpen(false);
+      setNotice(`Payment recorded. Receipt ${response.data.payment.receiptNo}.`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
+        qc.invalidateQueries({ queryKey: ['finance-summary'] }),
+        qc.invalidateQueries({ queryKey: ['finance-expenditures'] }),
+      ]);
+      printPaymentReceipt(response.data.payment, response.data.student);
+    } catch (error: any) {
+      setNotice(error?.message ?? 'Could not record the payment');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const requestReversal = async (payment: Payment) => {
+    const reason = window.prompt(`Why should ${payment.receiptNo} be reversed?`);
+    if (!reason) return;
+    try {
+      await apiPost(`/finance/payments/${payment.id}/reversal-request`, { reason });
+      setNotice(`Reversal request for ${payment.receiptNo} sent to an administrator.`);
+      await qc.invalidateQueries({ queryKey: ['finance-reversals'] });
+    } catch (error: any) {
+      setNotice(error?.message ?? 'Could not request a reversal');
+    }
+  };
+
+  const decideReversal = async (request: ReversalRequest, decision: 'approve' | 'reject') => {
+    const reason = decision === 'reject' ? window.prompt('Reason for rejecting this reversal') ?? '' : undefined;
+    try {
+      await apiPost(`/finance/reversals/${request.id}/${decision}`, { reason });
+      setNotice(`Reversal ${decision === 'approve' ? 'approved' : 'rejected'}.`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['finance-reversals'] }),
+        qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
+        qc.invalidateQueries({ queryKey: ['finance-summary'] }),
+      ]);
+    } catch (error: any) {
+      setNotice(error?.message ?? 'Could not update the reversal request');
+    }
+  };
+
+  const totalPages = Math.max(1, Math.ceil((ledger.data?.meta.total ?? 0) / 20));
+
+  return (
+    <div className="space-y-5">
+      {notice && <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">{notice}</p>}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatTile label="Expected" value={money(summary.data?.chargedKobo ?? 0)} hint="Published term charges" />
+        <StatTile label="Collected" value={money(summary.data?.collectedKobo ?? 0)} hint="Confirmed payments" />
+        <StatTile label="Outstanding" value={money(summary.data?.outstandingKobo ?? 0)} hint="Students with balances" />
+        <StatTile label="Students" value={String(summary.data?.students ?? 0)} hint={`${summary.data?.feeSchedules ?? 0} fee schedule(s)`} />
+      </div>
+
+      {canApprove && (reversals.data?.length ?? 0) > 0 && (
+        <Card>
+          <CardHead title="Pending reversal requests" sub="Approving creates a linked negative transaction; the original receipt stays on record." />
+          <ul className="divide-y divide-line">
+            {(reversals.data ?? []).map((request) => (
+              <li key={request.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">
+                    {request.payment?.student?.user_name ?? 'Student'} · {money(request.payment?.amountKobo ?? 0)}
+                    <span className="ml-2 font-mono text-[11px] font-normal text-muted">{request.payment?.receiptNo ?? ''}</span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">{request.reason} · {new Date(request.createdAt).toLocaleString()}</p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button type="button" onClick={() => decideReversal(request, 'reject')} className="min-h-10 rounded border border-line px-4 text-xs font-bold text-rose-700 hover:border-rose-300">
+                    Reject
+                  </button>
+                  <button type="button" onClick={() => decideReversal(request, 'approve')} className="min-h-10 rounded bg-brand-500 px-4 text-xs font-bold text-white hover:bg-brand-700">
+                    Approve reversal
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <div>
+            <h3 className="font-display text-base font-extrabold text-ink">Student ledgers</h3>
+            <p className="mt-0.5 text-xs text-muted">{ledger.data?.meta.total ?? 0} student(s) · {session || '—'} · {term || '—'}</p>
+          </div>
+          <button type="button" onClick={openPayment} className="inline-flex min-h-10 items-center rounded bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-700">
+            <Plus size={15} className="mr-2" /> Record payment
+          </button>
+        </div>
+        <form
+          className="flex flex-wrap gap-2 border-b border-line px-5 py-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(search);
+            setPage(1);
+          }}
+        >
+          <select value={session} onChange={(event) => { setSession(event.target.value); setPage(1); }} aria-label="Session" className="min-h-11 rounded border border-line bg-white px-3 text-sm font-semibold">
+            {(academic.data?.data.sessionOptions ?? []).map((option) => <option key={option} value={option}>{option}</option>)}
+          </select>
+          <select value={term} onChange={(event) => { setTerm(event.target.value); setPage(1); }} aria-label="Term" className="min-h-11 rounded border border-line bg-white px-3 text-sm font-semibold">
+            {['First Term', 'Second Term', 'Third Term'].map((option) => <option key={option} value={option}>{option}</option>)}
+          </select>
+          <select value={classId} onChange={(event) => { setClassId(event.target.value); setPage(1); }} aria-label="Class" className="min-h-11 rounded border border-line bg-white px-3 text-sm font-semibold">
+            <option value="">All classes</option>
+            {(classes.data ?? []).map((cls) => <option key={cls.id} value={cls.id}>{cls.name}</option>)}
+          </select>
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name, admission no or email…" className="min-h-11 w-full max-w-xs rounded border border-line px-3 text-sm outline-none focus:border-brand-500" />
+          <button type="submit" className="min-h-11 rounded bg-brand-900 px-4 text-sm font-bold text-white hover:bg-brand-700">Search</button>
+          {(search || classId) && <button type="button" onClick={resetFilters} className="min-h-11 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink">Reset</button>}
+        </form>
+
+        {ledger.isPending ? (
+          <div className="px-5 py-5"><LoadingSkeleton rows={5} /></div>
+        ) : ledger.isError ? (
+          <div className="px-5 py-5"><ErrorState message="Could not load the student ledger" onRetry={() => ledger.refetch()} /></div>
+        ) : !ledger.data?.rows.length ? (
+          <div className="px-5 py-5"><EmptyState message="No students match this period and filter." /></div>
+        ) : (
+          <>
+            <TableWrap>
+              <table className="w-full min-w-[900px] text-left text-sm">
+                <thead>
+                  <tr>
+                    <Th>S/N</Th>
+                    <Th>Admission Number</Th>
+                    <Th>Student</Th>
+                    <Th>Class</Th>
+                    <Th>Total Paid</Th>
+                    <Th>Outstanding</Th>
+                    <Th>Remarks</Th>
+                    <Th><span className="sr-only">Open</span></Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ledger.data.rows.map((row, index) => {
+                    const isOpen = expanded === row.id;
+                    return (
+                      <Fragment key={row.id}>
+                        <tr className="cursor-pointer hover:bg-brand-50/40" onClick={() => setExpanded(isOpen ? null : row.id)}>
+                          <Td>{(ledger.data!.meta.page - 1) * 20 + index + 1}.</Td>
+                          <Td className="font-bold">{row.admissionNumber || '—'}</Td>
+                          <Td>{row.name}<span className="block text-xs text-muted">{row.payments.length} payment(s)</span></Td>
+                          <Td>{row.className || '—'}</Td>
+                          <Td className="font-bold text-brand-700">{money(row.paidKobo)}</Td>
+                          <Td className={row.outstandingKobo > 0 ? 'font-bold text-rose-700' : 'font-bold text-brand-700'}>{money(row.outstandingKobo)}</Td>
+                          <Td>{row.outstandingKobo > 0 ? 'Balance outstanding' : 'No outstanding balance'}</Td>
+                          <Td>{isOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}</Td>
+                        </tr>
+                        {isOpen && (
+                          <tr key={`${row.id}-details`}>
+                            <td colSpan={8} className="bg-cream px-5 py-4">
+                              <div className="overflow-x-auto rounded border border-line bg-white">
+                                <table className="w-full min-w-[860px] text-left text-xs">
+                                  <thead>
+                                    <tr className="bg-brand-50/60">
+                                      <Th>Category</Th>
+                                      <Th>Amount</Th>
+                                      <Th>Method</Th>
+                                      <Th>Transaction Ref.</Th>
+                                      <Th>Date</Th>
+                                      <Th>Description</Th>
+                                      <Th>Status</Th>
+                                      <Th>Action</Th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {row.payments.length === 0 ? (
+                                      <tr><td colSpan={8} className="border-b border-line px-5 py-3.5 text-muted">No payments recorded for this student in this term.</td></tr>
+                                    ) : row.payments.map((payment) => (
+                                      <tr key={payment.id}>
+                                        <Td>{payment.category.replaceAll('_', ' ')}</Td>
+                                        <Td className={payment.amountKobo < 0 ? 'font-bold text-rose-700' : 'font-bold'}>{money(payment.amountKobo)}</Td>
+                                        <Td>{payment.method}</Td>
+                                        <Td className="font-mono text-[11px]">{payment.transactionId}</Td>
+                                        <Td>{new Date(payment.paidAt).toLocaleDateString()}</Td>
+                                        <Td>{payment.description || '—'}</Td>
+                                        <Td><Pill tone={payment.status === 'REVERSED' ? 'rose' : 'emerald'}>{payment.status}</Pill></Td>
+                                        <Td>
+                                          <div className="flex gap-2">
+                                            <button type="button" onClick={() => printPaymentReceipt(payment, { user_name: row.name, student: { studentCode: row.admissionNumber, className: row.className } })} className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
+                                              <Printer size={12} /> Receipt
+                                            </button>
+                                            {payment.status !== 'REVERSED' && payment.amountKobo > 0 && (
+                                              <button type="button" onClick={() => requestReversal(payment)} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:underline">
+                                                <RotateCcw size={12} /> Reverse
+                                              </button>
+                                            )}
+                                          </div>
+                                        </Td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableWrap>
+            <Pagination
+              total={ledger.data.meta.total}
+              page={ledger.data.meta.page}
+              pageCount={totalPages}
+              limit={20}
+              onPage={setPage}
+              onLimit={() => {}}
+              disabled={ledger.isFetching}
+              noun="student(s)"
+            />
+          </>
+        )}
+      </Card>
+
+      <Card className="p-5">
+        <CardHead title="Payment workflow" sub="Every confirmed payment creates a receipt and an audit entry." />
+        <div className="mt-3 grid gap-3 text-sm text-muted sm:grid-cols-3">
+          <p><ReceiptText size={15} className="mr-1 inline text-brand-700" /> Unique receipt and transaction IDs.</p>
+          <p>Cash and manual entries are attributed to the signed-in bursar.</p>
+          <p>Confirmed rows cannot be deleted; reversals require administrator approval.</p>
+        </div>
+      </Card>
+
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Record payment">
+        <form onSubmit={savePayment} className="space-y-3">
+          <label className="block text-sm font-semibold">Student
+            <select value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} className={input} required>
+              <option value="">Select a student…</option>
+              {(students.data ?? []).map((student) => (
+                <option key={student.id} value={student.id}>
+                  {student.user_name} · {student.student?.studentCode ?? student.user_email}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">Class
+              <input value={selectedStudent?.student?.className ?? (selectedStudent as any)?.class?.name ?? ''} readOnly className={`${input} bg-cream`} placeholder="Automatic" />
+            </label>
+            <label className="block text-sm font-semibold">Payment date
+              <input type="date" value={form.paidAt} onChange={(event) => setForm({ ...form, paidAt: event.target.value })} className={input} required />
+            </label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">Session
+              <select value={form.session} onChange={(event) => setForm({ ...form, session: event.target.value })} className={input}>
+                {(academic.data?.data.sessionOptions ?? []).map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm font-semibold">Term
+              <select value={form.term} onChange={(event) => setForm({ ...form, term: event.target.value })} className={input}>
+                {['First Term', 'Second Term', 'Third Term'].map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">Payment category
+              <select value={form.category} onChange={(event) => setForm({ ...form, category: event.target.value })} className={input}>
+                <option value="SCHOOL_FEE">School Fee</option>
+                <option value="NEW_ENTRY">New Entry</option>
+                <option value="APPLICATION_FEE">Application Fee</option>
+                <option value="EXAMINATION_FEE">Examination Fee</option>
+                <option value="OTHERS">Others</option>
+              </select>
+            </label>
+            <label className="block text-sm font-semibold">Payment method
+              <select value={form.method} onChange={(event) => setForm({ ...form, method: event.target.value })} className={input}>
+                <option value="CASH">Cash</option>
+                <option value="TRANSFER">Transfer</option>
+                <option value="POS">POS</option>
+                <option value="ONLINE">Online</option>
+              </select>
+            </label>
+          </div>
+          <label className="block text-sm font-semibold">Amount (₦)
+            <input type="number" min={1} step="0.01" value={form.amountNaira} onChange={(event) => setForm({ ...form, amountNaira: event.target.value })} className={input} required />
+          </label>
+          <label className="block text-sm font-semibold">Description
+            <input value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="e.g. Part payment for second term" className={input} />
+          </label>
+          <div className="flex gap-3 pt-1">
+            <button type="button" onClick={() => setModalOpen(false)} className="min-h-11 flex-1 rounded border border-line text-sm font-bold text-muted hover:text-ink">Cancel</button>
+            <button type="submit" disabled={busy} className="min-h-11 flex-1 rounded bg-brand-500 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60">{busy ? 'Recording…' : 'Record & print receipt'}</button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+};

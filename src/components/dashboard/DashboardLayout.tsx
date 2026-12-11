@@ -38,6 +38,7 @@ interface MyStatusSummary {
   canManageClassTeacherComments?: boolean;
   isPrincipal?: boolean;
   isClassTeacher?: boolean;
+  isBursar?: boolean;
 }
 
 const initialsOf = (name: string) =>
@@ -102,6 +103,7 @@ export const DashboardLayout = ({ role, nav }: Props) => {
     items.flatMap((item) => {
       if (item.requiresPrincipal && !canManagePrincipalComments) return [];
       if (item.requiresClassTeacher && !canManageClassTeacherComments) return [];
+      if (item.requiresBursar && statusQuery.data?.isBursar !== true) return [];
       if (item.children) {
         const kids = filterVisible(item.children);
         if (!kids.length) return [];
