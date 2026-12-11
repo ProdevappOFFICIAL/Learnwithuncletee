@@ -21,14 +21,22 @@ export type PublicPageData = {
   seeds: PublicSeed[];
 };
 
-const SITE_URL = (process.env.SITE_URL || 'https://www.learnwithuncletee.org').replace(/\/$/, '');
+const SITE_URL = (
+  process.env.SITE_URL ||
+  process.env.PUBLIC_ENV__SITE_URL ||
+  'https://www.learnwithuncletee.org'
+).replace(/\/$/, '');
 
 const API_URL = (() => {
   const isProduction = process.env.NODE_ENV === 'production';
   const fallback = isProduction
     ? 'https://blog.learnwithuncletee.org/api'
     : 'http://localhost:4000/api';
-  const configured = process.env.SEO_API_URL || process.env.VITE_API_URL;
+  const configured =
+    process.env.API_URL ||
+    process.env.SEO_API_URL ||
+    process.env.PUBLIC_ENV__API_URL ||
+    process.env.VITE_API_URL;
   const raw =
     configured && !(isProduction && /^https?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(configured))
       ? configured

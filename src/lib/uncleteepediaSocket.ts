@@ -3,8 +3,11 @@ import { API_BASE, tokenStore } from './api';
 
 /** API_BASE ends in /api; Socket.IO lives at the origin root. */
 export const SOCKET_BASE = (() => {
-  const configured = import.meta.env.VITE_SOCKET_URL as string | undefined;
-  if (configured) return configured.replace(/\/$/, '');
+  const configured = (
+    (import.meta.env.PUBLIC_ENV__SOCKET_URL as string | undefined) ??
+    (import.meta.env.VITE_SOCKET_URL as string | undefined)
+  )?.replace(/\/$/, '');
+  if (configured) return configured;
   return API_BASE.replace(/\/api\/?$/, '');
 })();
 

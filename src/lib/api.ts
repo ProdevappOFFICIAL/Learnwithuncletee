@@ -40,7 +40,10 @@ function notifySessionDead() {
 }
 
 const productionApiOrigin = 'https://blog.learnwithuncletee.org';
-const configuredApiUrl = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
+const configuredApiUrl = (
+  (import.meta.env.PUBLIC_ENV__API_URL as string | undefined) ??
+  (import.meta.env.VITE_API_URL as string | undefined)
+)?.replace(/\/$/, '');
 const normalisedApiUrl = configuredApiUrl?.startsWith('/')
   ? `${import.meta.env.PROD ? productionApiOrigin : ''}${configuredApiUrl}`
   : configuredApiUrl;

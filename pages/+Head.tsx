@@ -1,4 +1,8 @@
-const SITE_URL = (import.meta.env.VITE_SITE_URL || 'https://www.learnwithuncletee.org').replace(/\/$/, '');
+const SITE_URL = (
+  import.meta.env.PUBLIC_ENV__SITE_URL ||
+  import.meta.env.VITE_SITE_URL ||
+  'https://www.learnwithuncletee.org'
+).replace(/\/$/, '');
 
 const organisation = {
   '@context': 'https://schema.org',
