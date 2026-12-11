@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pagination, Pill } from '@/components/dashboard/DashboardUI';
 import { useAuth } from '@/context/AuthContext';
 import { apiDelete, apiGet, apiPost, apiPut } from '@/lib/api';
+import { useAcademicSettings } from '@/lib/academic';
 import { usePagedList } from '@/lib/pagedQuery';
 import { UploadButton } from '@/lib/uploadthing';
 import { ROUTES } from '@/routes/paths';
@@ -56,13 +57,16 @@ export const TeacherCourseQuestionsPage = () => {
   const classId = params.get('classId') ?? '';
   const examId = params.get('examId') ?? '';
   const { user } = useAuth();
+  const academic = useAcademicSettings();
+  const currentSession = academic.data?.data.session ?? '';
+  const currentTerm = academic.data?.data.term ?? '';
 
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<QuestionType | ''>('');
 
   const questions = usePagedList<QuestionItem>(
-    ['course-questions', examId, subjectId, classId, query, typeFilter],
+    ['course-questions', examId, subjectId, classId, query, typeFilter, currentSession, currentTerm],
     (page, limit) =>
       apiGet<QuestionItem[]>('/questions', {
         examId: examId || undefined,
@@ -70,6 +74,8 @@ export const TeacherCourseQuestionsPage = () => {
         classId: classId || undefined,
         searchTerm: query || undefined,
         type: typeFilter || undefined,
+        session: currentSession || undefined,
+        term: currentTerm || undefined,
         page,
         limit,
       }),
@@ -193,7 +199,7 @@ export const TeacherCourseQuestionsPage = () => {
       <PageHeader
         eyebrow="Assigned Courses · Questions"
         title="Questions"
-        text="Every question in this course. Compose new ones, or edit what pupils will sit."
+        text="Every question in this course for the current term. Compose new ones, or edit what pupils will sit."
       />
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:text-sm">
         <Link to={ROUTES.teacherClasses} className="font-bold text-brand-700 hover:text-brand-500">Assigned Courses</Link>
@@ -356,7 +362,7 @@ export const TeacherCourseQuestionsPage = () => {
         </Card>
 
         <Card className="min-w-0">
-          <CardHead title="Question bank" sub={`${questions.total} shown`} />
+          <CardHead title="Question bank" sub={`${questions.total} shown · ${currentSession || 'session not set'} · ${currentTerm || 'term not set'}`} />
           <form
             className="flex flex-wrap gap-2 border-b border-line px-4 py-4 sm:px-5"
             onSubmit={(e) => {
@@ -380,6 +386,9 @@ export const TeacherCourseQuestionsPage = () => {
             >
               {QUESTION_TYPES.map((t) => <option key={t.label} value={t.value}>{t.label}</option>)}
             </select>
+            <span className="inline-flex min-h-11 items-center rounded border border-line bg-cream px-3 text-xs font-semibold text-muted">
+              {currentSession || 'Session not set'} · {currentTerm || 'Term not set'}
+            </span>
             <button type="submit" className="min-h-11 flex-1 rounded bg-brand-900 px-4 text-sm font-bold text-white hover:bg-brand-700 sm:flex-none">Search</button>
             {(search || typeFilter) && (
               <button type="button" onClick={() => { setSearch(''); setQuery(''); setTypeFilter(''); questions.resetPage(); }} className="min-h-11 flex-1 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink sm:flex-none">
@@ -392,7 +401,7 @@ export const TeacherCourseQuestionsPage = () => {
           ) : questions.isError ? (
             <div className="px-4 py-5 sm:px-5"><ErrorState message="Could not load questions" onRetry={() => questions.refetch()} /></div>
           ) : questions.rows.length === 0 ? (
-            <div className="px-4 py-5 sm:px-5"><EmptyState message={query || typeFilter ? 'No questions match your filters.' : 'No questions yet — compose the first one for this course.'} /></div>
+            <div className="px-4 py-5 sm:px-5"><EmptyState message={query || typeFilter ? 'No questions match your filters.' : `No questions for ${currentTerm || 'this term'} yet — compose the first one for this course.`} /></div>
           ) : (
             <>
               <ul className={`divide-y divide-line transition-opacity ${questions.isFetching ? 'opacity-60' : ''}`}>
