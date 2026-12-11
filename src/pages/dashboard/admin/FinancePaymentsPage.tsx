@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Plus, Printer, ReceiptText, RotateCcw } from 'lucide-react';
+import { ChevronDown, ChevronRight, Pencil, Plus, Printer, ReceiptText, RotateCcw, Trash2 } from 'lucide-react';
 import {
   Card,
   CardHead,
@@ -15,7 +15,7 @@ import {
   Td,
   Th,
 } from '@/components/dashboard/DashboardUI';
-import { apiGet, apiPost, formatNaira } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost, formatNaira } from '@/lib/api';
 import { useAcademicSettings } from '@/lib/academic';
 import { printPaymentReceipt } from '@/lib/receipt';
 import { useAuth } from '@/context/AuthContext';
@@ -107,6 +107,7 @@ export const FinancePaymentsPage = () => {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
   const [form, setForm] = useState(emptyForm);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -170,6 +171,7 @@ export const FinancePaymentsPage = () => {
   };
 
   const openPayment = () => {
+    setEditingPayment(null);
     setForm({
       ...emptyForm,
       session: session || academic.data?.data.session || '',
@@ -178,6 +180,27 @@ export const FinancePaymentsPage = () => {
     });
     setNotice(null);
     setModalOpen(true);
+  };
+
+  const openEdit = (payment: Payment, row: LedgerRow) => {
+    setEditingPayment(payment);
+    setForm({
+      studentId: row.studentId,
+      session: payment.session,
+      term: payment.term,
+      category: payment.category,
+      method: payment.method,
+      amountNaira: String(payment.amountKobo / 100),
+      paidAt: new Date(payment.paidAt).toISOString().slice(0, 10),
+      description: payment.description ?? '',
+    });
+    setNotice(null);
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setModalOpen(false);
+    setEditingPayment(null);
   };
 
   const savePayment = async (event: React.FormEvent) => {
@@ -189,8 +212,7 @@ export const FinancePaymentsPage = () => {
     setBusy(true);
     setNotice(null);
     try {
-      const response = await apiPost<{ payment: Payment; student: any }>('/finance/payments', {
-        studentId: form.studentId,
+      const payload = {
         session: form.session,
         term: form.term,
         category: form.category,
@@ -198,19 +220,49 @@ export const FinancePaymentsPage = () => {
         amountNaira: Number(form.amountNaira),
         paidAt: form.paidAt,
         description: form.description,
-      });
-      setModalOpen(false);
-      setNotice(`Payment recorded. Receipt ${response.data.payment.receiptNo}.`);
+      };
+      if (editingPayment) {
+        const response = await apiPatch<{ payment: Payment }>(`/finance/payments/${editingPayment.id}`, payload);
+        closeModal();
+        setNotice(`Payment ${response.data.payment.receiptNo} updated.`);
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
+          qc.invalidateQueries({ queryKey: ['finance-summary'] }),
+        ]);
+      } else {
+        const response = await apiPost<{ payment: Payment; student: any }>('/finance/payments', {
+          studentId: form.studentId,
+          ...payload,
+        });
+        closeModal();
+        setNotice(`Payment recorded. Receipt ${response.data.payment.receiptNo}.`);
+        await Promise.all([
+          qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
+          qc.invalidateQueries({ queryKey: ['finance-summary'] }),
+          qc.invalidateQueries({ queryKey: ['finance-expenditures'] }),
+        ]);
+        printPaymentReceipt(response.data.payment, response.data.student);
+      }
+    } catch (error: any) {
+      setNotice(error?.message ?? (editingPayment ? 'Could not update the payment' : 'Could not record the payment'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deletePayment = async (payment: Payment) => {
+    if (!window.confirm(`Delete payment ${payment.receiptNo} for ${money(payment.amountKobo)}? This removes it from the ledger and cannot be undone.`)) {
+      return;
+    }
+    try {
+      await apiDelete(`/finance/payments/${payment.id}`);
+      setNotice(`Payment ${payment.receiptNo} deleted.`);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
         qc.invalidateQueries({ queryKey: ['finance-summary'] }),
-        qc.invalidateQueries({ queryKey: ['finance-expenditures'] }),
       ]);
-      printPaymentReceipt(response.data.payment, response.data.student);
     } catch (error: any) {
-      setNotice(error?.message ?? 'Could not record the payment');
-    } finally {
-      setBusy(false);
+      setNotice(error?.message ?? 'Could not delete the payment');
     }
   };
 
@@ -390,6 +442,16 @@ export const FinancePaymentsPage = () => {
                                                 <RotateCcw size={12} /> Reverse
                                               </button>
                                             )}
+                                            {canApprove && payment.status !== 'REVERSED' && payment.amountKobo > 0 && (
+                                              <>
+                                                <button type="button" onClick={() => openEdit(payment, row)} className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
+                                                  <Pencil size={12} /> Edit
+                                                </button>
+                                                <button type="button" onClick={() => deletePayment(payment)} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:underline">
+                                                  <Trash2 size={12} /> Delete
+                                                </button>
+                                              </>
+                                            )}
                                           </div>
                                         </Td>
                                       </tr>
@@ -425,14 +487,14 @@ export const FinancePaymentsPage = () => {
         <div className="mt-3 grid gap-3 text-sm text-muted sm:grid-cols-3">
           <p><ReceiptText size={15} className="mr-1 inline text-brand-700" /> Unique receipt and transaction IDs.</p>
           <p>Cash and manual entries are attributed to the signed-in bursar.</p>
-          <p>Confirmed rows cannot be deleted; reversals require administrator approval.</p>
+          <p>Administrators can edit or delete payments; every change is audited.</p>
         </div>
       </Card>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Record payment">
+      <Modal open={modalOpen} onClose={closeModal} title={editingPayment ? 'Edit payment' : 'Record payment'}>
         <form onSubmit={savePayment} className="space-y-3">
           <label className="block text-sm font-semibold">Student
-            <select value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} className={input} required>
+            <select value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} className={input} required disabled={Boolean(editingPayment)}>
               <option value="">Select a student…</option>
               {(students.data ?? []).map((student) => (
                 <option key={student.id} value={student.id}>
@@ -487,8 +549,10 @@ export const FinancePaymentsPage = () => {
             <input value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="e.g. Part payment for second term" className={input} />
           </label>
           <div className="flex gap-3 pt-1">
-            <button type="button" onClick={() => setModalOpen(false)} className="min-h-11 flex-1 rounded border border-line text-sm font-bold text-muted hover:text-ink">Cancel</button>
-            <button type="submit" disabled={busy} className="min-h-11 flex-1 rounded bg-brand-500 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60">{busy ? 'Recording…' : 'Record & print receipt'}</button>
+            <button type="button" onClick={closeModal} className="min-h-11 flex-1 rounded border border-line text-sm font-bold text-muted hover:text-ink">Cancel</button>
+            <button type="submit" disabled={busy} className="min-h-11 flex-1 rounded bg-brand-500 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60">
+              {busy ? 'Saving…' : editingPayment ? 'Save changes' : 'Record & print receipt'}
+            </button>
           </div>
         </form>
       </Modal>
