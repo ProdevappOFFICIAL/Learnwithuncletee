@@ -21,6 +21,13 @@ type Payment = {
   term: string;
 };
 
+type TermSummary = {
+  term: string;
+  chargedKobo: number;
+  paidKobo: number;
+  outstandingKobo: number;
+};
+
 type TransactionsResponse = {
   session: string;
   term: string;
@@ -28,59 +35,114 @@ type TransactionsResponse = {
   chargedKobo: number;
   paidKobo: number;
   outstandingKobo: number;
+  terms?: TermSummary[];
 };
 
 export const StudentTransactionsPage = () => {
   const { user } = useAuth();
   const academic = useAcademicSettings();
   const [session, setSession] = useState('');
-  const [term, setTerm] = useState('');
 
   useEffect(() => {
     if (!session && academic.data?.data.session) setSession(academic.data.data.session);
-    if (!term && academic.data?.data.term) setTerm(academic.data.data.term);
-  }, [academic.data?.data.session, academic.data?.data.term, session, term]);
+  }, [academic.data?.data.session, session]);
 
   const transactions = useQuery({
-    queryKey: ['student-transactions', session, term],
-    queryFn: async () => (await apiGet<TransactionsResponse>('/finance/me/payments', { session, term })).data,
-    enabled: Boolean(session && term),
+    queryKey: ['student-transactions', session, 'all-terms'],
+    queryFn: async () =>
+      (await apiGet<TransactionsResponse>('/finance/me/payments', { session, allTerms: true })).data,
+    enabled: Boolean(session),
   });
 
   const payments = transactions.data?.payments ?? [];
+  const sessionOptions = academic.data?.data.sessionOptions ?? [];
+  const termRows = transactions.data?.terms ?? [];
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Finance"
         title="My Transactions"
-        text="Your payment history, receipts and outstanding balance."
+        text="Your full session payment history across First, Second and Third Term, including receipts and outstanding balances."
+        actions={
+          <label className="inline-flex items-center gap-2 text-sm font-semibold">
+            Session
+            <select
+              value={session}
+              onChange={(event) => setSession(event.target.value)}
+              className="min-h-11 rounded border border-line bg-white px-3 text-sm font-semibold outline-none focus:border-brand-500"
+            >
+              {sessionOptions.map((option) => (
+                <option key={option} value={option}>{option}</option>
+              ))}
+              {session && !sessionOptions.includes(session) && (
+                <option value={session}>{session}</option>
+              )}
+            </select>
+          </label>
+        }
       />
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <StatTile label="Total charged" value={formatNaira(transactions.data?.chargedKobo ?? 0)} hint={`${session} · ${term}`} />
+        <StatTile label="Total charged" value={formatNaira(transactions.data?.chargedKobo ?? 0)} hint={`${session || 'session'} · all terms`} />
         <StatTile label="Total paid" value={formatNaira(transactions.data?.paidKobo ?? 0)} hint={`${payments.length} transaction(s)`} />
-        <StatTile label="Outstanding" value={formatNaira(transactions.data?.outstandingKobo ?? 0)} hint="Contact the bursary if this looks wrong" />
+        <StatTile label="Outstanding" value={formatNaira(transactions.data?.outstandingKobo ?? 0)} hint="Across the full session" />
       </div>
 
       <Card>
-        <CardHead title="Payment history" sub={`${session} · ${term}`} />
+        <CardHead title="Term breakdown" sub={`${session || 'Academic session'} · First, Second and Third Term`} />
+        {transactions.isPending ? (
+          <div className="px-5 py-5"><LoadingSkeleton rows={2} /></div>
+        ) : transactions.isError ? (
+          <div className="px-5 py-5"><ErrorState message="Could not load your term breakdown" onRetry={() => transactions.refetch()} /></div>
+        ) : termRows.length === 0 ? (
+          <div className="px-5 py-5"><EmptyState message="No term charges or payments recorded for this session yet." /></div>
+        ) : (
+          <div className="grid gap-4 px-5 py-5 sm:grid-cols-3">
+            {termRows.map((row) => (
+              <div key={row.term} className="rounded border border-line bg-cream p-4">
+                <p className="font-display text-sm font-extrabold text-ink">{row.term}</p>
+                <dl className="mt-3 space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted">Expected</dt>
+                    <dd className="font-bold text-ink">{formatNaira(row.chargedKobo)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="text-muted">Paid</dt>
+                    <dd className="font-bold text-brand-700">{formatNaira(row.paidKobo)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 border-t border-line pt-2">
+                    <dt className="text-muted">Outstanding</dt>
+                    <dd className={row.outstandingKobo > 0 ? 'font-bold text-rose-700' : 'font-bold text-brand-700'}>
+                      {formatNaira(row.outstandingKobo)}
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      <Card>
+        <CardHead title="Payment history" sub={`${session || 'Academic session'} · all terms`} />
         {transactions.isPending ? (
           <div className="px-5 py-5"><LoadingSkeleton rows={4} /></div>
         ) : transactions.isError ? (
           <div className="px-5 py-5"><ErrorState message="Could not load your transactions" onRetry={() => transactions.refetch()} /></div>
         ) : payments.length === 0 ? (
-          <div className="px-5 py-5"><EmptyState message="No payments recorded for this term." /></div>
+          <div className="px-5 py-5"><EmptyState message="No payments recorded for this session." /></div>
         ) : (
           <TableWrap>
-            <table className="w-full min-w-[820px] text-left text-sm">
+            <table className="w-full min-w-[900px] text-left text-sm">
               <thead>
-                <tr><Th>Date</Th><Th>Category</Th><Th>Amount</Th><Th>Method</Th><Th>Receipt</Th><Th>Transaction Ref.</Th><Th>Description</Th><Th>Status</Th><Th>Receipt</Th></tr>
+                <tr><Th>Date</Th><Th>Term</Th><Th>Category</Th><Th>Amount</Th><Th>Method</Th><Th>Receipt</Th><Th>Transaction Ref.</Th><Th>Description</Th><Th>Status</Th><Th>Receipt</Th></tr>
               </thead>
               <tbody>
                 {payments.map((payment) => (
                   <tr key={payment.id}>
                     <Td>{new Date(payment.paidAt).toLocaleDateString()}</Td>
+                    <Td className="font-semibold">{payment.term}</Td>
                     <Td>{payment.category.replaceAll('_', ' ')}</Td>
                     <Td className={payment.amountKobo < 0 ? 'font-bold text-rose-700' : 'font-bold text-brand-700'}>{formatNaira(payment.amountKobo)}</Td>
                     <Td>{payment.method}</Td>
