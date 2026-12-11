@@ -39,6 +39,7 @@ type LedgerRow = {
   studentId: string;
   admissionNumber: string;
   name: string;
+  classId?: string | null;
   className: string;
   chargedKobo: number;
   paidKobo: number;
@@ -57,6 +58,8 @@ type StudentOption = {
   id: string;
   user_name: string;
   user_email: string;
+  classId?: string | null;
+  class?: { id: string; name: string } | null;
   student?: { studentCode?: string; className?: string } | null;
 };
 
@@ -108,6 +111,8 @@ export const FinancePaymentsPage = () => {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editingPayment, setEditingPayment] = useState<Payment | null>(null);
+  const [studentClassId, setStudentClassId] = useState('');
+  const [classSearch, setClassSearch] = useState('');
   const [form, setForm] = useState(emptyForm);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -144,22 +149,45 @@ export const FinancePaymentsPage = () => {
   });
 
   const students = useQuery({
-    queryKey: ['finance-student-options'],
-    queryFn: async () => (await apiGet<StudentOption[]>('/students', { limit: 500 })).data,
+    queryKey: ['finance-student-options', studentClassId],
+    queryFn: async () =>
+      (await apiGet<StudentOption[]>('/students', {
+        limit: 100,
+        ...(studentClassId ? { classId: studentClassId } : {}),
+      })).data,
     enabled: modalOpen,
     staleTime: 5 * 60_000,
   });
+
+  const filteredClasses = useMemo(() => {
+    const needle = classSearch.trim().toLowerCase();
+    return (classes.data ?? []).filter((cls) => !needle || cls.name.toLowerCase().includes(needle));
+  }, [classes.data, classSearch]);
+
+  const selectableStudents = useMemo(() => {
+    const list = students.data ?? [];
+    if (!studentClassId) return list;
+    const selectedClass = (classes.data ?? []).find((cls) => cls.id === studentClassId);
+    return list.filter(
+      (student) =>
+        student.classId === studentClassId ||
+        (selectedClass ? student.student?.className === selectedClass.name : false),
+    );
+  }, [students.data, studentClassId, classes.data]);
+
+  const refreshLedgerViews = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
+      qc.invalidateQueries({ queryKey: ['finance-summary'] }),
+      qc.invalidateQueries({ queryKey: ['finance-report'] }),
+      qc.invalidateQueries({ queryKey: ['admin-overview'] }),
+    ]);
 
   const reversals = useQuery({
     queryKey: ['finance-reversals', 'PENDING'],
     queryFn: async () => (await apiGet<ReversalRequest[]>('/finance/reversals', { status: 'PENDING' })).data,
     enabled: canApprove,
   });
-
-  const selectedStudent = useMemo(
-    () => (students.data ?? []).find((student) => student.id === form.studentId),
-    [students.data, form.studentId],
-  );
 
   const resetFilters = () => {
     setSession(academic.data?.data.session ?? '');
@@ -172,6 +200,8 @@ export const FinancePaymentsPage = () => {
 
   const openPayment = () => {
     setEditingPayment(null);
+    setStudentClassId(classId || '');
+    setClassSearch('');
     setForm({
       ...emptyForm,
       session: session || academic.data?.data.session || '',
@@ -183,7 +213,10 @@ export const FinancePaymentsPage = () => {
   };
 
   const openEdit = (payment: Payment, row: LedgerRow) => {
+    const matchingClass = (classes.data ?? []).find((cls) => cls.name === row.className);
     setEditingPayment(payment);
+    setStudentClassId(row.classId ?? matchingClass?.id ?? '');
+    setClassSearch('');
     setForm({
       studentId: row.studentId,
       session: payment.session,
@@ -201,6 +234,8 @@ export const FinancePaymentsPage = () => {
   const closeModal = () => {
     setModalOpen(false);
     setEditingPayment(null);
+    setStudentClassId('');
+    setClassSearch('');
   };
 
   const savePayment = async (event: React.FormEvent) => {
@@ -225,10 +260,7 @@ export const FinancePaymentsPage = () => {
         const response = await apiPatch<{ payment: Payment }>(`/finance/payments/${editingPayment.id}`, payload);
         closeModal();
         setNotice(`Payment ${response.data.payment.receiptNo} updated.`);
-        await Promise.all([
-          qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
-          qc.invalidateQueries({ queryKey: ['finance-summary'] }),
-        ]);
+        await refreshLedgerViews();
       } else {
         const response = await apiPost<{ payment: Payment; student: any }>('/finance/payments', {
           studentId: form.studentId,
@@ -236,11 +268,7 @@ export const FinancePaymentsPage = () => {
         });
         closeModal();
         setNotice(`Payment recorded. Receipt ${response.data.payment.receiptNo}.`);
-        await Promise.all([
-          qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
-          qc.invalidateQueries({ queryKey: ['finance-summary'] }),
-          qc.invalidateQueries({ queryKey: ['finance-expenditures'] }),
-        ]);
+        await refreshLedgerViews();
         printPaymentReceipt(response.data.payment, response.data.student);
       }
     } catch (error: any) {
@@ -257,10 +285,7 @@ export const FinancePaymentsPage = () => {
     try {
       await apiDelete(`/finance/payments/${payment.id}`);
       setNotice(`Payment ${payment.receiptNo} deleted.`);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
-        qc.invalidateQueries({ queryKey: ['finance-summary'] }),
-      ]);
+      await refreshLedgerViews();
     } catch (error: any) {
       setNotice(error?.message ?? 'Could not delete the payment');
     }
@@ -285,8 +310,7 @@ export const FinancePaymentsPage = () => {
       setNotice(`Reversal ${decision === 'approve' ? 'approved' : 'rejected'}.`);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ['finance-reversals'] }),
-        qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
-        qc.invalidateQueries({ queryKey: ['finance-summary'] }),
+        refreshLedgerViews(),
       ]);
     } catch (error: any) {
       setNotice(error?.message ?? 'Could not update the reversal request');
@@ -493,19 +517,43 @@ export const FinancePaymentsPage = () => {
 
       <Modal open={modalOpen} onClose={closeModal} title={editingPayment ? 'Edit payment' : 'Record payment'}>
         <form onSubmit={savePayment} className="space-y-3">
-          <label className="block text-sm font-semibold">Student
-            <select value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} className={input} required disabled={Boolean(editingPayment)}>
-              <option value="">Select a student…</option>
-              {(students.data ?? []).map((student) => (
-                <option key={student.id} value={student.id}>
-                  {student.user_name} · {student.student?.studentCode ?? student.user_email}
-                </option>
-              ))}
-            </select>
-          </label>
           <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">Search class
+              <input
+                value={classSearch}
+                onChange={(event) => setClassSearch(event.target.value)}
+                placeholder="Type to filter classes…"
+                className={input}
+                disabled={Boolean(editingPayment)}
+              />
+            </label>
             <label className="block text-sm font-semibold">Class
-              <input value={selectedStudent?.student?.className ?? (selectedStudent as any)?.class?.name ?? ''} readOnly className={`${input} bg-cream`} placeholder="Automatic" />
+              <select
+                value={studentClassId}
+                onChange={(event) => {
+                  setStudentClassId(event.target.value);
+                  if (!editingPayment) setForm((current) => ({ ...current, studentId: '' }));
+                }}
+                className={input}
+                disabled={Boolean(editingPayment)}
+              >
+                <option value="">All classes</option>
+                {filteredClasses.map((cls) => (
+                  <option key={cls.id} value={cls.id}>{cls.name}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block text-sm font-semibold">Student
+              <select value={form.studentId} onChange={(event) => setForm({ ...form, studentId: event.target.value })} className={input} required disabled={Boolean(editingPayment)}>
+                <option value="">{selectableStudents.length ? 'Select a student…' : 'No students in this class'}</option>
+                {selectableStudents.map((student) => (
+                  <option key={student.id} value={student.id}>
+                    {student.user_name} · {student.student?.studentCode ?? student.user_email}
+                  </option>
+                ))}
+              </select>
             </label>
             <label className="block text-sm font-semibold">Payment date
               <input type="date" value={form.paidAt} onChange={(event) => setForm({ ...form, paidAt: event.target.value })} className={input} required />

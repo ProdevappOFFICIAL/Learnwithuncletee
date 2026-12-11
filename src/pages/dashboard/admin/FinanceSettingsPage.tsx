@@ -91,8 +91,14 @@ export const FinanceSettingsPage = () => {
       if (editing) await apiPut(`/finance/fee-schedules/${editing.id}`, payload);
       else await apiPost('/finance/fee-schedules', payload);
       setModalOpen(false);
-      setNotice(editing ? 'Fee schedule updated.' : 'Fee schedule created. Publish it to generate student charges.');
-      await qc.invalidateQueries({ queryKey: ['finance-fee-schedules'] });
+      setNotice(editing ? 'Fee schedule updated and student charges refreshed.' : 'Fee schedule created and student charges generated.');
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['finance-fee-schedules'] }),
+        qc.invalidateQueries({ queryKey: ['finance-summary'] }),
+        qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
+        qc.invalidateQueries({ queryKey: ['finance-report'] }),
+        qc.invalidateQueries({ queryKey: ['admin-overview'] }),
+      ]);
     } catch (error: any) {
       setNotice(error?.message ?? 'Could not save the fee schedule');
     } finally {
@@ -101,12 +107,17 @@ export const FinanceSettingsPage = () => {
   };
 
   const publish = async (schedule: FeeSchedule) => {
-    if (!window.confirm(`Publish ${schedule.category.replaceAll('_', ' ')} for ${schedule.class?.name ?? 'all classes'}? This generates charges for active students.`)) return;
+    if (!window.confirm(`Publish ${schedule.category.replaceAll('_', ' ')} for ${schedule.class?.name ?? 'all classes'}? This generates or refreshes charges for active students.`)) return;
     try {
-      const response = await apiPost<{ created: number }>(`/finance/fee-schedules/${schedule.id}/publish`, {});
-      setNotice(`${response.data.created} student charge(s) generated.`);
-      await qc.invalidateQueries({ queryKey: ['finance-fee-schedules'] });
-      await qc.invalidateQueries({ queryKey: ['finance-summary'] });
+      const response = await apiPost<{ created: number; updated: number }>(`/finance/fee-schedules/${schedule.id}/publish`, {});
+      setNotice(`${response.data.created} created · ${response.data.updated} updated student charge(s).`);
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ['finance-fee-schedules'] }),
+        qc.invalidateQueries({ queryKey: ['finance-summary'] }),
+        qc.invalidateQueries({ queryKey: ['finance-ledger'] }),
+        qc.invalidateQueries({ queryKey: ['finance-report'] }),
+        qc.invalidateQueries({ queryKey: ['admin-overview'] }),
+      ]);
     } catch (error: any) {
       setNotice(error?.message ?? 'Could not publish the fee schedule');
     }
