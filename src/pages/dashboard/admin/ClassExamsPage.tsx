@@ -262,13 +262,6 @@ export const ClassExamsPage = () => {
           <>
             <ul className={`divide-y divide-line transition-opacity ${exams.isFetching ? 'opacity-60' : ''}`}>
               {rows.map((exam) => {
-                const offeredClassIds = examClassIds(exam);
-                const classCount = Math.max(offeredClassIds.length, 1);
-                const classNames = [...new Set([
-                  ...(exam.offerings ?? []).map((offering) => offering.class?.name).filter(Boolean),
-                  exam.class?.name,
-                ].filter(Boolean))] as string[];
-                const shared = classCount > 1;
                 return (
                   <li key={exam.id} className="group flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
                     <Link to={`/dashboard/admin/exams/${classId}/${exam.id}`} className="flex min-w-0 flex-1 items-center gap-3">
@@ -279,7 +272,6 @@ export const ClassExamsPage = () => {
                         <span className="flex flex-wrap items-center gap-2">
                           <span className="truncate font-display text-base font-extrabold group-hover:text-brand-700">{exam.exam_name}</span>
                           <ExamTypeBadge type={exam.exam_type} />
-                          {shared && <Pill tone="sky">Shared · {classCount} classes</Pill>}
                         </span>
                         <span className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-muted">
                           <span className="inline-flex items-center gap-1"><Clock size={12} aria-hidden="true" /> {exam.minutes} mins</span>
@@ -291,18 +283,7 @@ export const ClassExamsPage = () => {
                           <span className="inline-flex items-center gap-1"><Users size={12} aria-hidden="true" /> {exam.students ?? 0} pupils</span>
                           <span>·</span>
                           <span>{exam._count?.results ?? 0} results</span>
-                          {(exam.session || exam.term) && (
-                            <>
-                              <span>·</span>
-                              <span>{exam.session ?? 'All sessions'}{exam.term ? ` · ${exam.term}` : ''}</span>
-                            </>
-                          )}
                         </span>
-                        {classNames.length > 0 && (
-                          <span className="mt-1 block truncate text-[11px] font-semibold text-muted">
-                            Classes: {classNames.join(', ')}
-                          </span>
-                        )}
                       </span>
                       <ChevronRight size={16} aria-hidden="true" className="ml-auto shrink-0 text-muted group-hover:text-brand-700" />
                     </Link>

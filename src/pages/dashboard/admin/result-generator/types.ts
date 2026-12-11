@@ -141,6 +141,7 @@ export interface AttendanceSummary {
   absent: number;
   presentDates: string[];
   weekendsExcluded: boolean;
+  holidaysExcluded?: boolean;
 }
 
 export interface PrincipalStudentRow {

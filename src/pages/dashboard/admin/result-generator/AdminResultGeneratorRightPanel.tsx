@@ -317,7 +317,7 @@ export const AdminResultGeneratorRightPanel = ({
             </div>
             {attendance && (
               <p className="border-l-2 border-lime-accent bg-brand-50 px-3 py-2 text-[11px] text-brand-800">
-                {attendance.from} to {attendance.to}: {attendance.present} present, {attendance.absent} absent, {attendance.totalSchoolDays} school days. Weekends excluded.
+                {attendance.from} to {attendance.to}: {attendance.present} present, {attendance.absent} absent, {attendance.totalSchoolDays} school days. Weekends, mid-term breaks and public holidays excluded.
               </p>
             )}
           </section>

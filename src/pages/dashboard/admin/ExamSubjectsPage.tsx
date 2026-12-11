@@ -6,6 +6,7 @@ import {
 } from '@/components/dashboard/DashboardUI';
 import { useAuth, useResource } from '@/context/AuthContext';
 import { apiDelete, apiGet, apiPost, apiPut } from '@/lib/api';
+import { useAcademicSettings } from '@/lib/academic';
 import { usePagedList } from '@/lib/pagedQuery';
 import { ROUTES } from '@/routes/paths';
 import {
@@ -459,13 +460,25 @@ const ImportDialog = ({ open, onClose, targetExamId, classId, onSuccess }: Impor
 export const ExamSubjectsPage = () => {
   const { classId = '', examId = '' } = useParams<{ classId: string; examId: string }>();
   const { user } = useAuth();
+  const academic = useAcademicSettings();
+  const currentSession = academic.data?.data.session ?? '';
+  const currentTerm = academic.data?.data.term ?? '';
   const exam = useResource<ExamInfo>(examId ? `/exams/${examId}` : null);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
 
   const subjects = usePagedList<SubjectItem>(
-    ['exam-subjects', examId, query],
-    (page, limit) => apiGet<SubjectItem[]>('/subjects', { examId, classId, searchTerm: query || undefined, page, limit }),
+    ['exam-subjects', examId, query, currentSession, currentTerm],
+    (page, limit) =>
+      apiGet<SubjectItem[]>('/subjects', {
+        examId,
+        classId,
+        searchTerm: query || undefined,
+        session: currentSession || undefined,
+        term: currentTerm || undefined,
+        page,
+        limit,
+      }),
   );
 
   // ── Create / Edit modal ────────────────────────────────────────────────────
