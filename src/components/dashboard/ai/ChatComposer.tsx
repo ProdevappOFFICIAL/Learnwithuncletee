@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Camera, LoaderCircle, Paperclip, SendHorizontal, Square, X } from 'lucide-react';
-import type { AiAttachment } from '@/lib/aiChat';
+import type { AiAttachment, AiChatMode } from '@/lib/aiChat';
 
 export const ChatComposer = ({
   value,
@@ -8,6 +8,9 @@ export const ChatComposer = ({
   onSend,
   onStop,
   streaming,
+  sending = false,
+  mode,
+  onModeChange,
   disabled,
   autoFocus,
   attachments = [],
@@ -21,6 +24,9 @@ export const ChatComposer = ({
   onSend: () => void;
   onStop: () => void;
   streaming: boolean;
+  sending?: boolean;
+  mode: AiChatMode;
+  onModeChange: (mode: AiChatMode) => void;
   disabled?: boolean;
   autoFocus?: boolean;
   attachments?: AiAttachment[];
@@ -43,10 +49,29 @@ export const ChatComposer = ({
     node.style.height = `${Math.min(node.scrollHeight, 180)}px`;
   }, [value]);
 
-  const canSend = (value.trim().length > 0 || attachments.length > 0) && !streaming && !disabled && !uploading;
+  const canSend = (value.trim().length > 0 || attachments.length > 0) && !streaming && !sending && !disabled && !uploading;
+  const busy = streaming || sending;
 
   return (
     <div className="border-t border-line bg-white px-3 py-3 sm:px-4">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <label className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-muted">
+          Mode
+          <select
+            value={mode}
+            onChange={(event) => onModeChange(event.target.value as AiChatMode)}
+            disabled={busy || disabled}
+            aria-label="Assistant mode"
+            className="min-h-9 rounded border border-line bg-white px-2 text-[11px] font-bold normal-case tracking-normal text-ink outline-none focus:border-brand-500 disabled:opacity-60"
+          >
+            <option value="implement">Implement</option>
+            <option value="plan">Plan</option>
+          </select>
+        </label>
+        <span className={`text-[10px] font-semibold ${mode === 'plan' ? 'text-amber-800' : 'text-brand-700'}`}>
+          {mode === 'plan' ? 'Plan only · no changes will be made' : 'Can create and edit school records'}
+        </span>
+      </div>
       {attachments.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">
           {attachments.map((attachment) => (
@@ -86,7 +111,7 @@ export const ChatComposer = ({
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          disabled={disabled || uploading || streaming || attachments.length >= 4}
+          disabled={disabled || uploading || busy || attachments.length >= 4}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded text-brand-800 hover:bg-brand-50 disabled:opacity-40"
           aria-label="Upload images"
           title="Upload images (max 4)"
@@ -96,7 +121,7 @@ export const ChatComposer = ({
         <button
           type="button"
           onClick={onOpenCamera}
-          disabled={disabled || uploading || streaming || attachments.length >= 4}
+          disabled={disabled || uploading || busy || attachments.length >= 4}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded text-brand-800 hover:bg-brand-50 disabled:opacity-40"
           aria-label="Snap a photo"
           title="Snap a photo"
@@ -110,13 +135,20 @@ export const ChatComposer = ({
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
+              if (event.repeat) return;
               if (canSend) onSend();
             }
           }}
           rows={1}
           maxLength={8000}
           disabled={disabled}
-          placeholder={attachments.length ? 'Add a note about the image…' : 'Ask the school agent to create, find, edit or run something…'}
+          placeholder={
+            attachments.length
+              ? 'Add a note about the image…'
+              : mode === 'plan'
+              ? 'Describe what you want the assistant to plan…'
+              : 'Ask the school agent to create, find, edit or run something…'
+          }
           aria-label="Message the school agent"
           className="scroll-db min-h-10 max-h-[180px] flex-1 resize-none bg-transparent px-1 py-1.5 text-sm leading-6 outline-none placeholder:text-muted/70 disabled:opacity-60"
         />
@@ -129,6 +161,16 @@ export const ChatComposer = ({
             title="Stop"
           >
             <Square size={15} fill="currentColor" aria-hidden="true" />
+          </button>
+        ) : sending ? (
+          <button
+            type="button"
+            disabled
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-500 text-white opacity-60"
+            aria-label="Sending message"
+            title="Sending…"
+          >
+            <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
           </button>
         ) : (
           <button
@@ -144,7 +186,7 @@ export const ChatComposer = ({
         )}
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-[10px] font-semibold text-muted">
-        <span>Enter to send · Shift+Enter for a new line · Attach up to 4 images</span>
+        <span>Enter to send · Shift+Enter for a new line · One message at a time</span>
         <span className={value.length > 7400 ? 'text-amber-700' : ''}>
           {attachments.length ? `${attachments.length}/4 images` : value.length ? `${value.length}/8000` : ''}
         </span>

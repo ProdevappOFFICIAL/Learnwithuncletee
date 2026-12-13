@@ -31,6 +31,8 @@ export interface AiMessageParts {
   steps: AiStep[];
   reasoning?: string;
   attachments?: AiAttachment[];
+  mode?: 'plan' | 'implement';
+  planStatus?: 'draft' | 'implemented';
 }
 
 export interface AiChatMessage {
@@ -100,6 +102,35 @@ export const renameAiSession = async (id: string, title: string) =>
 export const deleteAiSession = async (id: string) =>
   (await apiDelete<{ id: string; deleted: boolean }>(`/ai/agent/sessions/${encodeURIComponent(id)}`)).data;
 
+export type AiChatMode = 'plan' | 'implement';
+
+export const updateAiPlanMessage = async (sessionId: string, messageId: string, content: string) =>
+  (
+    await apiPatch<AiChatMessage>(
+      `/ai/agent/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}`,
+      { content },
+    )
+  ).data;
+
+export const deleteAiMessage = async (
+  sessionId: string,
+  messageId: string,
+  scope: 'one' | 'after' = 'one',
+) =>
+  (
+    await apiDelete<AiSessionDetail>(
+      `/ai/agent/sessions/${encodeURIComponent(sessionId)}/messages/${encodeURIComponent(messageId)}?scope=${scope}`,
+    )
+  ).data;
+
+export const forkAiSession = async (sessionId: string, messageId: string) =>
+  (
+    await apiPost<AiSessionDetail>(
+      `/ai/agent/sessions/${encodeURIComponent(sessionId)}/fork`,
+      { messageId },
+    )
+  ).data;
+
 export const getAiToolCatalog = async () =>
   (
     await apiGet<{
@@ -118,6 +149,8 @@ export async function streamAgentTurn(options: {
   message?: string;
   attachments?: AiAttachment[];
   regenerate?: boolean;
+  mode?: AiChatMode;
+  planMessageId?: string;
   signal?: AbortSignal;
   onEvent: (event: AiStreamEvent) => void;
 }): Promise<void> {
@@ -132,6 +165,8 @@ export async function streamAgentTurn(options: {
       message: options.message,
       attachments: options.attachments,
       regenerate: options.regenerate,
+      mode: options.mode,
+      planMessageId: options.planMessageId,
     }),
     signal: options.signal,
   });

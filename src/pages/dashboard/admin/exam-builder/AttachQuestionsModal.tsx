@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { CheckSquare, Loader2, Paperclip, Search, Square } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { CheckSquare, ChevronLeft, Loader2, Paperclip, Search, Square } from 'lucide-react';
 import {
   EmptyState,
   ErrorState,
@@ -19,13 +20,28 @@ interface AttachQuestion {
   type: string;
   session?: string | null;
   term?: string | null;
-  examId?: string | null;
-  exam?: { id?: string; exam_name: string } | null;
-  subject?: { name: string } | null;
-  class?: { name: string } | null;
   question_file?: string | null;
-  examLinks?: Array<{ examId?: string }> | null;
-  _count?: { examLinks?: number };
+  subject?: { name: string } | null;
+}
+
+interface AttachSubject {
+  id: string;
+  name: string;
+  code?: string | null;
+  active?: boolean;
+  count: number;
+}
+
+interface AttachOptions {
+  session: string;
+  term: string;
+  total: number;
+  subjects: AttachSubject[];
+}
+
+interface AttachResult {
+  attached: number;
+  alreadyAttached: number;
 }
 
 interface AttachQuestionsModalProps {
@@ -35,19 +51,13 @@ interface AttachQuestionsModalProps {
   subjectId: string;
   classId: string;
   subjectName?: string;
-  existingIds?: string[];
-  onAttached: (count: number) => void;
+  onAttached: (result: AttachResult) => void;
 }
 
 export const AttachQuestionsModal = (props: AttachQuestionsModalProps) => {
   if (!props.open) return null;
   return (
-    <Modal
-      open={props.open}
-      onClose={props.onClose}
-      title={`Attach existing questions${props.subjectName ? ` — ${props.subjectName}` : ''}`}
-      size="xl"
-    >
+    <Modal open={props.open} onClose={props.onClose} title="Attach existing questions" size="xl">
       <AttachQuestionsBody {...props} />
     </Modal>
   );
@@ -57,20 +67,194 @@ const AttachQuestionsBody = ({
   examId,
   subjectId,
   classId,
-  existingIds = [],
   onClose,
   onAttached,
 }: AttachQuestionsModalProps) => {
   const academic = useAcademicSettings();
   const currentSession = academic.data?.data.session ?? '';
+  const currentTerm = academic.data?.data.term ?? '';
   const sessionChoices = useMemo(
     () =>
       [...new Set([currentSession, ...(academic.data?.data.sessionOptions ?? sessionOptions())].filter(Boolean))],
     [academic.data?.data.sessionOptions, currentSession],
   );
 
-  const [sessionFilter, setSessionFilter] = useState('all');
-  const [termFilter, setTermFilter] = useState('all');
+  const [sessionFilter, setSessionFilter] = useState('');
+  const [termFilter, setTermFilter] = useState('');
+  const [step, setStep] = useState<'subjects' | 'questions'>('subjects');
+  const [selectedSubject, setSelectedSubject] = useState<AttachSubject | null>(null);
+  const [subjectSearch, setSubjectSearch] = useState('');
+
+  useEffect(() => {
+    if (!sessionFilter && currentSession) setSessionFilter(currentSession);
+    if (!termFilter && currentTerm) setTermFilter(currentTerm);
+  }, [currentSession, currentTerm, sessionFilter, termFilter]);
+
+  const sessionValue = sessionFilter || currentSession;
+  const termValue = termFilter || currentTerm;
+
+  const options = useQuery({
+    queryKey: ['attach-options', examId, classId, sessionValue, termValue],
+    queryFn: async () =>
+      (await apiGet<AttachOptions>('/questions/attach-options', {
+        classId: classId || undefined,
+        session: sessionValue || undefined,
+        term: termValue || undefined,
+        excludeExamId: examId,
+      })).data,
+    enabled: Boolean(sessionValue && termValue),
+  });
+
+  const subjects = useMemo(() => {
+    const needle = subjectSearch.trim().toLowerCase();
+    return (options.data?.subjects ?? []).filter(
+      (subject) => !needle || subject.name.toLowerCase().includes(needle) || (subject.code ?? '').toLowerCase().includes(needle),
+    );
+  }, [options.data?.subjects, subjectSearch]);
+
+  const changePeriod = (nextSession: string, nextTerm: string) => {
+    setSessionFilter(nextSession);
+    setTermFilter(nextTerm);
+    setStep('subjects');
+    setSelectedSubject(null);
+  };
+
+  if (step === 'questions' && selectedSubject) {
+    return (
+      <AttachQuestionList
+        examId={examId}
+        classId={classId}
+        session={sessionValue}
+        term={termValue}
+        subject={selectedSubject}
+        onBack={() => {
+          setStep('subjects');
+          setSelectedSubject(null);
+        }}
+        onAttached={onAttached}
+        onClose={onClose}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm leading-relaxed text-muted">
+        Questions are reused, not copied. Pick a subject first, then choose the questions to attach to this paper.
+      </p>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <select
+          value={sessionValue}
+          onChange={(event) => changePeriod(event.target.value, termValue)}
+          aria-label="Filter by session"
+          className="min-h-11 rounded border border-line bg-white px-3 text-sm font-semibold"
+        >
+          {sessionChoices.map((session) => (
+            <option key={session} value={session}>{session}</option>
+          ))}
+        </select>
+        <select
+          value={termValue}
+          onChange={(event) => changePeriod(sessionValue, event.target.value)}
+          aria-label="Filter by term"
+          className="min-h-11 rounded border border-line bg-white px-3 text-sm font-semibold"
+        >
+          {TERM_OPTIONS.map((term) => (
+            <option key={term} value={term}>{term}</option>
+          ))}
+        </select>
+        <Pill tone="emerald">
+          {sessionValue || 'Session'} · {termValue || 'Term'}
+        </Pill>
+        <span className="ml-auto inline-flex items-center rounded border border-line bg-cream px-3 py-2 text-xs font-bold text-brand-800">
+          {options.data?.total ?? 0} question(s) available
+        </span>
+      </div>
+
+      <label className="relative block">
+        <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+        <input
+          value={subjectSearch}
+          onChange={(event) => setSubjectSearch(event.target.value)}
+          placeholder="Search subjects…"
+          aria-label="Search subjects"
+          className="min-h-11 w-full rounded border border-line bg-white pl-9 pr-3 text-sm outline-none focus:border-brand-500"
+        />
+      </label>
+
+      {options.isPending ? (
+        <LoadingSkeleton rows={4} />
+      ) : options.isError ? (
+        <ErrorState message="Could not load subjects and question counts" onRetry={() => options.refetch()} />
+      ) : subjects.length === 0 ? (
+        <EmptyState
+          message={
+            subjectSearch
+              ? 'No subjects match your search.'
+              : 'No attachable questions were found for this class and period.'
+          }
+        />
+      ) : (
+        <ul className="max-h-[50vh] divide-y divide-line overflow-y-auto rounded border border-line">
+          {subjects.map((subject) => (
+            <li key={subject.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSubject(subject);
+                  setStep('questions');
+                }}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-brand-50/60"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-extrabold text-brand-700">
+                  {subject.code?.slice(0, 3).toUpperCase() || subject.name.slice(0, 2).toUpperCase()}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="truncate text-sm font-bold text-ink">{subject.name}</span>
+                    {subject.id === subjectId && <Pill tone="sky">Current paper</Pill>}
+                    {subject.active === false && <Pill tone="amber">Inactive</Pill>}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted">
+                    {subject.count} attachable question{subject.count === 1 ? '' : 's'}
+                  </span>
+                </span>
+                <span className="shrink-0 text-xs font-bold text-brand-700">Open →</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="flex gap-3">
+        <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink">
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const AttachQuestionList = ({
+  examId,
+  classId,
+  session,
+  term,
+  subject,
+  onBack,
+  onClose,
+  onAttached,
+}: {
+  examId: string;
+  classId: string;
+  session: string;
+  term: string;
+  subject: AttachSubject;
+  onBack: () => void;
+  onClose: () => void;
+  onAttached: (result: AttachResult) => void;
+}) => {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [picked, setPicked] = useState<Set<string>>(new Set());
@@ -78,29 +262,20 @@ const AttachQuestionsBody = ({
   const [error, setError] = useState<string | null>(null);
 
   const questions = usePagedList<AttachQuestion>(
-    ['attach-questions', examId, subjectId, classId, sessionFilter, termFilter, query],
+    ['attach-questions', examId, subject.id, classId, session, term, query],
     (page, limit) =>
       apiGet<AttachQuestion[]>('/questions', {
-        subjectId,
-        classId,
-        session: sessionFilter,
-        term: termFilter,
+        subjectId: subject.id,
+        classId: classId || undefined,
+        session,
+        term,
+        includeCommon: 1,
+        excludeExamId: examId,
         searchTerm: query || undefined,
         page,
         limit,
       }),
   );
-
-  const existing = useMemo(() => {
-    const ids = new Set(existingIds);
-    for (const question of questions.rows) {
-      if (question.examId === examId) ids.add(question.id);
-      if (question.examLinks?.some((link) => link.examId === examId)) ids.add(question.id);
-    }
-    return ids;
-  }, [existingIds, examId, questions.rows]);
-
-  const rows = questions.rows.filter((question) => !existing.has(question.id));
 
   const toggle = (id: string) =>
     setPicked((prev) => {
@@ -110,6 +285,7 @@ const AttachQuestionsBody = ({
     });
 
   const toggleAll = () => {
+    const rows = questions.rows;
     if (rows.length > 0 && rows.every((row) => picked.has(row.id))) {
       setPicked(new Set());
     } else {
@@ -129,8 +305,8 @@ const AttachQuestionsBody = ({
     setBusy(true);
     setError(null);
     try {
-      await apiPost(`/exams/${examId}/questions`, { questionIds: [...picked] });
-      onAttached(picked.size);
+      const response = await apiPost<AttachResult>(`/exams/${examId}/questions`, { questionIds: [...picked] });
+      onAttached(response.data);
       onClose();
     } catch (err: any) {
       setError(err?.message ?? 'Could not attach the selected questions to this exam.');
@@ -141,42 +317,21 @@ const AttachQuestionsBody = ({
 
   return (
     <div className="space-y-4">
-      <p className="text-sm leading-relaxed text-muted">
-        Questions are reused, not copied. Attaching a question links this paper to the existing row in
-        the <b className="text-ink">Question Bank</b>, so edits stay in one place.
-      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex min-h-10 items-center rounded border border-line px-3 text-xs font-bold text-muted hover:border-brand-500 hover:text-brand-700"
+        >
+          <ChevronLeft size={14} className="mr-1" /> Subjects
+        </button>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold">{subject.name}</p>
+          <p className="text-xs text-muted">{session} · {term} · {questions.total} question(s)</p>
+        </div>
+      </div>
 
       <div className="flex flex-wrap gap-2">
-        <select
-          value={sessionFilter}
-          onChange={(event) => {
-            setSessionFilter(event.target.value);
-            setPicked(new Set());
-            questions.resetPage();
-          }}
-          aria-label="Filter by session"
-          className="min-h-11 rounded border border-line bg-white px-3 text-sm font-semibold"
-        >
-          <option value="all">All sessions</option>
-          {sessionChoices.map((session) => (
-            <option key={session} value={session}>{session}</option>
-          ))}
-        </select>
-        <select
-          value={termFilter}
-          onChange={(event) => {
-            setTermFilter(event.target.value);
-            setPicked(new Set());
-            questions.resetPage();
-          }}
-          aria-label="Filter by term"
-          className="min-h-11 rounded border border-line bg-white px-3 text-sm font-semibold"
-        >
-          <option value="all">All terms</option>
-          {TERM_OPTIONS.map((term) => (
-            <option key={term} value={term}>{term}</option>
-          ))}
-        </select>
         <form
           className="flex min-w-0 flex-1 gap-2"
           onSubmit={(event) => {
@@ -186,11 +341,7 @@ const AttachQuestionsBody = ({
           }}
         >
           <label className="relative min-w-0 flex-1">
-            <Search
-              size={15}
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-            />
+            <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -199,20 +350,17 @@ const AttachQuestionsBody = ({
               className="min-h-11 w-full rounded border border-line bg-white pl-9 pr-3 text-sm outline-none focus:border-brand-500"
             />
           </label>
-          <button
-            type="submit"
-            className="min-h-11 rounded bg-brand-900 px-4 text-sm font-bold text-white hover:bg-brand-700"
-          >
+          <button type="submit" className="min-h-11 rounded bg-brand-900 px-4 text-sm font-bold text-white hover:bg-brand-700">
             Search
           </button>
         </form>
         <button
           type="button"
           onClick={toggleAll}
-          disabled={rows.length === 0}
+          disabled={questions.rows.length === 0}
           className="min-h-11 rounded border border-line px-4 text-xs font-bold text-muted hover:border-brand-500 hover:text-brand-700 disabled:opacity-50"
         >
-          {rows.length > 0 && rows.every((row) => picked.has(row.id)) ? 'Clear page' : 'Select page'}
+          {questions.rows.length > 0 && questions.rows.every((row) => picked.has(row.id)) ? 'Clear page' : 'Select page'}
         </button>
       </div>
 
@@ -220,17 +368,17 @@ const AttachQuestionsBody = ({
         <LoadingSkeleton rows={5} />
       ) : questions.isError ? (
         <ErrorState message="Could not load questions from the bank" onRetry={() => questions.refetch()} />
-      ) : rows.length === 0 ? (
+      ) : questions.rows.length === 0 ? (
         <EmptyState
           message={
-            query || sessionFilter !== 'all' || termFilter !== 'all'
-              ? 'No reusable questions match these filters.'
-              : 'No unattached questions found for this subject and class.'
+            query
+              ? 'No reusable questions match this search.'
+              : 'Every question for this subject and period is already attached to this paper.'
           }
         />
       ) : (
         <ul className="max-h-[48vh] divide-y divide-line overflow-y-auto rounded border border-line">
-          {rows.map((question, index) => {
+          {questions.rows.map((question, index) => {
             const checked = picked.has(question.id);
             return (
               <li key={question.id}>
@@ -254,7 +402,6 @@ const AttachQuestionsBody = ({
                       <Pill tone="sky">{question.type.replace(/_/g, ' ')}</Pill>
                       {question.session && <span>{question.session}</span>}
                       {question.term && <span>· {question.term}</span>}
-                      {question.exam?.exam_name && <span>· from {question.exam.exam_name}</span>}
                       {question.question_file?.trim() && (
                         <span className="inline-flex items-center gap-1 text-brand-700">
                           <Paperclip size={11} aria-hidden="true" /> attachment
@@ -270,10 +417,8 @@ const AttachQuestionsBody = ({
       )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-cream px-4 py-3 text-xs text-muted">
-        <span>
-          <strong className="text-ink">{picked.size}</strong> question(s) selected
-        </span>
-        <span>{questions.total} question(s) match</span>
+        <span><strong className="text-ink">{picked.size}</strong> question(s) selected</span>
+        <span>{questions.total} question(s) available</span>
       </div>
 
       {error && (
@@ -296,11 +441,7 @@ const AttachQuestionsBody = ({
       )}
 
       <div className="flex gap-3">
-        <button
-          type="button"
-          onClick={onClose}
-          className="min-h-11 flex-1 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink"
-        >
+        <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink">
           Cancel
         </button>
         <button

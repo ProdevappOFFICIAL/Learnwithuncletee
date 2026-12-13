@@ -20,6 +20,8 @@ const input = 'min-h-11 w-full rounded border border-line bg-white px-3 text-sm 
 export const AdminCalendarPage = () => {
   const qc = useQueryClient();
   const academic = useAcademicSettings();
+  const currentSession = academic.data?.data.session ?? '';
+  const currentTerm = academic.data?.data.term ?? '';
   const [session, setSession] = useState('');
   const [terms, setTerms] = useState<CalendarTerm[]>([]);
   const [breakDraft, setBreakDraft] = useState<Record<string, string>>({});
@@ -115,6 +117,9 @@ export const AdminCalendarPage = () => {
             </select>
           </label>
           <Pill tone="sky"><CalendarDays size={12} className="mr-1 inline" /> Structured calendar</Pill>
+          {session === currentSession && currentTerm && (
+            <Pill tone="emerald">Settings current term: {currentTerm}</Pill>
+          )}
         </div>
       </Card>
 
@@ -128,7 +133,16 @@ export const AdminCalendarPage = () => {
             <thead>
               <tr className="bg-brand-50/60 text-[11px] uppercase tracking-widest text-brand-700">
                 <th className="w-40 border-b border-line px-4 py-3">Item</th>
-                {terms.map((term) => <th key={term.term} className="border-b border-l border-line px-4 py-3">{term.term}</th>)}
+                {terms.map((term) => (
+                  <th key={term.term} className="border-b border-l border-line px-4 py-3">
+                    <span className="flex flex-wrap items-center gap-2">
+                      {term.term}
+                      {session === currentSession && term.term === currentTerm && (
+                        <Pill tone="emerald">Current</Pill>
+                      )}
+                    </span>
+                  </th>
+                ))}
               </tr>
             </thead>
             <tbody>

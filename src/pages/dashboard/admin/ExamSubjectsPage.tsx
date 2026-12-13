@@ -100,6 +100,9 @@ const ImportDialog = ({ open, onClose, targetExamId, classId, onSuccess }: Impor
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const academic = useAcademicSettings();
+  const currentSession = academic.data?.data.session ?? '';
+  const currentTerm = academic.data?.data.term ?? '';
 
   // Reset on open/close
   useEffect(() => {
@@ -119,14 +122,19 @@ const ImportDialog = ({ open, onClose, targetExamId, classId, onSuccess }: Impor
   useEffect(() => {
     if (!open) return;
     setExamsLoading(true);
-    apiGet<SourceExam[]>('/exams', { classId, limit: 100 })
+    apiGet<SourceExam[]>('/exams', {
+      classId,
+      limit: 100,
+      session: currentSession || undefined,
+      term: currentTerm || undefined,
+    })
       .then((res) => {
         // Exclude the target exam itself
         setSourceExams((res.data ?? []).filter((e) => e.id !== targetExamId));
       })
       .catch(() => setError('Could not load exams in this class.'))
       .finally(() => setExamsLoading(false));
-  }, [open, classId, targetExamId]);
+  }, [open, classId, targetExamId, currentSession, currentTerm]);
 
   // Step 1 → Step 2: load subjects for the chosen exam
   const goToSubjects = async () => {
@@ -134,7 +142,12 @@ const ImportDialog = ({ open, onClose, targetExamId, classId, onSuccess }: Impor
     setSubjectsLoading(true);
     setError(null);
     try {
-      const res = await apiGet<SubjectItem[]>('/subjects', { examId: sourceExamId, limit: 100 });
+      const res = await apiGet<SubjectItem[]>('/subjects', {
+        examId: sourceExamId,
+        limit: 100,
+        session: currentSession || undefined,
+        term: currentTerm || undefined,
+      });
       setImportSubjects(res.data ?? []);
       setStep('subjects');
     } catch {
@@ -158,6 +171,8 @@ const ImportDialog = ({ open, onClose, targetExamId, classId, onSuccess }: Impor
           examId: sourceExamId,
           subjectId,
           limit: 500,
+          session: currentSession || undefined,
+          term: currentTerm || undefined,
         });
         setQuestionsBySubject((prev) => ({ ...prev, [subjectId]: res.data ?? [] }));
       } catch {
@@ -166,7 +181,7 @@ const ImportDialog = ({ open, onClose, targetExamId, classId, onSuccess }: Impor
         setQuestionsLoading((prev) => { const n = new Set(prev); n.delete(subjectId); return n; });
       }
     }
-  }, [questionsBySubject, sourceExamId]);
+  }, [questionsBySubject, sourceExamId, currentSession, currentTerm]);
 
   // Subject-level select-all toggle
   const toggleSubjectAll = (subject: ImportSubject) => {
@@ -197,6 +212,10 @@ const ImportDialog = ({ open, onClose, targetExamId, classId, onSuccess }: Impor
   };
 
   const totalSelectedQ = checkedQuestions.size;
+  const totalImportQuestions = importSubjects.reduce(
+    (sum, subject) => sum + (subject._count?.questions ?? 0),
+    0,
+  );
 
   // Submit import
   const doImport = async () => {
@@ -299,9 +318,14 @@ const ImportDialog = ({ open, onClose, targetExamId, classId, onSuccess }: Impor
       {step === 'subjects' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-muted">
-              Select the subjects (and optionally individual questions) to import.
-            </p>
+            <div>
+              <p className="text-sm text-muted">
+                Select the subjects (and optionally individual questions) to import.
+              </p>
+              <p className="mt-1 text-xs font-semibold text-brand-700">
+                {currentSession || 'Session'} · {currentTerm || 'Term'} · {totalImportQuestions} question(s) in {importSubjects.length} subject(s)
+              </p>
+            </div>
             <button
               type="button"
               onClick={selectAllSubjects}

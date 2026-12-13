@@ -20,6 +20,11 @@ export const ChatThread = ({
   streamError,
   onRegenerate,
   onSuggestion,
+  onUndo,
+  onFork,
+  onDelete,
+  onImplement,
+  onUpdatePlan,
 }: {
   messages: AiChatMessage[];
   streaming: boolean;
@@ -27,6 +32,11 @@ export const ChatThread = ({
   streamError?: string | null;
   onRegenerate: () => void;
   onSuggestion: (text: string) => void;
+  onUndo?: (message: AiChatMessage) => void;
+  onFork?: (message: AiChatMessage) => void;
+  onDelete?: (message: AiChatMessage) => void;
+  onImplement?: (message: AiChatMessage) => void;
+  onUpdatePlan?: (messageId: string, content: string) => Promise<void> | void;
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
@@ -99,6 +109,11 @@ export const ChatThread = ({
                 isLastAssistant={message.id === lastAssistantId}
                 onRegenerate={onRegenerate}
                 busy={streaming}
+                onUndo={onUndo}
+                onFork={onFork}
+                onDelete={onDelete}
+                onImplement={onImplement}
+                onUpdatePlan={onUpdatePlan}
               />
             ))}
             <div ref={endRef} />

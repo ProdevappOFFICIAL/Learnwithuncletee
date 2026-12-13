@@ -3,7 +3,18 @@ import { Link } from 'react-router-dom';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
-import { Check, Copy, ExternalLink, RefreshCw, Sparkles } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  GitBranch,
+  Pencil,
+  Play,
+  RefreshCw,
+  Sparkles,
+  Trash2,
+  Undo2,
+} from 'lucide-react';
 import type { AiChatMessage } from '@/lib/aiChat';
 import { AgentSteps } from './AgentSteps';
 import { artifactHref, artifactsFromSteps } from './toolMeta';
@@ -66,16 +77,30 @@ export const ChatMessage = ({
   isLastAssistant,
   onRegenerate,
   busy,
+  onUndo,
+  onFork,
+  onDelete,
+  onImplement,
+  onUpdatePlan,
 }: {
   message: AiChatMessage;
   isLastAssistant?: boolean;
   onRegenerate?: () => void;
   busy?: boolean;
+  onUndo?: (message: AiChatMessage) => void;
+  onFork?: (message: AiChatMessage) => void;
+  onDelete?: (message: AiChatMessage) => void;
+  onImplement?: (message: AiChatMessage) => void;
+  onUpdatePlan?: (messageId: string, content: string) => Promise<void> | void;
 }) => {
   const [copied, setCopied] = useState(false);
+  const [editingPlan, setEditingPlan] = useState(false);
+  const [planDraft, setPlanDraft] = useState('');
   const steps = message.parts?.steps ?? [];
   const artifacts = artifactsFromSteps(steps);
   const streaming = message.status === 'streaming';
+  const isPlan = message.role === 'assistant' && message.parts?.mode === 'plan';
+  const implemented = message.parts?.planStatus === 'implemented';
 
   const copy = async () => {
     try {
@@ -85,6 +110,17 @@ export const ChatMessage = ({
     } catch {
       /* clipboard blocked */
     }
+  };
+
+  const beginEditPlan = () => {
+    setPlanDraft(message.content);
+    setEditingPlan(true);
+  };
+
+  const savePlan = async () => {
+    if (!planDraft.trim()) return;
+    await onUpdatePlan?.(message.id, planDraft);
+    setEditingPlan(false);
   };
 
   if (message.role === 'user') {
@@ -113,7 +149,24 @@ export const ChatMessage = ({
         <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-brand-900 px-4 py-3 text-sm leading-6 text-white shadow-sm">
           {message.content}
         </div>
-        <span className="pr-1 text-[10px] font-semibold text-muted">{timeOf(message.createdAt)}</span>
+        <div className="flex flex-wrap items-center justify-end gap-1 pr-1 text-[10px] font-semibold text-muted">
+          <span>{timeOf(message.createdAt)}</span>
+          {onUndo && (
+            <button type="button" onClick={() => onUndo(message)} disabled={busy} className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-brand-50 hover:text-brand-800 disabled:opacity-50">
+              <Undo2 size={11} aria-hidden="true" /> Undo
+            </button>
+          )}
+          {onFork && (
+            <button type="button" onClick={() => onFork(message)} disabled={busy} className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-brand-50 hover:text-brand-800 disabled:opacity-50">
+              <GitBranch size={11} aria-hidden="true" /> Fork
+            </button>
+          )}
+          {onDelete && (
+            <button type="button" onClick={() => onDelete(message)} disabled={busy} className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50">
+              <Trash2 size={11} aria-hidden="true" /> Delete
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -132,6 +185,11 @@ export const ChatMessage = ({
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand-500" /> live
             </span>
           )}
+          {isPlan && (
+            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${implemented ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'}`}>
+              {implemented ? 'Plan implemented' : 'Plan only · no changes'}
+            </span>
+          )}
           {message.status === 'aborted' && (
             <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
               stopped
@@ -148,11 +206,30 @@ export const ChatMessage = ({
           </details>
         )}
 
-        {message.content ? (
+        {isPlan && editingPlan ? (
+          <div className="space-y-2 rounded border border-amber-200 bg-amber-50/40 p-3">
+            <textarea
+              value={planDraft}
+              onChange={(event) => setPlanDraft(event.target.value)}
+              rows={12}
+              maxLength={12000}
+              className="scroll-db w-full rounded border border-line bg-white px-3 py-2 font-mono text-xs leading-5 outline-none focus:border-brand-500"
+              aria-label="Edit plan"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => void savePlan()} disabled={busy || !planDraft.trim()} className="min-h-9 rounded bg-brand-500 px-3 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">
+                Save plan
+              </button>
+              <button type="button" onClick={() => setEditingPlan(false)} disabled={busy} className="min-h-9 rounded border border-line px-3 text-xs font-bold text-muted hover:text-ink disabled:opacity-50">
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : message.content ? (
           streaming ? (
             <p className="whitespace-pre-wrap break-words text-sm leading-6 text-ink">{message.content}</p>
           ) : (
-            <div className="text-sm leading-6 text-ink">
+            <div className={isPlan ? 'rounded border border-amber-200 bg-amber-50/40 px-3 py-2 text-sm leading-6 text-ink' : 'text-sm leading-6 text-ink'}>
               <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]} components={markdownComponents}>
                 {message.content}
               </ReactMarkdown>
@@ -198,6 +275,26 @@ export const ChatMessage = ({
           <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[10px] font-semibold text-muted">
             {message.model && <span>{message.model.split('/').slice(-1)[0]}</span>}
             {tokenSummary(message.usage) && <span>· {tokenSummary(message.usage)}</span>}
+            {isPlan && !implemented && onImplement && (
+              <button
+                type="button"
+                onClick={() => onImplement(message)}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded bg-brand-500 px-2 py-1 text-[10px] font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                <Play size={11} aria-hidden="true" /> Implement plan
+              </button>
+            )}
+            {isPlan && !implemented && onUpdatePlan && (
+              <button
+                type="button"
+                onClick={beginEditPlan}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded border border-line px-2 py-1 hover:border-brand-400 hover:text-brand-800 disabled:opacity-50"
+              >
+                <Pencil size={11} aria-hidden="true" /> Edit plan
+              </button>
+            )}
             {message.content && (
               <button
                 type="button"
@@ -217,6 +314,26 @@ export const ChatMessage = ({
                 className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-brand-50 hover:text-brand-800 disabled:opacity-50"
               >
                 <RefreshCw size={11} aria-hidden="true" /> Regenerate
+              </button>
+            )}
+            {onFork && (
+              <button
+                type="button"
+                onClick={() => onFork(message)}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-brand-50 hover:text-brand-800 disabled:opacity-50"
+              >
+                <GitBranch size={11} aria-hidden="true" /> Fork
+              </button>
+            )}
+            {onDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(message)}
+                disabled={busy}
+                className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+              >
+                <Trash2 size={11} aria-hidden="true" /> Delete
               </button>
             )}
             {steps.some((step) => step.toolCalls.length > 0) && (

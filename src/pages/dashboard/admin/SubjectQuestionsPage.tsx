@@ -1,5 +1,6 @@
 import { Suspense, lazy, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pagination, Pill } from '@/components/dashboard/DashboardUI';
 import { useAuth } from '@/context/AuthContext';
 import { apiDelete, apiGet, apiPost, apiPut } from '@/lib/api';
@@ -47,6 +48,7 @@ const EMPTY_FORM = { type: 'MULTIPLE_CHOICE' as QuestionType, question: '', corr
 export const SubjectQuestionsPage = () => {
   const { classId = '', examId = '', subjectId = '' } = useParams<{ classId: string; examId: string; subjectId: string }>();
   const { user } = useAuth();
+  const qc = useQueryClient();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<QuestionType | ''>('');
@@ -529,10 +531,14 @@ export const SubjectQuestionsPage = () => {
         examId={examId}
         subjectId={subjectId}
         classId={classId}
-        existingIds={questions.rows.map((question) => question.id)}
-        onAttached={(count) => {
-          setNotice(`${count} existing question(s) attached to this paper for ${classId ? 'this class' : 'the paper'}.`);
+        onAttached={(result) => {
+          setNotice(
+            `${result.attached} existing question(s) attached to this paper` +
+              (result.alreadyAttached ? ` · ${result.alreadyAttached} were already attached.` : '.'),
+          );
           questions.invalidate();
+          void qc.invalidateQueries({ queryKey: ['exam-subjects'] });
+          void qc.invalidateQueries({ queryKey: ['all-exams'] });
         }}
       />
     </div>

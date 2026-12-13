@@ -1,12 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createAiSession,
+  deleteAiMessage,
   deleteAiSession,
+  forkAiSession,
   getAiSession,
   listAiSessions,
   renameAiSession,
   streamAgentTurn,
+  updateAiPlanMessage,
   type AiChatMessage,
+  type AiChatMode,
   type AiChatSessionSummary,
   type AiAttachment,
   type AiStreamEvent,
@@ -35,12 +39,12 @@ const write = (key: string, value: string) => {
   }
 };
 
-const blankAssistant = (sessionId: string, id: string): AiChatMessage => ({
+const blankAssistant = (sessionId: string, id: string, mode?: AiChatMode): AiChatMessage => ({
   id,
   sessionId,
   role: 'assistant',
   content: '',
-  parts: { version: 1, steps: [] },
+  parts: { version: 1, steps: [], ...(mode ? { mode } : {}) },
   status: 'streaming',
   model: null,
   usage: null,
@@ -56,13 +60,16 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
   const [loadingSession, setLoadingSession] = useState(false);
   const [streaming, setStreaming] = useState(false);
+  const [sending, setSending] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [mode, setMode] = useState<AiChatMode>('implement');
   const [draft, setDraftState] = useState('');
   const [attachments, setAttachments] = useState<AiAttachment[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const streamErrorRef = useRef<string | null>(null);
   const activeIdRef = useRef('');
   const streamingRef = useRef(false);
+  const sendingRef = useRef(false);
 
   useEffect(() => {
     activeIdRef.current = activeId;
@@ -306,11 +313,24 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
   );
 
   const runTurn = useCallback(
-    async (options: { message?: string; attachments?: AiAttachment[]; regenerate?: boolean }) => {
-      if (!enabled || streamingRef.current) return;
-      const text = String(options.message ?? '').trim();
+    async (options: {
+      message?: string;
+      attachments?: AiAttachment[];
+      regenerate?: boolean;
+      mode?: AiChatMode;
+      planMessageId?: string;
+    }) => {
+      if (!enabled || sendingRef.current || streamingRef.current) return;
+      const turnMode = options.mode ?? mode;
+      const planMessageId = options.planMessageId;
+      const text =
+        String(options.message ?? '').trim() ||
+        (planMessageId ? 'Implement the approved plan.' : '');
       const outgoingAttachments = options.regenerate ? [] : options.attachments ?? [];
       if (!options.regenerate && !text && !outgoingAttachments.length) return;
+
+      sendingRef.current = true;
+      setSending(true);
       setStreamError(null);
       streamErrorRef.current = null;
 
@@ -336,6 +356,8 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
           ]);
         } catch (error: any) {
           setStreamError(error?.message ?? 'Could not start a chat');
+          sendingRef.current = false;
+          setSending(false);
           return;
         }
       }
@@ -358,6 +380,7 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
               version: 1,
               steps: [],
               ...(outgoingAttachments.length ? { attachments: outgoingAttachments } : {}),
+              ...(turnMode ? { mode: turnMode } : {}),
             },
             status: 'complete',
             model: null,
@@ -369,7 +392,7 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
       }
 
       const assistantId = `assistant-${Date.now()}`;
-      setMessages((previous) => [...previous, blankAssistant(sessionId, assistantId)]);
+      setMessages((previous) => [...previous, blankAssistant(sessionId, assistantId, turnMode)]);
       setStreaming(true);
       streamingRef.current = true;
       setAttachments([]);
@@ -382,9 +405,20 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
           message: text,
           attachments: outgoingAttachments,
           regenerate: Boolean(options.regenerate),
+          mode: turnMode,
+          planMessageId,
           signal: controller.signal,
           onEvent: (event) => handleEvent(event, assistantId),
         });
+        if (planMessageId && !streamErrorRef.current) {
+          setMessages((previous) =>
+            previous.map((message) =>
+              message.id === planMessageId && message.parts?.mode === 'plan'
+                ? { ...message, parts: { ...message.parts, planStatus: 'implemented' } }
+                : message,
+            ),
+          );
+        }
       } catch (error: any) {
         if (error?.name === 'AbortError') {
           patchAssistant(assistantId, (message) => ({ ...message, status: 'aborted' }));
@@ -401,25 +435,99 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
       } finally {
         setStreaming(false);
         streamingRef.current = false;
+        sendingRef.current = false;
+        setSending(false);
         abortRef.current = null;
         write(draftKey(userId ?? '', sessionId), '');
         setDraftState('');
         void refreshSessions();
       }
     },
-    [enabled, userId, handleEvent, patchAssistant, refreshSessions],
+    [enabled, userId, handleEvent, patchAssistant, refreshSessions, mode],
   );
 
   const send = useCallback(
     async (message: string, files: AiAttachment[] = []) => {
-      await runTurn({ message, attachments: files });
+      await runTurn({ message, attachments: files, mode });
+    },
+    [runTurn, mode],
+  );
+
+  const regenerate = useCallback(async () => {
+    const lastAssistant = [...messages].reverse().find((message) => message.role === 'assistant');
+    const regenMode: AiChatMode = lastAssistant?.parts?.mode === 'plan' ? 'plan' : 'implement';
+    await runTurn({ regenerate: true, mode: regenMode });
+  }, [runTurn, messages]);
+
+  const implementPlan = useCallback(
+    async (message: AiChatMessage) => {
+      if (message.parts?.mode !== 'plan' || message.parts.planStatus === 'implemented') return;
+      await runTurn({ mode: 'implement', planMessageId: message.id });
     },
     [runTurn],
   );
 
-  const regenerate = useCallback(async () => {
-    await runTurn({ regenerate: true });
-  }, [runTurn]);
+  const updatePlan = useCallback(
+    async (messageId: string, content: string) => {
+      const sessionId = activeIdRef.current;
+      if (!sessionId) return;
+      try {
+        const updated = await updateAiPlanMessage(sessionId, messageId, content);
+        setMessages((previous) =>
+          previous.map((message) => (message.id === messageId ? { ...message, content: updated.content } : message)),
+        );
+      } catch (error: any) {
+        setStreamError(error?.message ?? 'Could not update the plan');
+      }
+    },
+    [],
+  );
+
+  const undoMessage = useCallback(
+    async (message: AiChatMessage) => {
+      if (sendingRef.current || streamingRef.current) return;
+      try {
+        const detail = await deleteAiMessage(message.sessionId, message.id, 'after');
+        setMessages(detail.messages);
+        if (message.role === 'user') {
+          setDraft(message.content);
+          setAttachments(message.parts?.attachments ?? []);
+        }
+        void refreshSessions();
+      } catch (error: any) {
+        setStreamError(error?.message ?? 'Could not undo this message');
+      }
+    },
+    [setDraft, refreshSessions],
+  );
+
+  const deleteMessage = useCallback(
+    async (message: AiChatMessage) => {
+      if (sendingRef.current || streamingRef.current) return;
+      try {
+        const detail = await deleteAiMessage(message.sessionId, message.id, 'one');
+        setMessages(detail.messages);
+        void refreshSessions();
+      } catch (error: any) {
+        setStreamError(error?.message ?? 'Could not delete this message');
+      }
+    },
+    [refreshSessions],
+  );
+
+  const forkMessage = useCallback(
+    async (message: AiChatMessage) => {
+      if (sendingRef.current || streamingRef.current) return;
+      try {
+        const detail = await forkAiSession(message.sessionId, message.id);
+        await refreshSessions();
+        await openSession(detail.id);
+      } catch (error: any) {
+        setStreamError(error?.message ?? 'Could not fork this chat');
+      }
+    },
+    [refreshSessions, openSession],
+  );
 
   const stop = useCallback(() => {
     abortRef.current?.abort();
@@ -461,7 +569,10 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
     activeId,
     loadingSession,
     streaming,
+    sending,
     streamError,
+    mode,
+    setMode,
     draft,
     setDraft,
     attachments,
@@ -471,6 +582,11 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
     send,
     stop,
     regenerate,
+    implementPlan,
+    updatePlan,
+    undoMessage,
+    deleteMessage,
+    forkMessage,
     newChat,
     openSession,
     rename,

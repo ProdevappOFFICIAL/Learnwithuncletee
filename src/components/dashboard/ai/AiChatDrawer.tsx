@@ -94,7 +94,27 @@ export const AiChatDrawer = ({
   };
 
   const sendDraft = () => {
+    if (chat.streaming || chat.sending) return;
+    if (!chat.draft.trim() && !chat.attachments.length) return;
     void chat.send(chat.draft, chat.attachments);
+  };
+
+  const undoMessage = (message: (typeof chat.messages)[number]) => {
+    if (chat.streaming || chat.sending) return;
+    if (!window.confirm('Undo this message and every message after it? The text will be restored to the composer. This does not undo school records the assistant already changed.')) return;
+    void chat.undoMessage(message);
+  };
+
+  const deleteMessage = (message: (typeof chat.messages)[number]) => {
+    if (chat.streaming || chat.sending) return;
+    if (!window.confirm('Delete this message from the chat? This cannot be undone.')) return;
+    void chat.deleteMessage(message);
+  };
+
+  const implementPlan = (message: (typeof chat.messages)[number]) => {
+    if (chat.streaming || chat.sending) return;
+    if (!window.confirm('Implement this plan now? The assistant will use tools and may create or edit school records.')) return;
+    void chat.implementPlan(message);
   };
 
   const uploadImages = async (files: File[]) => {
@@ -245,6 +265,11 @@ export const AiChatDrawer = ({
         streamError={chat.streamError}
         onRegenerate={() => void chat.regenerate()}
         onSuggestion={chooseSuggestion}
+        onUndo={undoMessage}
+        onFork={(message) => void chat.forkMessage(message)}
+        onDelete={deleteMessage}
+        onImplement={implementPlan}
+        onUpdatePlan={(messageId, content) => chat.updatePlan(messageId, content)}
       />
       {attachError && (
         <p role="alert" className="mx-4 mb-2 border-l-2 border-rose-400 bg-rose-50 px-3 py-2 text-xs text-rose-800 sm:mx-6">
@@ -257,6 +282,9 @@ export const AiChatDrawer = ({
         onSend={sendDraft}
         onStop={chat.stop}
         streaming={chat.streaming}
+        sending={chat.sending}
+        mode={chat.mode}
+        onModeChange={chat.setMode}
         autoFocus={open}
         attachments={chat.attachments}
         onRemoveAttachment={chat.removeAttachment}
@@ -304,6 +332,9 @@ export const AiChatDrawer = ({
           onSend={sendDraft}
           onStop={chat.stop}
           streaming={chat.streaming}
+          sending={chat.sending}
+          mode={chat.mode}
+          onModeChange={chat.setMode}
           attachments={chat.attachments}
           onRemoveAttachment={chat.removeAttachment}
           onUploadFiles={uploadImages}
