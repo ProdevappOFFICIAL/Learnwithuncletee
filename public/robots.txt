@@ -7,5 +7,7 @@ Disallow: /examination
 Disallow: /form
 Disallow: /site-preview
 Disallow: /uncle-teepedia/watch
+Disallow: /prudy
+Disallow: /owner
 
 Sitemap: https://www.learnwithuncletee.org/sitemap.xml

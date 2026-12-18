@@ -8,6 +8,8 @@ const prefixes = [
   '/form',
   '/site-preview',
   '/uncle-teepedia/watch',
+  '/prudy',
+  '/owner',
 ];
 
 /** Private app shell: React Router owns routing and auth from here. */

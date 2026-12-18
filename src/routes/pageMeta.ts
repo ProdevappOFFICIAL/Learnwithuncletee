@@ -85,6 +85,8 @@ const entry = (pattern: string, title: string): RouteTitleEntry => {
 const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   // Portal chooser + desktop hand-off
   entry(ROUTES.dashboard, 'Choose a Portal'),
+  entry(ROUTES.ownerLogin, 'Owner Access'),
+  entry(ROUTES.ownerDashboard, 'Owner Console'),
   entry(ROUTES.connectDesktop, 'Connect Desktop App'),
 
   // Student portal

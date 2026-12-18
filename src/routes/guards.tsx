@@ -6,7 +6,8 @@ import { useAuth } from '@/context/AuthContext';
 const homeForRole = (role: string) => {
   if (role === 'STUDENT' || role === 'PARENT') return ROUTES.studentDashboard;
   if (role === 'TEACHER') return ROUTES.teacherDashboard;
-  // ADMIN, OWNER and MEMBER all use the admin dashboard shell.
+  if (role === 'OWNER') return ROUTES.ownerDashboard;
+  // ADMIN and MEMBER use the admin dashboard shell.
   return ROUTES.adminDashboard;
 };
 
@@ -45,6 +46,17 @@ export const RequireRole = ({ allow, children }: { allow: string[]; children?: R
   }
   if (!allow.includes(user.role)) {
     return <Navigate to={homeForRole(user.role)} replace />;
+  }
+  return children ? <>{children}</> : <Outlet />;
+};
+
+/** Owner-only gate: guests and every other role are sent to /prudy. */
+export const RequireOwner = ({ children }: { children?: ReactNode }) => {
+  const { user, loading } = useAuth();
+
+  if (loading) return null;
+  if (!user || user.role !== 'OWNER') {
+    return <Navigate to={ROUTES.ownerLogin} replace />;
   }
   return children ? <>{children}</> : <Outlet />;
 };

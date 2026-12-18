@@ -5,6 +5,7 @@ import { AuthProvider } from './context/AuthContext';
 import { queryClient } from './lib/queryClient';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
+import { SiteShutdownGate } from './components/SiteShutdownGate';
 
 export const App = () => {
   return (
@@ -12,7 +13,9 @@ export const App = () => {
       <QueryClientProvider client={queryClient}>
         <ToastProvider>
           <AuthProvider>
-            <RouterProvider router={router} />
+            <SiteShutdownGate>
+              <RouterProvider router={router} />
+            </SiteShutdownGate>
           </AuthProvider>
         </ToastProvider>
       </QueryClientProvider>

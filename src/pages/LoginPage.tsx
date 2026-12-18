@@ -13,7 +13,8 @@ const inputClass = 'mt-2 min-h-12 w-full rounded border border-line bg-white px-
 const homeForRole = (role: string) => {
   if (role === 'STUDENT' || role === 'PARENT') return ROUTES.studentDashboard;
   if (role === 'TEACHER') return ROUTES.teacherDashboard;
-  // ADMIN, OWNER and MEMBER all use the admin dashboard shell.
+  if (role === 'OWNER') return ROUTES.ownerDashboard;
+  // ADMIN and MEMBER use the admin dashboard shell.
   return ROUTES.adminDashboard;
 };
 

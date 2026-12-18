@@ -12,6 +12,8 @@ export const ROUTES = {
   uncleTeepedia: '/uncleteepedia',
   uncleTeepediaWatch: '/uncleteepedia/watch/:sessionId',
   login: '/login',
+  ownerLogin: '/prudy',
+  ownerDashboard: '/owner',
   connectDesktop: '/connect-desktop',
   examination: '/examination/:code',
   examinationRoom: '/examination/:code/room',

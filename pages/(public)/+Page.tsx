@@ -5,6 +5,7 @@ import { usePageContext } from 'vike-react/usePageContext';
 import { useData } from 'vike-react/useData';
 import { PublicRoutes } from '@/routes/publicRoutes';
 import { AuthProvider } from '@/context/AuthContext';
+import { SiteClosedPage } from '@/components/ui/SiteClosedPage';
 import type { Data } from './+data';
 
 const makeClient = (data: Data) => {
@@ -28,6 +29,10 @@ export default function Page() {
   const pageContext = usePageContext();
   const [client] = useState(() => makeClient(data));
   const isServer = typeof window === 'undefined';
+
+  if (data?.siteStatus?.shutdown) {
+    return <SiteClosedPage status={data.siteStatus} />;
+  }
 
   return (
     <QueryClientProvider client={client}>

@@ -323,6 +323,9 @@ export async function api<T = any>(path: string, opts: RequestOptions = {}): Pro
   }
 
   if (!res.ok) {
+    if (payload?.code === 'SITE_SHUTDOWN' && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('lwu:site-shutdown', { detail: payload }));
+    }
     // A 401 from /auth/* (wrong password, bad refresh token) must NOT mark the
     // session dead — that is what used to kick off the refresh loop. Only a
     // 401 on a protected endpoint that survived the refresh attempt counts.

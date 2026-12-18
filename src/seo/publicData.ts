@@ -15,10 +15,19 @@ export type PublicSeo = {
 
 export type PublicSeed = { key: unknown[]; value: unknown };
 
+export type PublicSiteStatus = {
+  shutdown: boolean;
+  preset: 'NONE' | 'NOT_FOUND' | 'OVERLOADED' | 'DOMAIN_EXPIRED' | 'HOSTING_SUSPENDED' | 'CUSTOM';
+  title: string;
+  message: string;
+  statusCode: number;
+};
+
 export type PublicPageData = {
   pathname: string;
   seo: PublicSeo;
   seeds: PublicSeed[];
+  siteStatus?: PublicSiteStatus;
 };
 
 const SITE_URL = (
@@ -139,6 +148,32 @@ const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
 
 export async function buildPublicData(urlOriginal: string): Promise<PublicPageData> {
   const pathname = normalisePath(urlOriginal);
+  const siteStatusPayload = await getJson<{ data?: any }>('/site-status');
+  const siteStatus: PublicSiteStatus = {
+    shutdown: Boolean(siteStatusPayload?.data?.shutdown),
+    preset: (['NONE', 'NOT_FOUND', 'OVERLOADED', 'DOMAIN_EXPIRED', 'HOSTING_SUSPENDED', 'CUSTOM'].includes(
+      String(siteStatusPayload?.data?.preset ?? ''),
+    )
+      ? String(siteStatusPayload?.data?.preset)
+      : 'NONE') as PublicSiteStatus['preset'],
+    title: String(siteStatusPayload?.data?.title ?? ''),
+    message: String(siteStatusPayload?.data?.message ?? ''),
+    statusCode: Number(siteStatusPayload?.data?.statusCode) || 503,
+  };
+  if (siteStatus.shutdown) {
+    const title = siteStatus.title || 'Website unavailable';
+    return {
+      pathname,
+      siteStatus,
+      seo: {
+        title: `${siteStatus.statusCode} — ${title} | Learnwithuncletee`,
+        description: siteStatus.message || 'The website is temporarily unavailable. Please try again later.',
+        type: 'website',
+        robots: 'noindex, nofollow',
+      },
+      seeds: [],
+    };
+  }
   const key =
     pageKeyByPath[pathname] ?? (pathname.startsWith('/news/') ? ('news' as SitePageKey) : undefined);
   const fallback = defaultSeoFor(key);
@@ -297,7 +332,7 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
     };
   }
 
-  return { pathname, seo, seeds };
+  return { pathname, seo, seeds, siteStatus };
 }
 
 export { SITE_URL };

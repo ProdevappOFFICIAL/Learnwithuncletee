@@ -37,7 +37,7 @@ const LOGIN_ENDPOINTS: Record<string, string> = {
   TEACHER: '/auth/login/teacher',
   MEMBER: '/auth/login/member',
   ADMIN: '/auth/login/admin',
-  OWNER: '/auth/login/admin',
+  OWNER: '/auth/login/owner',
 };
 
 const loginEndpointFor = (role?: string) =>

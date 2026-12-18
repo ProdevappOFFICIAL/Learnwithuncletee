@@ -1,6 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { ROUTES } from './paths';
-import { RequireAuth, RequireRole } from './guards';
+import { RequireAuth, RequireOwner, RequireRole } from './guards';
 import { HomePage } from '@/pages/HomePage';
 import { AboutPage } from '@/pages/AboutPage';
 import { AcademicsPage } from '@/pages/AcademicsPage';
@@ -14,6 +14,8 @@ import { ContactPage } from '@/pages/ContactPage';
 import { UncleTeepediaPage } from '@/pages/UncleTeepediaPage';
 import { UncleTeepediaWatchPage } from '@/pages/UncleTeepediaWatchPage';
 import { LoginPage } from '@/pages/LoginPage';
+import { OwnerLoginPage } from '@/pages/OwnerLoginPage';
+import { OwnerDashboardPage } from '@/pages/OwnerDashboardPage';
 import { ConnectDesktopPage } from '@/pages/ConnectDesktopPage';
 import { ExaminationPage } from '@/pages/ExaminationPage';
 import { ExamRoomPage } from '@/pages/ExamRoomPage';
@@ -112,6 +114,15 @@ const appRoutes = [
   { path: ROUTES.uncleTeepedia, element: <UncleTeepediaPage /> },
   { path: ROUTES.uncleTeepediaWatch, element: <UncleTeepediaWatchPage /> },
   { path: ROUTES.login, element: <LoginPage /> },
+  { path: ROUTES.ownerLogin, element: <OwnerLoginPage /> },
+  {
+    path: ROUTES.ownerDashboard,
+    element: (
+      <RequireOwner>
+        <OwnerDashboardPage />
+      </RequireOwner>
+    ),
+  },
   {
     path: '/site-preview/:pageKey',
     element: <RequireAuth />,
@@ -119,7 +130,7 @@ const appRoutes = [
       {
         index: true,
         element: (
-          <RequireRole allow={['ADMIN', 'OWNER', 'MEMBER']}>
+          <RequireRole allow={['ADMIN', 'MEMBER']}>
             <SitePreviewPage />
           </RequireRole>
         ),
@@ -196,7 +207,7 @@ const appRoutes = [
     children: [
       {
         element: (
-          <RequireRole allow={['ADMIN', 'OWNER', 'MEMBER']}>
+          <RequireRole allow={['ADMIN', 'MEMBER']}>
             <DashboardLayout role="admin" nav={adminNav} />
           </RequireRole>
         ),
