@@ -10,6 +10,7 @@ import { GalleryPage } from '@/pages/GalleryPage';
 import { ContactPage } from '@/pages/ContactPage';
 import { NewsPage } from '@/pages/NewsPage';
 import { NewsDetailPage } from '@/pages/NewsDetailPage';
+import { FormPage } from '@/pages/FormPage';
 import { UncleTeepediaPage } from '@/pages/UncleTeepediaPage';
 
 /**
@@ -44,6 +45,7 @@ export const PublicRoutes = () => (
     <Route path="/contact" element={<ContactPage />} />
     <Route path="/news" element={<NewsPage />} />
     <Route path="/news/:id" element={<NewsDetailPage />} />
+    <Route path="/form/:id" element={<FormPage />} />
     <Route path="/uncle-teepedia" element={<UncleTeepediaPage />} />
     <Route path="*" element={<AppRouteBridge />} />
   </Routes>

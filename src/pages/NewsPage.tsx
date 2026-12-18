@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Layout } from '@/components/layout/Layout';
 import { Container } from '@/components/ui/Container';
 import { PageHero } from '@/components/ui/PageHero';
@@ -37,9 +37,19 @@ const NewsCard = ({ article }: { article: NoticeData }) => (
 export const NewsPage = () => {
   const page = useSitePage<any>('news');
   const filters: string[] = page.filters ?? defaultFilters;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialQuery = searchParams.get('q') ?? '';
   const [filter, setFilter] = useState<string>('All');
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const [search, setSearch] = useState(initialQuery);
+  const [query, setQuery] = useState(initialQuery);
+
+  const applyQuery = (next: string) => {
+    setQuery(next);
+    const params = new URLSearchParams(searchParams);
+    if (next) params.set('q', next);
+    else params.delete('q');
+    setSearchParams(params, { replace: true });
+  };
 
   // Server-filtered + paged: category/search travel in the query key, pages are
   // cached (5-min stale) and neighbours prefetched by the shared hook.
@@ -66,7 +76,7 @@ export const NewsPage = () => {
       <PageMetadata
         title={page.seoTitle || 'News & Events'}
         description={page.seoDescription || 'School updates, upcoming moments and stories from the Learnwithuncletee learning community.'}
-        image="/school.JPG"
+        image={page.hero?.image || '/school.JPG'}
         type="website"
         author="Learnwithuncletee"
         robots="index, follow, max-image-preview:large, max-snippet:-1"
@@ -91,6 +101,7 @@ export const NewsPage = () => {
                       position: i + 1,
                       url: `https://www.learnwithuncletee.org/news/${a.id}`,
                       name: a.title,
+                      ...(a.coverUrl ? { image: a.coverUrl } : {}),
                     })),
                   },
                 }
@@ -126,7 +137,7 @@ export const NewsPage = () => {
             className="mt-4 flex flex-wrap gap-2"
             onSubmit={(e) => {
               e.preventDefault();
-              setQuery(search);
+              applyQuery(search);
               news.resetPage();
             }}
           >
@@ -139,7 +150,7 @@ export const NewsPage = () => {
             />
             <button type="submit" className="min-h-11 rounded bg-brand-900 px-4 text-sm font-bold text-white hover:bg-brand-700">Search</button>
             {search && (
-              <button type="button" onClick={() => { setSearch(''); setQuery(''); news.resetPage(); }} className="min-h-11 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink">
+              <button type="button" onClick={() => { setSearch(''); applyQuery(''); news.resetPage(); }} className="min-h-11 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink">
                 Reset
               </button>
             )}

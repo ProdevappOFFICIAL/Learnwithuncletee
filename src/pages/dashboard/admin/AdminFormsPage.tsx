@@ -5,6 +5,7 @@ import { apiDelete, apiDownload, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { usePagedList } from '@/lib/pagedQuery';
 import { UploadButton } from '@/lib/uploadthing';
 import { ROUTES } from '@/routes/paths';
+import { ACCEPT_OPTIONS } from '@/lib/formFields';
 import type { FormFieldItem, FormItem, FormResponseItem } from '@/data/dashboard';
 import { ArrowDown, ArrowUp, Check, Copy, Download, ExternalLink, Eye, Pencil, Plus, Trash2 } from 'lucide-react';
 
@@ -28,18 +29,6 @@ interface DraftField {
   /** FILE only: friendly upload kinds (pdf, docx, png, jpeg). Empty = all files. */
   accept: string[];
 }
-
-export const ACCEPT_OPTIONS = [
-  { value: 'pdf', label: 'PDF', accept: '.pdf' },
-  { value: 'docx', label: 'DOCX', accept: '.docx' },
-  { value: 'png', label: 'PNG', accept: 'image/png' },
-  { value: 'jpeg', label: 'JPEG', accept: 'image/jpeg' },
-] as const;
-
-export const acceptAttr = (accept: string[]) =>
-  accept.length === 0
-    ? undefined
-    : accept.map((a) => ACCEPT_OPTIONS.find((o) => o.value === a)?.accept ?? a).join(',');
 
 const toDraft = (f: FormFieldItem, i: number): DraftField => ({
   key: f.id || `new-${i}`,

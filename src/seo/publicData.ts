@@ -63,7 +63,8 @@ export const isPublicPath = (pathname: string) =>
   pathname === '/' ||
   Boolean(pageKeyByPath[pathname]) ||
   pathname === '/uncle-teepedia' ||
-  /^\/news\/[^/]+\/?$/.test(pathname);
+  /^\/news\/[^/]+\/?$/.test(pathname) ||
+  /^\/form\/[^/]+\/?$/.test(pathname);
 
 async function getJson<T>(path: string): Promise<T | null> {
   try {
@@ -93,10 +94,29 @@ const normalisePath = (value: string) => {
   return path;
 };
 
-const absoluteUrl = (value?: string | null) => {
-  const raw = value || '/school.JPG';
+const absoluteUrl = (value?: string | null, fallback = '/school.JPG') => {
+  const raw = String(value || fallback || '/school.JPG').trim() || '/school.JPG';
   if (/^(https?:|data:)/i.test(raw)) return raw;
   return `${SITE_URL}${raw.startsWith('/') ? raw : `/${raw}`}`;
+};
+
+/** Crawler-friendly 1200x630 JPEG URL served through the API OG image proxy. */
+const ogImage = (value?: string | null, fallback = '/school.JPG') =>
+  `${API_URL}/og/image?src=${encodeURIComponent(absoluteUrl(value, fallback))}`;
+
+const heroImageOf = (key: SitePageKey | undefined, content?: any) => {
+  const defaults = key ? (siteDefaults[key] as any) : null;
+  return (
+    content?.hero?.image ||
+    content?.hero?.slides?.[0]?.image ||
+    content?.banner?.image ||
+    content?.seoImage ||
+    defaults?.hero?.image ||
+    defaults?.hero?.slides?.[0]?.image ||
+    defaults?.banner?.image ||
+    defaults?.welcome?.image ||
+    '/school.JPG'
+  ) as string;
 };
 
 const titleWithSite = (title: string) => {
@@ -111,11 +131,13 @@ const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
     description:
       fallback?.seoDescription ||
       'Academic excellence, strong character and a supportive environment for every learner.',
-    image: absoluteUrl('/school.JPG'),
+    image: ogImage(heroImageOf(key)),
     type: 'website',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1',
   };
-};export async function buildPublicData(urlOriginal: string): Promise<PublicPageData> {
+};
+
+export async function buildPublicData(urlOriginal: string): Promise<PublicPageData> {
   const pathname = normalisePath(urlOriginal);
   const key =
     pageKeyByPath[pathname] ?? (pathname.startsWith('/news/') ? ('news' as SitePageKey) : undefined);
@@ -129,14 +151,25 @@ const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
     getJson<any[]>('/site-content/leadership'),
   ]);
 
-  const pageData = pageContent?.content ? siteDefaults[key!] : undefined;
-  const merged = pageData ? { ...(siteDefaults[key!] as any), ...(pageContent?.content ?? {}) } : {};
+  const pageDefaults = key ? ({ ...(siteDefaults[key] as any) } as any) : {};
+  const merged = pageContent?.content ? { ...pageDefaults, ...(pageContent.content ?? {}) } : pageDefaults;
+  const pageHero = heroImageOf(key, pageContent?.content ?? pageDefaults);
 
-  let seo = {
+  let seo: PublicSeo = {
     ...fallback,
     title: titleWithSite(merged.seoTitle || fallback.title),
     description: merged.seoDescription || fallback.description,
+    image: ogImage(pageHero),
     url: `${SITE_URL}${pathname === '/' ? '' : pathname}`,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: titleWithSite(merged.seoTitle || fallback.title),
+      description: merged.seoDescription || fallback.description,
+      url: `${SITE_URL}${pathname === '/' ? '' : pathname}`,
+      primaryImageOfPage: { '@type': 'ImageObject', url: absoluteUrl(pageHero) },
+      inLanguage: 'en-NG',
+    },
   };
 
   const seeds: PublicSeed[] = [];
@@ -167,11 +200,12 @@ const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
     const article = await getJson<{ data?: any }>(`/public-notices/${encodeURIComponent(id)}`);
     if (article?.data) {
       const item = article.data;
+      const articleImage = item.coverUrl || pageHero;
       seo = {
         ...seo,
         title: titleWithSite(item.title || 'News'),
         description: item.description || fallback.description,
-        image: absoluteUrl(item.coverUrl || '/school.JPG'),
+        image: ogImage(articleImage),
         type: 'article',
         publishedTime: item.createdAt,
         modifiedTime: item.updatedAt || item.createdAt,
@@ -182,7 +216,7 @@ const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
             '@type': 'NewsArticle',
             headline: item.title,
             description: item.description || fallback.description,
-            image: [absoluteUrl(item.coverUrl || '/school.JPG')],
+            image: [absoluteUrl(articleImage)],
             datePublished: item.createdAt,
             dateModified: item.updatedAt || item.createdAt,
             author: [{ '@type': 'Organization', name: 'Learnwithuncletee', url: SITE_URL }],
@@ -208,6 +242,49 @@ const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
         ],
       };
       seeds.push({ key: ['public-notice', id], value: { data: item } });
+    }
+  }
+
+  const formMatch = pathname.match(/^\/form\/([^/]+)$/);
+  if (formMatch) {
+    const formId = formMatch[1];
+    const payload = await getJson<{ data?: any }>(`/forms/public/${encodeURIComponent(formId)}`);
+    const form = payload?.data;
+    if (form) {
+      const cover = form.coverUrl || '/school.JPG';
+      const description =
+        form.description ||
+        `Fill and submit ${form.title || 'this school form'} — ${siteDefaults.global?.siteName ?? 'Learnwithuncletee'}.`;
+      seo = {
+        ...seo,
+        title: titleWithSite(form.title || 'Form'),
+        description,
+        image: ogImage(cover),
+        url: `${SITE_URL}${pathname}`,
+        type: 'article',
+        robots: 'noindex, follow',
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'WebPage',
+            name: form.title,
+            description,
+            image: [absoluteUrl(cover)],
+            url: `${SITE_URL}${pathname}`,
+            inLanguage: 'en-NG',
+            isAccessibleForFree: Number(form.amountKobo ?? 0) <= 0,
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+              { '@type': 'ListItem', position: 2, name: form.title, item: `${SITE_URL}${pathname}` },
+            ],
+          },
+        ],
+      };
+      seeds.push({ key: ['public-form', formId], value: { data: form } });
     }
   }
 

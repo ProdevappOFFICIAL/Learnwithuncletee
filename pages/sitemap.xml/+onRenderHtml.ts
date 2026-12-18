@@ -1,4 +1,5 @@
 import type { PageContextServer } from 'vike/types';
+import { siteDefaults } from '@/site/defaults';
 
 const SITE_URL = (
   process.env.SITE_URL ||
@@ -26,19 +27,63 @@ const API_URL = (() => {
 })();
 
 const staticPaths = [
-  { path: '/', changefreq: 'weekly', priority: '1.0' },
-  { path: '/about', changefreq: 'monthly', priority: '0.8' },
-  { path: '/academics', changefreq: 'monthly', priority: '0.9' },
-  { path: '/admissions', changefreq: 'monthly', priority: '0.9' },
-  { path: '/student-life', changefreq: 'monthly', priority: '0.7' },
-  { path: '/services', changefreq: 'monthly', priority: '0.7' },
-  { path: '/gallery', changefreq: 'weekly', priority: '0.6' },
-  { path: '/contact', changefreq: 'yearly', priority: '0.6' },
-  { path: '/news', changefreq: 'daily', priority: '0.8' },
-  { path: '/uncle-teepedia', changefreq: 'weekly', priority: '0.6' },
+  { path: '/', key: 'home', changefreq: 'weekly', priority: '1.0' },
+  { path: '/about', key: 'about', changefreq: 'monthly', priority: '0.8' },
+  { path: '/academics', key: 'academics', changefreq: 'monthly', priority: '0.9' },
+  { path: '/admissions', key: 'admissions', changefreq: 'monthly', priority: '0.9' },
+  { path: '/student-life', key: 'student-life', changefreq: 'monthly', priority: '0.7' },
+  { path: '/services', key: 'services', changefreq: 'monthly', priority: '0.7' },
+  { path: '/gallery', key: 'gallery', changefreq: 'weekly', priority: '0.6' },
+  { path: '/contact', key: 'contact', changefreq: 'yearly', priority: '0.6' },
+  { path: '/news', key: 'news', changefreq: 'daily', priority: '0.8' },
+  { path: '/uncle-teepedia', key: '', changefreq: 'weekly', priority: '0.6' },
 ];
 
-type Notice = { id: string; updatedAt?: string; createdAt?: string };
+type Notice = { id: string; title?: string; coverUrl?: string | null; updatedAt?: string; createdAt?: string };
+
+const absImage = (value?: string | null) => {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  if (/^https?:\/\//i.test(raw)) return raw;
+  return `${SITE_URL}${raw.startsWith('/') ? raw : `/${raw}`}`;
+};
+
+const escapeXml = (value: string) =>
+  value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+async function siteHeroImage(key: string) {
+  if (!key) return absImage('/school.JPG');
+  let published: any = null;
+  try {
+    const response = await fetch(`${API_URL}/site-content/${encodeURIComponent(key)}`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (response.ok) {
+      const payload = (await response.json()) as { data?: { content?: any } };
+      published = payload?.data?.content ?? null;
+    }
+  } catch {
+    /* fall back to bundled defaults */
+  }
+  const defaults = (siteDefaults as any)?.[key] ?? {};
+  const image =
+    published?.hero?.image ||
+    published?.hero?.slides?.[0]?.image ||
+    published?.banner?.image ||
+    published?.seoImage ||
+    defaults?.hero?.image ||
+    defaults?.hero?.slides?.[0]?.image ||
+    defaults?.banner?.image ||
+    defaults?.welcome?.image ||
+    '/school.JPG';
+  return absImage(image);
+}
 
 async function newsItems(): Promise<Notice[]> {
   const items: Notice[] = [];
@@ -62,27 +107,37 @@ async function newsItems(): Promise<Notice[]> {
 }
 
 export async function onRenderHtml(pageContext: PageContextServer) {
-  const articles = await newsItems();
+  const [articles, staticImages] = await Promise.all([
+    newsItems(),
+    Promise.all(staticPaths.map((item) => siteHeroImage(item.key))),
+  ]);
+  const imageTag = (image: string, title?: string) =>
+    image
+      ? `\n    <image:image>\n      <image:loc>${escapeXml(image)}</image:loc>${
+          title ? `\n      <image:title>${escapeXml(title)}</image:title>` : ''
+        }\n    </image:image>`
+      : '';
   const urls = [
     ...staticPaths.map(
-      (item) => `  <url>
+      (item, index) => `  <url>
     <loc>${SITE_URL}${item.path === '/' ? '' : item.path}</loc>
     <changefreq>${item.changefreq}</changefreq>
-    <priority>${item.priority}</priority>
+    <priority>${item.priority}</priority>${imageTag(staticImages[index], 'Learnwithuncletee')}
   </url>`,
     ),
     ...articles.map((article) => {
       const lastmod = (article.updatedAt || article.createdAt || '').slice(0, 10);
+      const image = absImage(article.coverUrl);
       return `  <url>
     <loc>${SITE_URL}/news/${encodeURIComponent(article.id)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}
     <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.7</priority>${imageTag(image, article.title)}
   </url>`;
     }),
   ];
 
   pageContext.content = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${urls.join('\n')}
 </urlset>`;
 }

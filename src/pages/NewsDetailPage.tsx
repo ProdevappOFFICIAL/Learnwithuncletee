@@ -94,16 +94,9 @@ export const NewsDetailPage = () => {
   };
 
   const copyLink = async () => {
-    // Copy the OG-preview URL so social bots can see the banner + title.
-    // Human recipients are instantly redirected to the real article page.
-    const rawApiUrl =
-      (import.meta.env.PUBLIC_ENV__API_URL as string | undefined) ??
-      (import.meta.env.VITE_API_URL as string | undefined) ??
-      'https://blog.learnwithuncletee.org';
-    const origin = rawApiUrl.replace(/\/api\/?$/, '').replace(/\/$/, '');
-    const shareUrl = id
-      ? `${origin}/api/og/news/${id}`
-      : window.location.href;
+    // Copy the canonical website URL — its server-rendered OG tags expose the
+    // banner image to chat and social crawlers.
+    const shareUrl = window.location.href;
     try {
       await navigator.clipboard.writeText(shareUrl);
     } catch {

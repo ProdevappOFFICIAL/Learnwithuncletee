@@ -5,7 +5,9 @@ import {
   ClipboardList,
   Database,
   FileQuestion,
+  FileText,
   GraduationCap,
+  Image as ImageIcon,
   Layers,
   ListChecks,
   Pencil,
@@ -108,12 +110,16 @@ const LABELS: Record<string, string> = {
   list_fee_invoices: 'Reading fee invoices',
   create_fee_invoice: 'Raising invoice',
   record_fee_payment: 'Recording payment',
+  generate_image: 'Creating image',
+  generate_document: 'Creating document',
 };
 
 export const toolLabel = (name: string) =>
   LABELS[name] ?? name.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 export const toolIcon = (name: string): LucideIcon => {
+  if (name.includes('image')) return ImageIcon;
+  if (name.includes('document')) return FileText;
   if (name.includes('class')) return School;
   if (name.includes('subject')) return BookOpen;
   if (name.includes('question')) return FileQuestion;
@@ -205,6 +211,49 @@ export const artifactsFromSteps = (steps: AiStep[]): ChatArtifact[] => {
       const output = call.output as any;
       const candidate = asArtifact(output?.data?.entity) ?? asArtifact(output?.entity);
       if (candidate) found.set(`${candidate.type}:${candidate.id}`, candidate);
+    }
+  }
+  return [...found.values()];
+};
+
+export interface GeneratedMedia {
+  id: string;
+  type: 'image' | 'file';
+  url: string;
+  title: string;
+  filename?: string;
+  mimeType?: string;
+  size?: number;
+  format?: string;
+  width?: number;
+  height?: number;
+  prompt?: string;
+}
+
+/** Extract generated images/files from tool results so they render as cards. */
+export const generatedMediaFromSteps = (steps: AiStep[]): GeneratedMedia[] => {
+  const found = new Map<string, GeneratedMedia>();
+  for (const step of steps) {
+    for (const call of step.toolCalls) {
+      if (call.toolName !== 'generate_image' && call.toolName !== 'generate_document') continue;
+      const output: any = call.output;
+      const data = output?.data ?? output;
+      if (!data || typeof data.url !== 'string' || !data.url) continue;
+      const isImage = call.toolName === 'generate_image' || data.type === 'image';
+      const id = String(data.id || data.url);
+      found.set(id, {
+        id,
+        type: isImage ? 'image' : 'file',
+        url: data.url,
+        title: String(data.title || (isImage ? 'Generated image' : 'Generated document')),
+        filename: typeof data.filename === 'string' ? data.filename : undefined,
+        mimeType: typeof data.mimeType === 'string' ? data.mimeType : undefined,
+        size: typeof data.size === 'number' ? data.size : undefined,
+        format: typeof data.format === 'string' ? data.format : undefined,
+        width: typeof data.width === 'number' ? data.width : undefined,
+        height: typeof data.height === 'number' ? data.height : undefined,
+        prompt: typeof data.prompt === 'string' ? data.prompt : undefined,
+      });
     }
   }
   return [...found.values()];

@@ -11,6 +11,8 @@ const SUGGESTIONS = [
   { title: 'Start a deployment', text: 'Start an offline deployment for SS3 covering all current exams.' },
   { title: 'Question audit', text: 'How many questions do we have this term, grouped by subject?' },
   { title: 'Fees follow-up', text: 'List pupils with unpaid fees and the amount outstanding.' },
+  { title: 'Create an image', text: 'Generate a motivational school poster image for the new term.' },
+  { title: 'Generate a document', text: 'Create a Word document welcome letter for new parents.' },
 ];
 
 export const ChatThread = ({

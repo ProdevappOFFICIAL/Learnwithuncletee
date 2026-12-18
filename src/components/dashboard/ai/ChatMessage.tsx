@@ -6,7 +6,9 @@ import rehypeSanitize from 'rehype-sanitize';
 import {
   Check,
   Copy,
+  Download,
   ExternalLink,
+  FileText,
   GitBranch,
   Pencil,
   Play,
@@ -17,7 +19,7 @@ import {
 } from 'lucide-react';
 import type { AiChatMessage } from '@/lib/aiChat';
 import { AgentSteps } from './AgentSteps';
-import { artifactHref, artifactsFromSteps } from './toolMeta';
+import { artifactHref, artifactsFromSteps, generatedMediaFromSteps } from './toolMeta';
 
 const markdownComponents: Components = {
   p: ({ children }) => <p className="mb-2 leading-6 last:mb-0">{children}</p>,
@@ -98,6 +100,7 @@ export const ChatMessage = ({
   const [planDraft, setPlanDraft] = useState('');
   const steps = message.parts?.steps ?? [];
   const artifacts = artifactsFromSteps(steps);
+  const media = generatedMediaFromSteps(steps);
   const streaming = message.status === 'streaming';
   const isPlan = message.role === 'assistant' && message.parts?.mode === 'plan';
   const implemented = message.parts?.planStatus === 'implemented';
@@ -247,6 +250,62 @@ export const ChatMessage = ({
           <p role="alert" className="border-l-2 border-rose-400 bg-rose-50 px-3 py-2 text-xs text-rose-800">
             {message.error}
           </p>
+        )}
+
+        {media.length > 0 && (
+          <div className="space-y-2.5 pt-1">
+            {media.map((item) =>
+              item.type === 'image' ? (
+                <figure key={item.id} className="overflow-hidden rounded border border-line bg-white shadow-sm">
+                  <a href={item.url} target="_blank" rel="noreferrer" className="block bg-cream">
+                    <img
+                      src={item.url}
+                      alt={item.title || item.prompt || 'Generated image'}
+                      loading="lazy"
+                      className="mx-auto max-h-[430px] w-full object-contain"
+                    />
+                  </a>
+                  <figcaption className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-3 py-2 text-[11px] text-muted">
+                    <span className="min-w-0 truncate font-semibold text-ink">
+                      {item.title}
+                      {item.width && item.height ? ` · ${item.width}×${item.height}` : ''}
+                    </span>
+                    <a
+                      href={item.url}
+                      download={item.filename || 'generated-image.png'}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 font-bold text-brand-700 hover:underline"
+                    >
+                      <Download size={12} aria-hidden="true" /> Download image
+                    </a>
+                  </figcaption>
+                </figure>
+              ) : (
+                <div key={item.id} className="flex flex-wrap items-center gap-3 rounded border border-line bg-white px-3 py-2.5 shadow-sm">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-700">
+                    <FileText size={18} aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold text-ink">{item.filename || item.title}</span>
+                    <span className="text-[11px] text-muted">
+                      {(item.format || item.filename?.split('.').pop() || 'file').toUpperCase()}
+                      {item.size ? ` · ${Math.max(1, Math.round(item.size / 1024)).toLocaleString()} KB` : ''}
+                    </span>
+                  </span>
+                  <a
+                    href={item.url}
+                    download={item.filename || undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex shrink-0 items-center gap-1 rounded border border-line px-3 py-1.5 text-xs font-bold text-brand-800 hover:border-brand-400 hover:bg-brand-50"
+                  >
+                    <Download size={13} aria-hidden="true" /> Download
+                  </a>
+                </div>
+              ),
+            )}
+          </div>
         )}
 
         {artifacts.length > 0 && (

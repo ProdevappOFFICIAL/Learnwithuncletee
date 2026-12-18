@@ -29,9 +29,20 @@ type Payment = {
   method: string;
   paidAt: string;
   status: string;
+  rejectionReason?: string | null;
   description?: string | null;
   session: string;
   term: string;
+};
+
+type PaymentRequest = Payment & {
+  recordedByName?: string;
+  student?: {
+    id: string;
+    user_name: string;
+    student?: { studentCode?: string } | null;
+    class?: { name?: string } | null;
+  } | null;
 };
 
 type LedgerRow = {
@@ -132,7 +143,20 @@ export const FinancePaymentsPage = () => {
   const summary = useQuery({
     queryKey: ['finance-summary', session, term, classId],
     queryFn: async () => (await apiGet<Summary>('/finance/summary', { session, term, classId: classId || undefined })).data,
-    enabled: Boolean(session && term),
+    enabled: canApprove && Boolean(session && term),
+  });
+
+  const paymentRequests = useQuery({
+    queryKey: ['finance-payment-requests'],
+    queryFn: async () =>
+      (await apiGet<{ pending: PaymentRequest[]; rejected: PaymentRequest[] }>('/finance/payments/pending')).data,
+    enabled: canApprove,
+  });
+
+  const mySubmissions = useQuery({
+    queryKey: ['finance-my-submissions'],
+    queryFn: async () => (await apiGet<PaymentRequest[]>('/finance/payments/my-submissions')).data,
+    enabled: !canApprove,
   });
 
   const ledger = useQuery({
@@ -182,6 +206,8 @@ export const FinancePaymentsPage = () => {
       qc.invalidateQueries({ queryKey: ['finance-summary'] }),
       qc.invalidateQueries({ queryKey: ['finance-report'] }),
       qc.invalidateQueries({ queryKey: ['admin-overview'] }),
+      qc.invalidateQueries({ queryKey: ['finance-payment-requests'] }),
+      qc.invalidateQueries({ queryKey: ['finance-my-submissions'] }),
     ]);
 
   const downloadLedgerPdf = async () => {
@@ -297,9 +323,14 @@ export const FinancePaymentsPage = () => {
           ...payload,
         });
         closeModal();
-        setNotice(`Payment recorded. Receipt ${response.data.payment.receiptNo}.`);
-        await refreshLedgerViews();
-        printPaymentReceipt(response.data.payment, response.data.student);
+        if (response.data.payment.status === 'PENDING') {
+          setNotice(`Payment submitted for admin approval. Ref ${response.data.payment.receiptNo} — it will be recorded once approved.`);
+          await refreshLedgerViews();
+        } else {
+          setNotice(`Payment recorded. Receipt ${response.data.payment.receiptNo}.`);
+          await refreshLedgerViews();
+          printPaymentReceipt(response.data.payment, response.data.student);
+        }
       }
     } catch (error: any) {
       setNotice(error?.message ?? (editingPayment ? 'Could not update the payment' : 'Could not record the payment'));
@@ -353,18 +384,109 @@ export const FinancePaymentsPage = () => {
     }
   };
 
+  const decidePayment = async (payment: PaymentRequest, decision: 'approve' | 'reject') => {
+    const label = `${payment.student?.user_name ?? 'student'} · ${money(payment.amountKobo)}`;
+    let reason: string | undefined;
+    if (decision === 'reject') {
+      const entered = window.prompt(`Reason for rejecting the payment from ${label}`);
+      if (entered === null) return;
+      reason = entered.trim();
+    } else if (!window.confirm(`Approve this payment of ${money(payment.amountKobo)} from ${payment.student?.user_name ?? 'this student'}? It will now count towards the ledger.`)) {
+      return;
+    }
+    try {
+      await apiPost(`/finance/payments/${payment.id}/${decision}`, { reason });
+      setNotice(
+        decision === 'approve'
+          ? `Payment approved and recorded (${payment.receiptNo}).`
+          : `Payment rejected (${payment.receiptNo}).`,
+      );
+      await refreshLedgerViews();
+    } catch (error: any) {
+      setNotice(error?.message ?? 'Could not update the payment request');
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil((ledger.data?.meta.total ?? 0) / 20));
 
   return (
     <div className="space-y-5">
       {notice && <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">{notice}</p>}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile label="Expected" value={money(summary.data?.chargedKobo ?? 0)} hint="Published term charges" />
-        <StatTile label="Collected" value={money(summary.data?.collectedKobo ?? 0)} hint="Confirmed payments" />
-        <StatTile label="Outstanding" value={money(summary.data?.outstandingKobo ?? 0)} hint="Students with balances" />
-        <StatTile label="Students" value={String(summary.data?.students ?? 0)} hint={`${summary.data?.feeSchedules ?? 0} fee schedule(s)`} />
-      </div>
+      {canApprove && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatTile label="Expected" value={money(summary.data?.chargedKobo ?? 0)} hint="Published term charges" />
+          <StatTile label="Collected" value={money(summary.data?.collectedKobo ?? 0)} hint="Confirmed payments" />
+          <StatTile label="Outstanding" value={money(summary.data?.outstandingKobo ?? 0)} hint="Students with balances" />
+          <StatTile label="Students" value={String(summary.data?.students ?? 0)} hint={`${summary.data?.feeSchedules ?? 0} fee schedule(s)`} />
+        </div>
+      )}
+
+      {canApprove && ((paymentRequests.data?.pending.length ?? 0) > 0 || (paymentRequests.data?.rejected.length ?? 0) > 0) && (
+        <Card>
+          <CardHead
+            title="Payment approvals"
+            sub="Bursar-recorded payments wait here before they count towards balances and reports."
+          />
+          <div className="divide-y divide-line">
+            {(paymentRequests.data?.pending ?? []).map((request) => (
+              <div key={request.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">
+                    {request.student?.user_name ?? 'Student'} · {money(request.amountKobo)}
+                    <span className="ml-2 font-mono text-[11px] font-normal text-muted">{request.receiptNo}</span>
+                    <Pill tone="amber">PENDING</Pill>
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {request.category.replaceAll('_', ' ')} · {request.method} · {new Date(request.paidAt).toLocaleDateString()}
+                    {request.recordedByName ? ` · recorded by ${request.recordedByName}` : ''}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button type="button" onClick={() => decidePayment(request, 'reject')} className="min-h-10 rounded border border-line px-4 text-xs font-bold text-rose-700 hover:border-rose-300">
+                    Reject
+                  </button>
+                  <button type="button" onClick={() => decidePayment(request, 'approve')} className="min-h-10 rounded bg-brand-500 px-4 text-xs font-bold text-white hover:bg-brand-700">
+                    Approve payment
+                  </button>
+                </div>
+              </div>
+            ))}
+            {(paymentRequests.data?.rejected ?? []).slice(0, 5).map((request) => (
+              <div key={request.id} className="flex flex-col gap-1 px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-muted">
+                  <span className="font-bold text-ink">{request.student?.user_name ?? 'Student'}</span> · {money(request.amountKobo)} · {request.receiptNo}
+                  {request.rejectionReason ? ` — ${request.rejectionReason}` : ''}
+                </p>
+                <Pill tone="rose">REJECTED</Pill>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {!canApprove && (mySubmissions.data?.length ?? 0) > 0 && (
+        <Card>
+          <CardHead title="My submitted payments" sub="These count only after an administrator approves them." />
+          <ul className="divide-y divide-line">
+            {(mySubmissions.data ?? []).map((request) => (
+              <li key={request.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <p className="text-sm font-bold">
+                    {request.student?.user_name ?? 'Student'} · {money(request.amountKobo)}
+                    <span className="ml-2 font-mono text-[11px] font-normal text-muted">{request.receiptNo}</span>
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {request.category.replaceAll('_', ' ')} · {request.method} · {new Date(request.paidAt).toLocaleDateString()}
+                    {request.status === 'REJECTED' && request.rejectionReason ? ` — ${request.rejectionReason}` : ''}
+                  </p>
+                </div>
+                <Pill tone={request.status === 'REJECTED' ? 'rose' : 'amber'}>{request.status}</Pill>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {canApprove && (reversals.data?.length ?? 0) > 0 && (
         <Card>
@@ -496,18 +618,24 @@ export const FinancePaymentsPage = () => {
                                         <Td className="font-mono text-[11px]">{payment.transactionId}</Td>
                                         <Td>{new Date(payment.paidAt).toLocaleDateString()}</Td>
                                         <Td>{payment.description || '—'}</Td>
-                                        <Td><Pill tone={payment.status === 'REVERSED' ? 'rose' : 'emerald'}>{payment.status}</Pill></Td>
                                         <Td>
-                                          <div className="flex gap-2">
-                                            <button type="button" onClick={() => printPaymentReceipt(payment, { user_name: row.name, student: { studentCode: row.admissionNumber, className: row.className } })} className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
-                                              <Printer size={12} /> Receipt
-                                            </button>
-                                            {payment.status !== 'REVERSED' && payment.amountKobo > 0 && (
+                                          <Pill tone={payment.status === 'CONFIRMED' ? 'emerald' : payment.status === 'PENDING' ? 'amber' : 'rose'}>
+                                            {payment.status}
+                                          </Pill>
+                                        </Td>
+                                        <Td>
+                                          <div className="flex flex-wrap gap-2">
+                                            {(payment.status === 'CONFIRMED' || payment.status === 'REVERSED') && (
+                                              <button type="button" onClick={() => printPaymentReceipt(payment, { user_name: row.name, student: { studentCode: row.admissionNumber, className: row.className } })} className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
+                                                <Printer size={12} /> Receipt
+                                              </button>
+                                            )}
+                                            {payment.status === 'CONFIRMED' && payment.amountKobo > 0 && (
                                               <button type="button" onClick={() => requestReversal(payment)} className="inline-flex items-center gap-1 text-[11px] font-bold text-rose-700 hover:underline">
                                                 <RotateCcw size={12} /> Reverse
                                               </button>
                                             )}
-                                            {canApprove && payment.status !== 'REVERSED' && payment.amountKobo > 0 && (
+                                            {canApprove && (payment.status === 'PENDING' || payment.status === 'CONFIRMED') && payment.amountKobo > 0 && (
                                               <button type="button" onClick={() => openEdit(payment, row)} className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
                                                 <Pencil size={12} /> Edit
                                               </button>
@@ -548,11 +676,11 @@ export const FinancePaymentsPage = () => {
       </Card>
 
       <Card className="p-5">
-        <CardHead title="Payment workflow" sub="Every confirmed payment creates a receipt and an audit entry." />
+        <CardHead title="Payment workflow" sub="Recorded payments are audited; only approved payments count in the ledger." />
         <div className="mt-3 grid gap-3 text-sm text-muted sm:grid-cols-3">
           <p><ReceiptText size={15} className="mr-1 inline text-brand-700" /> Unique receipt and transaction IDs.</p>
           <p>Cash and manual entries are attributed to the signed-in bursar.</p>
-          <p>Administrators can edit or delete payments; every change is audited.</p>
+          <p>Bursar-recorded payments wait for admin approval before they count in balances and reports.</p>
         </div>
       </Card>
 

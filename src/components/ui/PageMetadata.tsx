@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { ogImageUrl } from '@/seo/ogImage';
 import {
   SITE_NAME,
   isPrivatePath,
@@ -129,7 +130,7 @@ export const PageMetadata = ({
         ? `${window.location.origin}${window.location.pathname === '/' ? '' : window.location.pathname}`
         : '';
     const pageUrl = url ?? cleanPath;
-    const imageUrl = absoluteUrl(image);
+    const imageUrl = ogImageUrl(image, '/school.JPG');
 
     // ── title + basic meta ──────────────────────────────────────────────────
     document.title = fullTitle;
@@ -157,10 +158,8 @@ export const PageMetadata = ({
     setMeta('property', 'og:image:width',  '1200');
     setMeta('property', 'og:image:height', '630');
     setMeta('property', 'og:image:alt',    `${title} — ${SITE}`);
-    // Hinted content type so platforms know what to expect
-    const ext = imageUrl.split('?')[0].split('.').pop()?.toLowerCase() ?? '';
-    const mime = ext === 'png' ? 'image/png' : ext === 'webp' ? 'image/webp' : ext === 'gif' ? 'image/gif' : 'image/jpeg';
-    setMeta('property', 'og:image:type', mime);
+    // The OG image proxy always emits a JPEG thumbnail.
+    setMeta('property', 'og:image:type', 'image/jpeg');
 
     // ── Article-specific OG ─────────────────────────────────────────────────
     if (type === 'article') {

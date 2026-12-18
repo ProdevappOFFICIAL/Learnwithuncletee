@@ -1,7 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { GraduationCap } from 'lucide-react';
 import { Card, CardHead, ErrorState, LoadingSkeleton, PageHeader, Pill } from '@/components/dashboard/DashboardUI';
-import { apiGet, apiPatch, apiPut } from '@/lib/api';
+import { apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
+import { PromotionDialog, type PromotionOverview } from './settings/PromotionDialog';
 import {
   ACADEMIC_KEY,
   ACADEMIC_TERMS,
@@ -62,6 +65,34 @@ export const AdminSettingsPage = () => {
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [academicBusy, setAcademicBusy] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [promotionOpen, setPromotionOpen] = useState(false);
+
+  const promotion = useQuery({
+    queryKey: ['promotion-overview'],
+    queryFn: async () => (await apiGet<PromotionOverview>('/settings/promotion')).data,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (searchParams.get('promotion') !== '1') return;
+    if (!promotion.data) return;
+    setPromotionOpen(true);
+    const next = new URLSearchParams(searchParams);
+    next.delete('promotion');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams, promotion.data]);
+
+  const dismissPromotionAlert = async () => {
+    try {
+      await apiPost('/settings/promotion/dismiss', {});
+      await qc.invalidateQueries({ queryKey: ['promotion-overview'] });
+      setNotice('Third-term promotion alert dismissed.');
+    } catch (err: any) {
+      setNotice(err?.message ?? 'Could not dismiss the alert');
+    }
+  };
 
   const values = draft ?? settings.data?.data ?? {};
   const academicValues = academicDraft ?? academic.data?.data ?? null;
@@ -163,6 +194,64 @@ export const AdminSettingsPage = () => {
     <div className="space-y-6">
       <PageHeader eyebrow="Control" title="Settings" text="School profile, current session and term, term dates, grading bands and role permissions." />
       {notice && <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">{notice}</p>}
+
+      <Card className="p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-brand-700">
+              <GraduationCap size={14} aria-hidden="true" /> End of session
+            </p>
+            <h3 className="mt-2 font-display text-lg font-extrabold">Student promotion &amp; graduation</h3>
+            {promotion.isPending ? (
+              <p className="mt-1 text-sm text-muted">Checking the current term…</p>
+            ) : promotion.isError ? (
+              <p className="mt-1 text-sm text-muted">Promotion tools are available to school administrators.</p>
+            ) : (
+              <>
+                <p className="mt-1 max-w-2xl text-sm text-muted">
+                  Open classes, select students, then promote or demote them. In Third Term, promoting final-year students marks them as graduated.
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Pill tone={promotion.data?.isThirdTerm ? 'emerald' : 'sky'}>
+                    {promotion.data?.session} · {promotion.data?.term}
+                  </Pill>
+                  {promotion.data?.isThirdTerm && promotion.data?.alert?.status === 'ACTIVE' && (
+                    <Pill tone="amber">Third Term alert active</Pill>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+          {!promotion.isError && (
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {promotion.data?.isThirdTerm && promotion.data?.alert?.status === 'ACTIVE' && (
+                <button
+                  type="button"
+                  onClick={() => void dismissPromotionAlert()}
+                  className="min-h-11 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink"
+                >
+                  Dismiss
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={!promotion.data}
+                onClick={() => setPromotionOpen(true)}
+                className="min-h-11 rounded bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                {promotion.data?.isThirdTerm ? 'Review promotion' : 'Open promotion tool'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {promotion.data?.isThirdTerm && promotion.data.alert?.status === 'ACTIVE' && (
+          <div className="mt-4 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p className="font-bold">{promotion.data.alert.title}</p>
+            <p className="mt-1 text-xs leading-relaxed">{promotion.data.alert.message}</p>
+          </div>
+        )}
+      </Card>
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Card className="p-5">
@@ -358,6 +447,19 @@ export const AdminSettingsPage = () => {
         )}
         <p className="border-t border-line bg-brand-50/60 px-5 py-3 text-xs text-muted">OWNER and ADMIN always have full access and cannot be restricted. Denied sidebar items disappear on next navigation; denied API calls return 403.</p>
       </Card>
+
+      {promotion.data && (
+        <PromotionDialog
+          open={promotionOpen}
+          onClose={() => setPromotionOpen(false)}
+          overview={promotion.data}
+          onApplied={() => {
+            void qc.invalidateQueries({ queryKey: ['promotion-overview'] });
+            void qc.invalidateQueries({ queryKey: ['admin-overview'] });
+            setNotice('Student promotion changes saved.');
+          }}
+        />
+      )}
     </div>
   );
 };

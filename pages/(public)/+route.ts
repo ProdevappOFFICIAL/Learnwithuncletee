@@ -19,5 +19,6 @@ const normalise = (path: string) => (path.length > 1 && path.endsWith('/') ? pat
 export default function route(pageContext: PageContext) {
   const path = normalise(pageContext.urlPathname);
   if (staticPaths.has(path)) return true;
-  return /^\/news\/[^/]+$/.test(path);
+  if (/^\/news\/[^/]+$/.test(path)) return true;
+  return /^\/form\/[^/]+$/.test(path);
 }

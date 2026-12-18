@@ -6,7 +6,7 @@ import { PageMetadata } from '@/components/ui/PageMetadata';
 import { apiGet, apiPost } from '@/lib/api';
 import { UploadButton } from '@/lib/uploadthing';
 import { FileBadge, toFileRefs } from '@/components/dashboard/FormFiles';
-import { acceptAttr } from '@/pages/dashboard/admin/AdminFormsPage';
+import { acceptAttr } from '@/lib/formFields';
 import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
 import { CheckCircle2, ChevronLeft } from 'lucide-react';
@@ -48,6 +48,7 @@ export const FormPage = () => {
   const [paymentRef] = useState<string | null>(() => {
     const fromState = (location.state as any)?.paymentRef;
     if (typeof fromState === 'string' && fromState) return fromState;
+    if (typeof window === 'undefined') return null;
     try {
       const saved = localStorage.getItem(`frm_paid_${id}`);
       if (saved) return saved;

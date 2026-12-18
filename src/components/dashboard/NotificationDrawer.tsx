@@ -24,6 +24,8 @@ const kindIcon = (kind: string) => {
       return GraduationCap;
     case 'approvals':
       return UserCheck;
+    case 'promotion':
+      return GraduationCap;
     default:
       return Info;
   }

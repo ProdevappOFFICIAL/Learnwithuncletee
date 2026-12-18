@@ -48,7 +48,11 @@ export const Hero = () => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPaused(false);
       }}
     >
-      <PageMetadata title={home.seoTitle ?? 'Nurturing Future Leaders'} description={home.seoDescription ?? ''} />
+      <PageMetadata
+        title={home.seoTitle ?? 'Nurturing Future Leaders'}
+        description={home.seoDescription ?? ''}
+        image={slides[0]?.image ?? '/school.JPG'}
+      />
       {slides.map((item: any, index: number) => (
         <div key={item.id ?? index} className={`absolute inset-0 -z-10 transition-opacity duration-700 ${index === activeIndex ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true">
           <SiteImage path={`home.hero.slides.${index}.image`} src={item.image} className="h-full w-full object-cover" loading={index === 0 ? 'eager' : 'lazy'} />

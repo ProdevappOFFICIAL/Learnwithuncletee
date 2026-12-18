@@ -36,7 +36,7 @@ const PublicPageMetadata = ({ pageKey }: { pageKey: SitePageKey }) => {
     <PageMetadata
       title={page.seoTitle || 'Learnwithuncletee'}
       description={page.seoDescription || 'Academic excellence, strong character and a supportive environment for every learner.'}
-      image="/school.JPG"
+      image={page.hero?.image || '/school.JPG'}
       type="website"
       author="Learnwithuncletee"
     />
