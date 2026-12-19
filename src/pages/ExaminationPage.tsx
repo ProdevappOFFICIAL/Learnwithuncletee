@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { PageMetadata } from '@/components/ui/PageMetadata';
-import { useAuth } from '@/context/AuthContext';
+import { isGateChallenge, useAuth } from '@/context/AuthContext';
 import { apiGet, apiGetPublic, apiPost } from '@/lib/api';
 import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
@@ -129,7 +129,7 @@ const inputClass =
 
 export const ExaminationPage = () => {
   const { code = '' } = useParams<{ code: string }>();
-  const { login, user } = useAuth();
+  const { login, verifyGate, user } = useAuth();
 
   const [phase, setPhase] = useState<Phase>('loading');
   const [exam, setExam] = useState<LiveExam['exam'] | null>(null);
@@ -146,6 +146,8 @@ export const ExaminationPage = () => {
   // login form
   const [identity, setIdentity] = useState('');
   const [password, setPassword] = useState('');
+  const [gate, setGate] = useState<{ gateToken: string; identity: string } | null>(null);
+  const [gatePassword, setGatePassword] = useState('');
 
   // result shown after redirect-back from exam room (via sessionStorage)
   const [result] = useState<{
@@ -329,10 +331,36 @@ export const ExaminationPage = () => {
     setBusy(true);
     setError(null);
     try {
-      const me = await login(identity.trim(), password);
-      await beginSitting(me);
+      const result = await login(identity.trim(), password);
+      if (isGateChallenge(result)) {
+        setGate({ gateToken: result.gateToken, identity: identity.trim() });
+        return;
+      }
+      await beginSitting(result);
     } catch (err: any) {
       setError(err?.message ?? 'Sign-in failed. Use your email or admission no.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doGateVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!gate) return;
+    if (!gatePassword) {
+      setError('Enter the verification password.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const me = await verifyGate(gate.gateToken, gatePassword);
+      setGate(null);
+      setGatePassword('');
+      setPassword('');
+      await beginSitting(me);
+    } catch (err: any) {
+      setError(err?.message ?? 'Incorrect verification password.');
     } finally {
       setBusy(false);
     }
@@ -506,6 +534,44 @@ export const ExaminationPage = () => {
                     </>
                   )}
 
+                  {gate ? (
+                    <form onSubmit={doGateVerify} className="mt-8 space-y-5">
+                      <div className="rounded border border-brand-200 bg-brand-50 px-4 py-3 text-xs leading-relaxed text-brand-900">
+                        <strong>Extra verification required.</strong> {gate.identity} is protected by an owner-set sign-in gate. Enter the verification password to start the examination.
+                      </div>
+                      <label className="block text-sm font-semibold">
+                        Verification password
+                        <input
+                          value={gatePassword}
+                          onChange={(e) => setGatePassword(e.target.value)}
+                          required
+                          type="password"
+                          autoComplete="off"
+                          autoFocus
+                          className={inputClass}
+                        />
+                      </label>
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="min-h-12 w-full rounded bg-brand-900 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+                      >
+                        {busy ? 'Verifying…' : 'Verify & start examination'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setGate(null);
+                          setGatePassword('');
+                          setError(null);
+                        }}
+                        disabled={busy}
+                        className="min-h-10 w-full rounded border border-line bg-white px-4 text-xs font-bold text-muted hover:text-ink"
+                      >
+                        Use another account
+                      </button>
+                    </form>
+                  ) : (
                   <form onSubmit={doLogin} className="mt-8 space-y-5">
                     <label className="block text-sm font-semibold">
                       Email address / Admission No
@@ -538,6 +604,7 @@ export const ExaminationPage = () => {
                       {busy ? 'Signing in…' : 'Start examination'}
                     </button>
                   </form>
+                  )}
 
                   {error && (
                     <p role="alert" className="mt-4 border-l-2 border-rose-400 bg-rose-50 px-4 py-3 text-sm text-rose-800">

@@ -87,6 +87,14 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   entry(ROUTES.dashboard, 'Choose a Portal'),
   entry(ROUTES.ownerLogin, 'Owner Access'),
   entry(ROUTES.ownerDashboard, 'Owner Console'),
+  entry(ROUTES.ownerSiteControl, 'Owner Site Control'),
+  entry(ROUTES.ownerAccounts, 'Owner Account Control'),
+  entry(ROUTES.ownerAccess, 'Owner Access Matrix'),
+  entry(ROUTES.ownerLayoutStudio, 'Owner Layout Studio'),
+  entry(ROUTES.ownerLocks, 'Owner Locks & Gates'),
+  entry(ROUTES.ownerNotifications, 'Owner Notifications'),
+  entry(ROUTES.ownerSecurity, 'Owner Security'),
+  entry(ROUTES.ownerAudit, 'Owner Audit Trail'),
   entry(ROUTES.connectDesktop, 'Connect Desktop App'),
 
   // Student portal

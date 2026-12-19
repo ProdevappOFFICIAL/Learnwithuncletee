@@ -17,6 +17,22 @@ import { queryClient } from '@/lib/queryClient';
 
 export type { SessionUser } from '@/lib/accounts';
 
+export interface GateChallenge {
+  requiresGate: true;
+  gateToken: string;
+  gate: { scope: string; unlockMinutes: number };
+}
+
+export type LoginOutcome = SessionUser | GateChallenge;
+
+export const isGateChallenge = (value: unknown): value is GateChallenge =>
+  Boolean(
+    value &&
+      typeof value === 'object' &&
+      (value as any).requiresGate === true &&
+      typeof (value as any).gateToken === 'string',
+  );
+
 /** Preferred avatar: role profile photo first, then account image. */
 export const avatarOf = (
   user: Pick<SessionUser, 'img' | 'student' | 'teacher' | 'admin'> | null | undefined,
@@ -76,7 +92,9 @@ interface AuthState {
   error: string | null;
   /** Other accounts saved on this device (for the sidebar switcher). */
   accounts: AccountSummary[];
-  login: (identity: string, password: string, opts?: { remember?: boolean; role?: string }) => Promise<SessionUser>;
+  login: (identity: string, password: string, opts?: { remember?: boolean; role?: string }) => Promise<LoginOutcome>;
+  /** Second step for accounts protected by an owner-set sign-in gate. */
+  verifyGate: (gateToken: string, password: string, opts?: { remember?: boolean }) => Promise<SessionUser>;
   logout: () => Promise<SessionUser | null>;
   switchAccount: (accountId: string) => Promise<SessionUser>;
   removeAccount: (accountId: string) => Promise<void>;
@@ -90,6 +108,9 @@ export const AuthCtx = createContext<AuthState>({
   error: null,
   accounts: [],
   login: async () => {
+    throw new Error('AuthProvider missing');
+  },
+  verifyGate: async () => {
     throw new Error('AuthProvider missing');
   },
   logout: async () => null,
@@ -178,6 +199,9 @@ export const AuthProvider = ({
     // Off: with no session, every tab-focus refires me → refresh → 401
     // console spam. Session still revalidates on mount and after login/logout.
     refetchOnWindowFocus: false,
+    // While signed in, refresh the shell snapshot (page access, locks, layout)
+    // periodically so owner changes reach open tabs without a manual reload.
+    refetchInterval: (query) => (query.state.data ? 60_000 : false),
   });
 
   // Hard local switch. React Query can briefly retain the previous user while
@@ -194,59 +218,92 @@ export const AuthProvider = ({
     syncAccounts();
   }, [user?.id, loading, syncAccounts]);
 
-  const login = useCallback(async (identity: string, password: string, opts?: { remember?: boolean; role?: string }) => {
-    // Scoped route: the selected tab determines which role model is searched.
-    const { data } = await apiPost<{ user: any; accessToken: string; refreshToken?: string }>(
-      loginEndpointFor(opts?.role),
-      {
-        user_email: identity,
-        user_password: password,
-        ...(opts?.role ? { role: opts.role } : {}),
-        // Scope the server session to THIS browser. Without this the server
-        // reused one session per account, so signing in on another device
-        // silently invalidated everyone else's refresh token.
-        deviceId: getDeviceId(),
-        deviceName: deviceName(),
-      },
-    );
-    const persistent = opts?.remember ?? true;
-    tokenStore.set(data.accessToken, persistent);
-    // Stored refresh token keeps silent refresh working even where the
-    // HttpOnly cookie is blocked (plain-http dev, 3P-cookie blocking).
-    if (data.refreshToken) refreshTokenStore.set(data.refreshToken, persistent);
-    // Register the new identity before any /dashboard/me fallback so that
-    // request cannot be mistaken for the previously active account.
-    if (data.user?.id) {
+  const finalizeLogin = useCallback(
+    async (
+      data: { user?: any; accessToken: string; refreshToken?: string },
+      persistent: boolean,
+    ): Promise<SessionUser> => {
+      tokenStore.set(data.accessToken, persistent);
+      // Stored refresh token keeps silent refresh working even where the
+      // HttpOnly cookie is blocked (plain-http dev, 3P-cookie blocking).
+      if (data.refreshToken) refreshTokenStore.set(data.refreshToken, persistent);
+      // Register the new identity before any /dashboard/me fallback so that
+      // request cannot be mistaken for the previously active account.
+      if (data.user?.id) {
+        accountStore.remember({
+          user: data.user as SessionUser,
+          accessToken: data.accessToken,
+          refreshToken: data.refreshToken ?? refreshTokenStore.get(),
+          persistent,
+        });
+      }
+      // The login response already carries the role profile + permissions, so
+      // seed the session cache without a second round trip. Fall back to
+      // /dashboard/me for older servers that omit the permission list.
+      const me: SessionUser | null = data.user?.permissions
+        ? (data.user as SessionUser)
+        : await fetchMe();
+      if (!me) throw new Error('Sign-in succeeded but the session could not be verified.');
+
       accountStore.remember({
-        user: data.user as SessionUser,
+        user: me,
         accessToken: data.accessToken,
         refreshToken: data.refreshToken ?? refreshTokenStore.get(),
         persistent,
       });
-    }
-    // The login response already carries the role profile + permissions, so
-    // seed the session cache without a second round trip. Fall back to
-    // /dashboard/me for older servers that omit the permission list.
-    const me: SessionUser | null = data.user?.permissions
-      ? (data.user as SessionUser)
-      : await fetchMe();
-    if (!me) throw new Error('Sign-in succeeded but the session could not be verified.');
+      syncAccounts();
 
-    accountStore.remember({
-      user: me,
-      accessToken: data.accessToken,
-      refreshToken: data.refreshToken ?? refreshTokenStore.get(),
-      persistent,
+      // Drop every cached query from the previous account, then seed this one.
+      await queryClient.cancelQueries();
+      queryClient.removeQueries();
+      queryClient.setQueryData(SESSION_KEY, me);
+      setSignedOut(false);
+      return me;
+    },
+    [syncAccounts],
+  );
+
+  const login = useCallback(async (identity: string, password: string, opts?: { remember?: boolean; role?: string }) => {
+    // Scoped route: the selected tab determines which role model is searched.
+    const { data } = await apiPost<any>(loginEndpointFor(opts?.role), {
+      user_email: identity,
+      user_password: password,
+      ...(opts?.role ? { role: opts.role } : {}),
+      // Scope the server session to THIS browser. Without this the server
+      // reused one session per account, so signing in on another device
+      // silently invalidated everyone else's refresh token.
+      deviceId: getDeviceId(),
+      deviceName: deviceName(),
     });
-    syncAccounts();
+    const persistent = opts?.remember ?? true;
+    if (data?.requiresGate) {
+      return {
+        requiresGate: true as const,
+        gateToken: String(data.gateToken),
+        gate: {
+          scope: String(data.gate?.scope ?? 'ROLE'),
+          unlockMinutes: Number(data.gate?.unlockMinutes ?? 30),
+        },
+      };
+    }
+    return finalizeLogin(data, persistent);
+  }, [finalizeLogin]);
 
-    // Drop every cached query from the previous account, then seed this one.
-    await queryClient.cancelQueries();
-    queryClient.removeQueries();
-    queryClient.setQueryData(SESSION_KEY, me);
-    setSignedOut(false);
-    return me;
-  }, [syncAccounts]);
+  const verifyGate = useCallback(
+    async (gateToken: string, password: string, opts?: { remember?: boolean }) => {
+      const { data } = await apiPost<any>('/auth/gate/verify', {
+        gateToken,
+        password,
+        deviceId: getDeviceId(),
+        deviceName: deviceName(),
+      });
+      if (data?.requiresGate) {
+        throw new Error('Additional verification is still required.');
+      }
+      return finalizeLogin(data, opts?.remember ?? true);
+    },
+    [finalizeLogin],
+  );
 
   const logout = useCallback(async (): Promise<SessionUser | null> => {
     // Local logout first: block every consumer immediately, scrub the stored
@@ -348,6 +405,7 @@ export const AuthProvider = ({
       error: !currentUser && queryError ? 'Session expired' : null,
       accounts,
       login,
+      verifyGate,
       logout,
       switchAccount,
       removeAccount,
@@ -361,6 +419,7 @@ export const AuthProvider = ({
       queryError,
       accounts,
       login,
+      verifyGate,
       logout,
       switchAccount,
       removeAccount,

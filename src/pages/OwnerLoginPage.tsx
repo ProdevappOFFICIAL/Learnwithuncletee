@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { KeyRound, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { PageMetadata } from '@/components/ui/PageMetadata';
 import { ROUTES } from '@/routes/paths';
-import { useAuth } from '@/context/AuthContext';
+import { isGateChallenge, useAuth } from '@/context/AuthContext';
 
 const inputClass =
   'mt-2 min-h-12 w-full rounded border border-white/15 bg-white/5 px-3 text-sm text-white outline-none placeholder:text-white/35 focus:border-lime-accent focus:ring-2 focus:ring-lime-accent/20';
@@ -36,7 +36,7 @@ export const OwnerLoginPage = () => {
     setBusy(true);
     try {
       const me = await login(email.trim(), password, { role: 'OWNER', remember: true });
-      if (me.role !== 'OWNER') {
+      if (isGateChallenge(me) || me.role !== 'OWNER') {
         setError('Owner access only.');
         return;
       }

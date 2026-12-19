@@ -14,10 +14,13 @@ import { siteInfo } from '@/data/content';
 import { avatarOf, useAuth } from '@/context/AuthContext';
 import { apiGet } from '@/lib/api';
 import { admissionNumberOnly, staffCodeOnly } from '@/lib/student';
-import { NotificationDrawer, readSeen, type FeedItem } from './NotificationDrawer';
+import { NotificationDrawer, readSeen, useNotificationFeed } from './NotificationDrawer';
 import { AccountDialog } from './AccountDialog';
 import { AccountSwitcherDialog } from './AccountSwitcherDialog';
 import { AiChatDrawer, type AiChatMode } from './ai/AiChatDrawer';
+import { PageAccessDenied, PageLockGate } from './PageAccessGuards';
+import { pageKeyForPath } from '@/data/pageRegistry';
+import { ACCENT_HEX, DEFAULT_LAYOUT, SIDEBAR_BG, type LayoutConfig } from '@/lib/pageAccess';
 
 interface Props {
   role: DashboardRole;
@@ -58,20 +61,68 @@ const homeForRole = (role: string) => {
 
 const cx = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ');
 
+const navKeyOf = (item: DashboardNavItem) => (item.to ? pageKeyForPath(item.to) : null);
+
+/** Apply owner layout (hidden items, custom order, renamed labels) to a nav tree. */
+const applyLayout = (items: DashboardNavItem[], layout: LayoutConfig): DashboardNavItem[] => {
+  const hidden = new Set(layout.hidden ?? []);
+  const orderIndex = new Map((layout.order ?? []).map((key, index) => [key, index]));
+  const labels = layout.labels ?? {};
+
+  const walk = (list: DashboardNavItem[]): DashboardNavItem[] => {
+    const mapped = list.flatMap((item) => {
+      const key = navKeyOf(item);
+      if (key && hidden.has(key)) return [];
+      const label = (key && labels[key]?.trim()) || item.label;
+      if (item.children) {
+        const kids = walk(item.children);
+        if (!kids.length && !item.to) return [];
+        const next = { ...item, label } as DashboardNavItem;
+        if (kids.length) next.children = kids;
+        else delete next.children;
+        return [next];
+      }
+      return [{ ...item, label }];
+    });
+    return mapped
+      .map((item, index) => ({
+        item,
+        index,
+        order: orderIndex.get(navKeyOf(item) ?? '') ?? Number.MAX_SAFE_INTEGER,
+      }))
+      .sort((a, b) => a.order - b.order || a.index - b.index)
+      .map((entry) => entry.item);
+  };
+
+  return walk(items);
+};
+
 // Sidebar row styling: flat rounded rows, muted by default, soft grey fill
 // for hover and active. No coloured pills.
 const rowBase =
-  'group relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40';
+  'lwu-nav-row group relative flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40';
 const rowIdle = 'text-white/60 hover:bg-white/[0.07] hover:text-white';
 const rowActive = 'bg-white/[0.12] text-white';
 const rowContains = 'text-white hover:bg-white/[0.07]';
 
 export const DashboardLayout = ({ role, nav }: Props) => {
   const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
+  const { user, can, logout, accounts } = useAuth();
+  const layout: LayoutConfig = {
+    ...DEFAULT_LAYOUT,
+    ...(user?.layout ?? {}),
+    hidden: user?.layout?.hidden ?? [],
+    order: user?.layout?.order ?? [],
+    labels: user?.layout?.labels ?? {},
+  };
+  const [collapsed, setCollapsed] = useState(() => Boolean(user?.layout?.collapsed));
+  useEffect(() => {
+    if (user?.id) setCollapsed(Boolean(user.layout?.collapsed));
+    // Only re-apply when the signed-in account changes, not on every poll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, can, logout, accounts } = useAuth();
   const statusQuery = useQuery({
     queryKey: ['my-statuses'],
     queryFn: async () => (await apiGet<MyStatusSummary>('/statuses/me')).data,
@@ -98,21 +149,39 @@ export const DashboardLayout = ({ role, nav }: Props) => {
 
   // Admin-configurable visibility: items carrying `permission` are hidden
   // when the signed-in user lacks it. Signed-out preview shows everything.
-  // Groups survive only while at least one child remains visible.
+  // Groups survive only while at least one child remains visible. Owner page
+  // access rules (ALLOW/DENY) and layout hiding are applied on top.
+  const pageAllowed = (pageKey: string | null) => {
+    if (!user || !pageKey) return true;
+    const access = user.pageAccess?.[pageKey];
+    return access ? access.allowed : true;
+  };
+
   const filterVisible = (items: DashboardNavItem[]): DashboardNavItem[] =>
     items.flatMap((item) => {
       if (item.requiresPrincipal && !canManagePrincipalComments) return [];
       if (item.requiresClassTeacher && !canManageClassTeacherComments) return [];
       if (item.requiresBursar && statusQuery.data?.isBursar !== true) return [];
+      const ownAllowed = pageAllowed(navKeyOf(item));
       if (item.children) {
         const kids = filterVisible(item.children);
-        if (!kids.length) return [];
-        return [{ ...item, children: kids }];
+        if (!ownAllowed) {
+          if (!kids.length) return [];
+          const toggleOnly = { ...item };
+          delete toggleOnly.to;
+          return [{ ...toggleOnly, children: kids }];
+        }
+        const next = { ...item } as DashboardNavItem;
+        if (kids.length) next.children = kids;
+        else delete next.children;
+        return [next];
       }
+      if (!ownAllowed) return [];
       if (!user || !item.permission || can(item.permission)) return [item];
       return [];
     });
-  const visibleNav = filterVisible(effectiveNav);
+  const accessFilteredNav = filterVisible(effectiveNav);
+  const visibleNav = applyLayout(accessFilteredNav, layout);
 
   const isLeafActive = (to?: string) =>
     !!to &&
@@ -209,6 +278,7 @@ export const DashboardLayout = ({ role, nav }: Props) => {
 
   // Press "F" anywhere (outside inputs) to jump to the sidebar search.
   useEffect(() => {
+    if (layout.showSearch === false) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== 'f' || e.metaKey || e.ctrlKey || e.altKey) return;
       const el = e.target as HTMLElement | null;
@@ -219,7 +289,7 @@ export const DashboardLayout = ({ role, nav }: Props) => {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [layout.showSearch]);
 
   // ---- Nav rendering -------------------------------------------------------
   // `collapsed` is desktop-only: the mobile drawer always renders expanded.
@@ -358,7 +428,15 @@ export const DashboardLayout = ({ role, nav }: Props) => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
-  const [unread, setUnread] = useState(0);
+  const [, setNotifTick] = useState(0);
+  const feedQuery = useNotificationFeed(user);
+  const feedItems = feedQuery.data ?? [];
+  const seenFeedIds = new Set(user ? readSeen(user.id) : []);
+  const unread = user
+    ? feedItems.filter((item) =>
+        item.persistent ? !item.read : !seenFeedIds.has(item.id) && item.kind !== 'info',
+      ).length
+    : 0;
   const [aiMode, setAiMode] = useState<AiChatMode>(() => {
     try {
       const stored = localStorage.getItem('lwu_ai_mode');
@@ -368,30 +446,10 @@ export const DashboardLayout = ({ role, nav }: Props) => {
     }
   });
 
-  // Badge count: fetch feed silently, diff against locally-seen ids.
-  useEffect(() => {
-    if (!user) {
-      setUnread(0);
-      return;
-    }
-    let cancelled = false;
-    apiGet<FeedItem[]>('/dashboard/notifications')
-      .then((res) => {
-        if (cancelled) return;
-        const seen = new Set(readSeen(user.id));
-        setUnread(res.data.filter((i) => !seen.has(i.id) && i.kind !== 'info').length);
-      })
-      .catch(() => {
-        /* badge stays hidden when offline */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user?.id, notifOpen]);
-
   const openNotif = () => {
     setAiMode('closed');
     setNotifOpen(true);
+    void feedQuery.refetch();
   };
   const openAccount = () => {
     setAiMode('closed');
@@ -429,6 +487,7 @@ export const DashboardLayout = ({ role, nav }: Props) => {
   const closeNotif = () => {
     // Recompute badge from what the drawer just marked seen.
     setNotifOpen(false);
+    setNotifTick((t) => t + 1);
   };
 
   const handleLogout = async () => {
@@ -442,20 +501,29 @@ export const DashboardLayout = ({ role, nav }: Props) => {
   };
 
   const sidebar = (isCollapsed: boolean) => (
-    <div className="flex h-full flex-col bg-brand-900 text-white">
+    <div
+      className="lwu-sidebar flex h-full flex-col text-white"
+      data-density={layout.density}
+      data-rounded={String(layout.rounded)}
+      style={{ backgroundColor: SIDEBAR_BG[layout.sidebarTone] ?? SIDEBAR_BG.default }}
+    >
       <Link
         to={ROUTES.home}
         className={cx('flex items-center gap-3 px-5 pb-3 pt-5', isCollapsed && 'justify-center px-0')}
-        title={isCollapsed ? siteInfo.name : undefined}
+        title={isCollapsed ? layout.brandLabel || siteInfo.name : undefined}
       >
         <img src="/logo.png" alt="Learnwithuncletee" className="h-8 w-8 shrink-0 rounded-full border border-white/20 object-cover" />
-        {!isCollapsed && <span className="font-display text-sm font-extrabold leading-tight">{siteInfo.name}</span>}
+        {!isCollapsed && (
+          <span className="font-display text-sm font-extrabold leading-tight">
+            {layout.brandLabel || siteInfo.name}
+          </span>
+        )}
       </Link>
 
       {/* Find */}
-      {!isCollapsed && (
+      {!isCollapsed && layout.showSearch !== false && (
         <div className="px-3 pb-3">
-          <label className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-white/60 transition-colors focus-within:border-white/40 focus-within:text-white">
+          <label className="lwu-nav-search flex items-center gap-2 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-white/60 transition-colors focus-within:border-white/40 focus-within:text-white">
             <Search size={17} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
             <input
               ref={searchRef}
@@ -575,8 +643,22 @@ export const DashboardLayout = ({ role, nav }: Props) => {
     </div>
   );
 
+  const currentPageKey = pageKeyForPath(location.pathname);
+  const currentAccess = currentPageKey ? user?.pageAccess?.[currentPageKey] : undefined;
+  const routeContent =
+    currentAccess && !currentAccess.allowed ? (
+      <PageAccessDenied pageKey={currentPageKey ?? ''} />
+    ) : currentAccess?.locked && !currentAccess.unlocked ? (
+      <PageLockGate pageKey={currentPageKey ?? ''} unlockMinutes={currentAccess.unlockMinutes} />
+    ) : (
+      <Outlet />
+    );
+
   return (
-    <div className="flex min-h-screen bg-cream font-sans text-ink">
+    <div
+      className="lwu-portal-shell flex min-h-screen bg-cream font-sans text-ink"
+      style={{ '--lwu-accent': ACCENT_HEX[layout.accent] ?? ACCENT_HEX.lime } as React.CSSProperties}
+    >
       
       {/* Desktop sidebar */}
       <aside
@@ -636,10 +718,12 @@ export const DashboardLayout = ({ role, nav }: Props) => {
               </h1>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <label className="hidden items-center gap-2 rounded border border-line bg-white px-3 py-2 text-sm text-muted focus-within:border-brand-500 md:flex">
-                <Search size={15} aria-hidden="true" />
-                <input placeholder="Search…" className="w-36 bg-transparent outline-none placeholder:text-muted/70 lg:w-44" />
-              </label>
+              {layout.showSearch !== false && (
+                <label className="hidden items-center gap-2 rounded border border-line bg-white px-3 py-2 text-sm text-muted focus-within:border-brand-500 md:flex">
+                  <Search size={15} aria-hidden="true" />
+                  <input placeholder="Search…" className="w-36 bg-transparent outline-none placeholder:text-muted/70 lg:w-44" />
+                </label>
+              )}
               {canUseAi && (
                 <button
                   type="button"
@@ -692,14 +776,23 @@ export const DashboardLayout = ({ role, nav }: Props) => {
 
         <main className="flex-1 px-4  sm:px-6 sm:py-8">
           <div className="mx-auto w-full ">
-            <Outlet />
+            {layout.bannerText && (
+              <div className="mb-4 rounded border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-800">
+                {layout.bannerText}
+              </div>
+            )}
+            {routeContent}
           </div>
         </main>
       </div>
 
       {/* Overlays live at layout root: the sticky topbar's backdrop-blur would
           otherwise trap `fixed` positioning inside the 68px header. */}
-      <NotificationDrawer open={notifOpen} onClose={closeNotif} />
+      <NotificationDrawer
+        open={notifOpen}
+        onClose={closeNotif}
+        onChanged={() => setNotifTick((t) => t + 1)}
+      />
       <AccountDialog open={accountOpen} onClose={() => setAccountOpen(false)} />
       <AccountSwitcherDialog open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
       <AiChatDrawer mode={aiMode} onModeChange={changeAiMode} onClose={() => setAiMode('closed')} />

@@ -299,3 +299,20 @@ h4 {
     border-color: #000 !important;
   }
 }
+
+/* -- Owner Layout Studio: safe theme tokens applied via data attributes -- */
+.lwu-portal-shell .text-lime-accent {
+  color: var(--lwu-accent, #b7e36b);
+}
+.lwu-portal-shell .bg-lime-accent {
+  background-color: var(--lwu-accent, #b7e36b);
+}
+.lwu-sidebar[data-density='compact'] .lwu-nav-row {
+  padding-top: 0.4rem;
+  padding-bottom: 0.4rem;
+  font-size: 0.8125rem;
+}
+.lwu-sidebar[data-rounded='false'] .lwu-nav-row,
+.lwu-sidebar[data-rounded='false'] .lwu-nav-search {
+  border-radius: 0;
+}

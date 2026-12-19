@@ -4,8 +4,8 @@ import { ROUTES } from '@/routes/paths';
 import { loginPageTitle, parseLoginRole } from '@/routes/pageMeta';
 import { siteInfo } from '@/data/content';
 import { PageMetadata } from '@/components/ui/PageMetadata';
-import { ChevronLeft } from 'lucide-react';
-import { avatarOf, useAuth } from '@/context/AuthContext';
+import { ChevronLeft, LockKeyhole } from 'lucide-react';
+import { avatarOf, isGateChallenge, useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
 
 const inputClass = 'mt-2 min-h-12 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
@@ -36,7 +36,13 @@ export const LoginPage = () => {
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [switchingId, setSwitchingId] = useState<string | null>(null);
-  const { login, user, loading: sessionLoading, accounts, switchAccount } = useAuth();
+  const [gateChallenge, setGateChallenge] = useState<{
+    gateToken: string;
+    remember: boolean;
+    identity: string;
+    scope: string;
+  } | null>(null);
+  const { login, verifyGate, user, loading: sessionLoading, accounts, switchAccount } = useAuth();
   const navigate = useNavigate();
   const fromDesktop = searchParams.get('source') === 'desktop';
 
@@ -79,15 +85,54 @@ export const LoginPage = () => {
     const remember = form.get('remember') === 'on';
     setBusy(true);
     try {
-      const me = await login(identity, password, { remember, role: roleHint });
+      const result = await login(identity, password, { remember, role: roleHint });
+      if (isGateChallenge(result)) {
+        setGateChallenge({
+          gateToken: result.gateToken,
+          remember,
+          identity,
+          scope: result.gate.scope,
+        });
+        return;
+      }
       // Desktop connect flow: the app opened /login?source=desktop — hand off
       // to the exchange-code page instead of the role dashboard.
-      navigate(fromDesktop ? ROUTES.connectDesktop : homeForRole(me.role));
+      navigate(fromDesktop ? ROUTES.connectDesktop : homeForRole(result.role));
     } catch (e: any) {
       setError(e?.message ?? 'Sign-in failed. Check your credentials.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleGateVerify = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!gateChallenge) return;
+    setError(null);
+    const form = new FormData(event.currentTarget);
+    const gatePassword = String(form.get('gate_password') ?? '');
+    if (!gatePassword) {
+      setError('Enter the verification password to continue.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const me = await verifyGate(gateChallenge.gateToken, gatePassword, {
+        remember: gateChallenge.remember,
+      });
+      setGateChallenge(null);
+      navigate(fromDesktop ? ROUTES.connectDesktop : homeForRole(me.role));
+    } catch (e: any) {
+      setError(e?.message ?? 'Incorrect gate password.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelGate = () => {
+    setGateChallenge(null);
+    setError(null);
+    setSuccess(null);
   };
 
   const handleSwitch = async (accountId: string) => {
@@ -172,7 +217,7 @@ export const LoginPage = () => {
             </p>
 
             {/* ── Role picker (login + recovery only) ── */}
-            {(mode === 'login' || mode === 'recovery') && !(user && mode === 'login') && (
+            {(mode === 'login' || mode === 'recovery') && !gateChallenge && !(user && mode === 'login') && (
               <div
                 className="mt-6 grid grid-cols-2 gap-1 rounded-lg border border-line bg-white p-1 sm:grid-cols-4"
                 role="group"
@@ -201,7 +246,7 @@ export const LoginPage = () => {
             )}
 
             {/* ── Saved accounts on this device ── */}
-            {!sessionLoading && !user && mode === 'login' && accounts.length > 0 && (
+            {!sessionLoading && !user && mode === 'login' && !gateChallenge && accounts.length > 0 && (
               <div className="mt-5 rounded border border-line bg-white p-3">
                 <p className="text-[10px] font-bold uppercase tracking-[.16em] text-brand-700">
                   Continue as
@@ -262,6 +307,51 @@ export const LoginPage = () => {
                 <div className="h-12 rounded bg-brand-50" />
                 <div className="h-12 rounded bg-brand-50" />
                 <p className="text-sm font-semibold text-muted">Taking you to your dashboard…</p>
+              </div>
+
+            ) : gateChallenge && mode === 'login' ? (
+              /* ── Owner-set sign-in gate: second password ── */
+              <div className="mt-8">
+                <div className="flex items-start gap-3 rounded border border-brand-200 bg-brand-50 px-4 py-3">
+                  <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-900 text-lime-accent">
+                    <LockKeyhole size={16} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm font-extrabold text-brand-900">Extra verification required</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted">
+                      <span className="font-bold text-ink">{gateChallenge.identity}</span> is protected by an owner-set sign-in gate. Enter the verification password to finish signing in.
+                    </p>
+                  </div>
+                </div>
+                <form className="mt-5 space-y-4" onSubmit={handleGateVerify}>
+                  <label className="block text-sm font-semibold">
+                    Verification password
+                    <input
+                      className={inputClass}
+                      name="gate_password"
+                      type="password"
+                      autoComplete="off"
+                      autoFocus
+                      required
+                      placeholder="Enter gate password"
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    disabled={busy}
+                    className="min-h-12 w-full rounded bg-brand-900 px-5 py-3 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
+                  >
+                    {busy ? 'Verifying…' : 'Verify & continue'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={cancelGate}
+                    disabled={busy}
+                    className="min-h-10 w-full rounded border border-line bg-white px-5 text-sm font-bold text-muted hover:text-ink disabled:opacity-60"
+                  >
+                    Cancel and use another account
+                  </button>
+                </form>
               </div>
 
             ) : mode === 'signup' ? (

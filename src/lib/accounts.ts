@@ -18,6 +18,8 @@ export interface SessionUser {
   teacher?: { staffCode: string; department?: string; photoUrl?: string | null } | null;
   admin?: { staffCode: string; department?: string; photoUrl?: string | null } | null;
   permissions: string[];
+  pageAccess?: import('./pageAccess').PageAccessMap;
+  layout?: import('./pageAccess').LayoutConfig;
 }
 
 export interface StoredAccount {

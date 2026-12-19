@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Check, Plus, UserRound, X } from 'lucide-react';
-import { avatarOf, useAuth } from '@/context/AuthContext';
+import { avatarOf, isGateChallenge, useAuth } from '@/context/AuthContext';
 import { ROUTES } from '@/routes/paths';
 
 type RoleHint = 'STUDENT' | 'TEACHER' | 'MEMBER' | 'ADMIN';
@@ -102,8 +102,11 @@ export const AccountSwitcherDialog = ({
     setBusy(true);
     setError(null);
     try {
-      const me = await login(identity.trim(), password, { role: roleHint, remember: true });
-      goHome(me.role);
+      const result = await login(identity.trim(), password, { role: roleHint, remember: true });
+      if (isGateChallenge(result)) {
+        throw new Error('This account requires owner verification. Sign in with it on the main login page (/login) instead.');
+      }
+      goHome(result.role);
     } catch (err: any) {
       setError(err?.message ?? 'Could not add that account.');
     } finally {

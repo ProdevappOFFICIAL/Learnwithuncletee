@@ -15,7 +15,16 @@ import { UncleTeepediaPage } from '@/pages/UncleTeepediaPage';
 import { UncleTeepediaWatchPage } from '@/pages/UncleTeepediaWatchPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { OwnerLoginPage } from '@/pages/OwnerLoginPage';
-import { OwnerDashboardPage } from '@/pages/OwnerDashboardPage';
+import { OwnerLayout } from '@/pages/owner/OwnerLayout';
+import { OwnerOverviewPage } from '@/pages/owner/OwnerOverviewPage';
+import { OwnerSiteControlPage } from '@/pages/owner/OwnerSiteControlPage';
+import { OwnerAccountsPage } from '@/pages/owner/OwnerAccountsPage';
+import { OwnerAccessPage } from '@/pages/owner/OwnerAccessPage';
+import { OwnerLayoutPage } from '@/pages/owner/OwnerLayoutPage';
+import { OwnerLocksPage } from '@/pages/owner/OwnerLocksPage';
+import { OwnerNotificationsPage } from '@/pages/owner/OwnerNotificationsPage';
+import { OwnerSecurityPage } from '@/pages/owner/OwnerSecurityPage';
+import { OwnerAuditPage } from '@/pages/owner/OwnerAuditPage';
 import { ConnectDesktopPage } from '@/pages/ConnectDesktopPage';
 import { ExaminationPage } from '@/pages/ExaminationPage';
 import { ExamRoomPage } from '@/pages/ExamRoomPage';
@@ -119,9 +128,21 @@ const appRoutes = [
     path: ROUTES.ownerDashboard,
     element: (
       <RequireOwner>
-        <OwnerDashboardPage />
+        <OwnerLayout />
       </RequireOwner>
     ),
+    children: [
+      { index: true, element: <OwnerOverviewPage /> },
+      { path: 'site-control', element: <OwnerSiteControlPage /> },
+      { path: 'accounts', element: <OwnerAccountsPage /> },
+      { path: 'access', element: <OwnerAccessPage /> },
+      { path: 'layout', element: <OwnerLayoutPage /> },
+      { path: 'locks', element: <OwnerLocksPage /> },
+      { path: 'notifications', element: <OwnerNotificationsPage /> },
+      { path: 'security', element: <OwnerSecurityPage /> },
+      { path: 'audit', element: <OwnerAuditPage /> },
+      { path: '*', element: <OwnerOverviewPage /> },
+    ],
   },
   {
     path: '/site-preview/:pageKey',

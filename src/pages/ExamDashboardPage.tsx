@@ -4,6 +4,7 @@ import { useAuth, useResource } from '@/context/AuthContext';
 import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
 import { admissionNumberOnly } from '@/lib/student';
+import { PageAccessBoundary } from '@/components/dashboard/PageAccessGuards';
 import { BookOpen, CheckCircle2, Clock, Loader2, Lock, LogOut, User } from 'lucide-react';
 
 interface ExamRow {
@@ -58,6 +59,9 @@ export const ExamDashboardPage = () => {
   };
 
   return (
+    <PageAccessBoundary
+      pageKey={user && ['STUDENT', 'PARENT'].includes(user.role) ? 'student.examinations' : null}
+    >
     <div className="flex min-h-screen flex-col bg-cream font-sans text-ink">
       <PageMetadata
         title="Examination portal"
@@ -289,5 +293,6 @@ export const ExamDashboardPage = () => {
         © {new Date().getFullYear()} {siteInfo.name}. All rights reserved.
       </footer>
     </div>
+    </PageAccessBoundary>
   );
 };

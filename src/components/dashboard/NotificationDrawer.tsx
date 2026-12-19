@@ -1,8 +1,25 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ClipboardList, CreditCard, GraduationCap, Info, UserCheck, Video, X } from 'lucide-react';
-import { useAuth } from '@/context/AuthContext';
-import { apiGet } from '@/lib/api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertTriangle,
+  Bell,
+  CheckCheck,
+  CheckCircle2,
+  ClipboardList,
+  CreditCard,
+  GraduationCap,
+  Info,
+  Megaphone,
+  Pin,
+  ShieldAlert,
+  Trash2,
+  UserCheck,
+  Video,
+  X,
+} from 'lucide-react';
+import { useAuth, type SessionUser } from '@/context/AuthContext';
+import { apiGet, apiPost } from '@/lib/api';
 
 export interface FeedItem {
   id: string;
@@ -10,7 +27,25 @@ export interface FeedItem {
   title: string;
   detail: string;
   to: string;
+  persistent?: boolean;
+  type?: string;
+  pinned?: boolean;
+  read?: boolean;
+  notificationId?: string;
+  createdAt?: string;
 }
+
+export const notificationFeedKey = (userId?: string) => ['dashboard-notifications', userId ?? 'guest'] as const;
+
+/** Shared feed query for the topbar badge + notification drawer. */
+export const useNotificationFeed = (user: SessionUser | null) =>
+  useQuery({
+    queryKey: notificationFeedKey(user?.id),
+    queryFn: async () => (await apiGet<FeedItem[]>('/dashboard/notifications')).data,
+    enabled: Boolean(user),
+    refetchInterval: 30_000,
+    retry: false,
+  });
 
 const kindIcon = (kind: string) => {
   switch (kind) {
@@ -28,6 +63,23 @@ const kindIcon = (kind: string) => {
       return GraduationCap;
     default:
       return Info;
+  }
+};
+
+const ownerTypeMeta = (type?: string) => {
+  switch (String(type ?? '').toUpperCase()) {
+    case 'SUCCESS':
+      return { icon: CheckCircle2, tone: 'bg-emerald-100 text-emerald-800' };
+    case 'WARNING':
+      return { icon: AlertTriangle, tone: 'bg-amber-100 text-amber-800' };
+    case 'CRITICAL':
+      return { icon: ShieldAlert, tone: 'bg-rose-100 text-rose-800' };
+    case 'EVENT':
+      return { icon: Megaphone, tone: 'bg-sky-100 text-sky-800' };
+    case 'SYSTEM':
+      return { icon: Bell, tone: 'bg-violet-100 text-violet-800' };
+    default:
+      return { icon: Info, tone: 'bg-brand-50 text-brand-800' };
   }
 };
 
@@ -53,32 +105,35 @@ export const markSeen = (userId: string | undefined, ids: string[]) => {
   }
 };
 
-export const NotificationDrawer = ({ open, onClose }: { open: boolean; onClose: () => void }) => {
+const formatWhen = (value?: string) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
+
+export const NotificationDrawer = ({
+  open,
+  onClose,
+  onChanged,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onChanged?: () => void;
+}) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [items, setItems] = useState<FeedItem[] | null>(null);
+  const qc = useQueryClient();
+  const feed = useNotificationFeed(user);
   const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [, setTick] = useState(0);
 
   useEffect(() => {
     if (!open) return;
-    if (!user) {
-      setItems(null);
-      setError(null);
-      return;
-    }
-    let cancelled = false;
-    setItems(null);
     setError(null);
-    apiGet<FeedItem[]>('/dashboard/notifications')
-      .then((res) => {
-        if (!cancelled) setItems(res.data);
-      })
-      .catch((e: any) => {
-        if (!cancelled) setError(e?.message ?? 'Could not load notifications');
-      });
-    return () => {
-      cancelled = true;
-    };
+    void feed.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, user?.id]);
 
   useEffect(() => {
@@ -90,14 +145,71 @@ export const NotificationDrawer = ({ open, onClose }: { open: boolean; onClose: 
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  const items = feed.data ?? [];
+  const seen = new Set(user ? readSeen(user.id) : []);
+  const hasUnreadPersistent = items.some((item) => item.persistent && !item.read);
+
   const close = () => {
-    if (user && items) markSeen(user.id, items.map((i) => i.id));
+    if (user) markSeen(user.id, items.filter((i) => !i.persistent).map((i) => i.id));
     onClose();
+    onChanged?.();
   };
 
-  const go = (to: string) => {
-    close();
-    if (to) navigate(to);
+  const go = async (item: FeedItem) => {
+    setError(null);
+    if (item.persistent && item.notificationId) {
+      if (!item.read) {
+        try {
+          await apiPost(`/notifications/${item.notificationId}/read`, {});
+          qc.setQueryData<FeedItem[]>(notificationFeedKey(user?.id), (old) =>
+            old?.map((row) => (row.notificationId === item.notificationId ? { ...row, read: true } : row)),
+          );
+        } catch (e: any) {
+          setError(e?.message ?? 'Could not mark notification as read.');
+        }
+      }
+    } else if (user) {
+      markSeen(user.id, [item.id]);
+      setTick((t) => t + 1);
+      onChanged?.();
+    }
+    if (item.to) {
+      onClose();
+      navigate(item.to);
+    }
+  };
+
+  const dismiss = async (item: FeedItem) => {
+    if (!item.persistent || !item.notificationId) return;
+    setBusyId(item.notificationId);
+    setError(null);
+    try {
+      await apiPost(`/notifications/${item.notificationId}/dismiss`, {});
+      qc.setQueryData<FeedItem[]>(notificationFeedKey(user?.id), (old) =>
+        old?.filter((row) => row.notificationId !== item.notificationId),
+      );
+      onChanged?.();
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not dismiss notification.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const markAllRead = async () => {
+    if (!user) return;
+    setError(null);
+    try {
+      await apiPost('/notifications/read-all', {});
+      markSeen(user.id, items.filter((i) => !i.persistent).map((i) => i.id));
+      qc.setQueryData<FeedItem[]>(notificationFeedKey(user.id), (old) =>
+        old?.map((row) => (row.persistent ? { ...row, read: true } : row)),
+      );
+      setTick((t) => t + 1);
+      onChanged?.();
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not mark notifications as read.');
+    }
   };
 
   return (
@@ -119,48 +231,98 @@ export const NotificationDrawer = ({ open, onClose }: { open: boolean; onClose: 
             <h2 className="font-display text-lg font-extrabold">Notifications</h2>
             <p className="text-xs text-muted">{user ? `For ${user.user_name}` : 'Sign in to see yours'}</p>
           </div>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Close notifications"
-            className="flex h-10 w-10 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50"
-          >
-            <X size={18} aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2">
+            {user && hasUnreadPersistent && (
+              <button
+                type="button"
+                onClick={() => void markAllRead()}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line px-2.5 text-[11px] font-bold text-brand-800 hover:bg-brand-50"
+              >
+                <CheckCheck size={14} aria-hidden="true" /> Mark all read
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={close}
+              aria-label="Close notifications"
+              className="flex h-10 w-10 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto">
+          {error && (
+            <p role="alert" className="m-4 border-l-2 border-rose-400 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              {error}
+            </p>
+          )}
           {!user ? (
             <p className="px-5 py-8 text-center text-sm text-muted">Sign in to load your notifications.</p>
-          ) : error ? (
-            <p role="alert" className="m-5 border-l-2 border-rose-400 bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>
-          ) : !items ? (
+          ) : feed.isError && !feed.data ? (
+            <p role="alert" className="m-5 border-l-2 border-rose-400 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+              Could not load notifications
+            </p>
+          ) : feed.isPending ? (
             <div className="space-y-3 px-5 py-5" aria-label="Loading">
-              {[0, 1, 2].map((i) => <div key={i} className="h-16 animate-pulse rounded bg-brand-50" />)}
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-16 animate-pulse rounded bg-brand-50" />
+              ))}
             </div>
           ) : (
             <ul className="divide-y divide-line">
               {items.map((item) => {
-                const Icon = kindIcon(item.kind);
-                const seen = readSeen(user.id).includes(item.id);
+                const persistent = Boolean(item.persistent);
+                const meta = ownerTypeMeta(item.type);
+                const Icon = persistent ? meta.icon : kindIcon(item.kind);
+                const unread = persistent ? !item.read : !seen.has(item.id) && item.kind !== 'info';
                 return (
-                  <li key={item.id}>
+                  <li key={item.id} className={`flex items-start gap-1 px-2 ${item.pinned ? 'bg-brand-50/60' : ''}`}>
                     <button
                       type="button"
-                      onClick={() => go(item.to)}
-                      className="flex w-full items-start gap-3 px-5 py-4 text-left hover:bg-brand-50"
+                      onClick={() => void go(item)}
+                      className="flex min-w-0 flex-1 items-start gap-3 px-3 py-4 text-left hover:bg-brand-50"
                     >
-                      <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${seen ? 'bg-brand-50 text-muted' : 'bg-brand-900 text-lime-accent'}`}>
+                      <span
+                        className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                          persistent ? meta.tone : unread ? 'bg-brand-900 text-lime-accent' : 'bg-brand-50 text-muted'
+                        }`}
+                      >
                         <Icon size={16} aria-hidden="true" />
                       </span>
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="flex items-center gap-2">
-                          <span className="truncate text-sm font-bold">{item.title}</span>
-                          {!seen && <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Unread" />}
+                          <span className="min-w-0 truncate text-sm font-bold">{item.title}</span>
+                          {item.pinned && (
+                            <Pin size={11} className="shrink-0 text-brand-600" aria-label="Pinned" />
+                          )}
+                          {unread && (
+                            <span className="h-2 w-2 shrink-0 rounded-full bg-brand-500" aria-label="Unread" />
+                          )}
                         </span>
-                        <span className="mt-0.5 block text-xs leading-relaxed text-muted">{item.detail}</span>
+                        <span className="mt-0.5 block whitespace-pre-line break-words text-xs leading-relaxed text-muted">
+                          {item.detail}
+                        </span>
+                        {persistent && item.createdAt && (
+                          <span className="mt-1 block text-[10px] font-semibold uppercase tracking-wide text-muted/70">
+                            {formatWhen(item.createdAt)}
+                          </span>
+                        )}
                       </span>
                     </button>
+                    {persistent && (
+                      <button
+                        type="button"
+                        onClick={() => void dismiss(item)}
+                        disabled={busyId === item.notificationId}
+                        aria-label={`Dismiss ${item.title}`}
+                        title="Dismiss"
+                        className="mt-4 flex h-8 w-8 shrink-0 items-center justify-center rounded text-muted hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    )}
                   </li>
                 );
               })}
