@@ -16,6 +16,10 @@ export interface AiAttachment {
   name?: string;
   mimeType?: string;
   size?: number;
+  extractedText?: string;
+  pages?: number;
+  truncated?: boolean;
+  extractionError?: string;
 }
 
 export interface AiTask {

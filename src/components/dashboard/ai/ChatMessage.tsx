@@ -132,22 +132,48 @@ export const ChatMessage = ({
       <div className="flex flex-col items-end gap-1">
         {message.parts?.attachments?.length ? (
           <div className="flex max-w-[88%] flex-wrap justify-end gap-2">
-            {message.parts.attachments.map((attachment) => (
-              <a
-                key={attachment.id}
-                href={attachment.url}
-                target="_blank"
-                rel="noreferrer"
-                className="group relative block overflow-hidden rounded border border-line bg-white shadow-sm"
-                title={attachment.name ?? 'Open image'}
-              >
-                <img
-                  src={attachment.url}
-                  alt={attachment.name ?? 'Attached image'}
-                  className="h-24 w-24 object-cover transition-transform group-hover:scale-105 sm:h-28 sm:w-28"
-                />
-              </a>
-            ))}
+            {message.parts.attachments.map((attachment) => {
+              const pdf =
+                attachment.mimeType === 'application/pdf' ||
+                /\.pdf$/i.test(attachment.name ?? '') ||
+                /\.pdf(\?|$)/i.test(attachment.url ?? '');
+              if (pdf) {
+                return (
+                  <a
+                    key={attachment.id}
+                    href={attachment.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex max-w-[250px] items-center gap-2 rounded border border-line bg-white px-3 py-2 text-xs font-bold text-brand-800 shadow-sm hover:border-brand-400 hover:bg-brand-50"
+                    title={attachment.name ?? 'Open PDF'}
+                  >
+                    <FileText size={16} aria-hidden="true" className="shrink-0 text-brand-700" />
+                    <span className="min-w-0 text-left">
+                      <span className="block truncate">{attachment.name ?? 'Document.pdf'}</span>
+                      <span className="block text-[9px] font-semibold uppercase tracking-wide text-muted">
+                        PDF{attachment.pages ? ` · ${attachment.pages} page${attachment.pages === 1 ? '' : 's'}` : ''}
+                      </span>
+                    </span>
+                  </a>
+                );
+              }
+              return (
+                <a
+                  key={attachment.id}
+                  href={attachment.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group relative block overflow-hidden rounded border border-line bg-white shadow-sm"
+                  title={attachment.name ?? 'Open image'}
+                >
+                  <img
+                    src={attachment.url}
+                    alt={attachment.name ?? 'Attached image'}
+                    className="h-24 w-24 object-cover transition-transform group-hover:scale-105 sm:h-28 sm:w-28"
+                  />
+                </a>
+              );
+            })}
           </div>
         ) : null}
         <div className="max-w-[88%] whitespace-pre-wrap break-words rounded-2xl rounded-br-sm bg-brand-900 px-4 py-3 text-sm leading-6 text-white shadow-sm">

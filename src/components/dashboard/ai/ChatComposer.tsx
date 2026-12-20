@@ -1,6 +1,11 @@
 import { useEffect, useRef } from 'react';
-import { Camera, LoaderCircle, Paperclip, SendHorizontal, Square, X } from 'lucide-react';
+import { Camera, FileText, LoaderCircle, Paperclip, SendHorizontal, Square, X } from 'lucide-react';
 import type { AiAttachment, AiChatMode } from '@/lib/aiChat';
+
+const isPdf = (attachment: AiAttachment) =>
+  attachment.mimeType === 'application/pdf' ||
+  /\.pdf$/i.test(attachment.name ?? '') ||
+  /\.pdf(\?|$)/i.test(attachment.url ?? '');
 
 export const ChatComposer = ({
   value,
@@ -74,23 +79,39 @@ export const ChatComposer = ({
       </div>
       {attachments.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">
-          {attachments.map((attachment) => (
-            <span key={attachment.id} className="group relative block overflow-hidden rounded border border-line bg-cream">
-              <img
-                src={attachment.url}
-                alt={attachment.name ?? 'Attached image'}
-                className="h-14 w-14 object-cover"
-              />
-              <button
-                type="button"
-                onClick={() => onRemoveAttachment?.(attachment.id)}
-                aria-label="Remove attached image"
-                className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand-900/80 text-white hover:bg-rose-600"
-              >
-                <X size={11} aria-hidden="true" />
-              </button>
-            </span>
-          ))}
+          {attachments.map((attachment) => {
+            const pdf = isPdf(attachment);
+            return (
+              <span key={attachment.id} className="group relative block overflow-hidden rounded border border-line bg-cream">
+                {pdf ? (
+                  <a
+                    href={attachment.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    title={attachment.name ?? 'Attached PDF'}
+                    className="flex h-14 w-14 flex-col items-center justify-center gap-0.5 text-brand-800 hover:bg-brand-50"
+                  >
+                    <FileText size={18} aria-hidden="true" />
+                    <span className="text-[8px] font-extrabold uppercase tracking-wide">PDF</span>
+                  </a>
+                ) : (
+                  <img
+                    src={attachment.url}
+                    alt={attachment.name ?? 'Attached image'}
+                    className="h-14 w-14 object-cover"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => onRemoveAttachment?.(attachment.id)}
+                  aria-label={pdf ? 'Remove attached PDF' : 'Remove attached image'}
+                  className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand-900/80 text-white hover:bg-rose-600"
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
+              </span>
+            );
+          })}
         </div>
       )}
 
@@ -98,10 +119,10 @@ export const ChatComposer = ({
         <input
           ref={fileRef}
           type="file"
-          accept="image/*"
+          accept="image/*,application/pdf,.pdf"
           multiple
           className="hidden"
-          aria-label="Upload images"
+          aria-label="Upload images or PDFs"
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
             if (files.length) onUploadFiles?.(files);
@@ -113,8 +134,8 @@ export const ChatComposer = ({
           onClick={() => fileRef.current?.click()}
           disabled={disabled || uploading || busy || attachments.length >= 4}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded text-brand-800 hover:bg-brand-50 disabled:opacity-40"
-          aria-label="Upload images"
-          title="Upload images (max 4)"
+          aria-label="Upload images or PDFs"
+          title="Upload images or PDFs (max 4)"
         >
           {uploading ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Paperclip size={17} aria-hidden="true" />}
         </button>
@@ -140,11 +161,11 @@ export const ChatComposer = ({
             }
           }}
           rows={1}
-          maxLength={8000}
+          maxLength={32000}
           disabled={disabled}
           placeholder={
             attachments.length
-              ? 'Add a note about the image…'
+              ? 'Add a note about the attached files…'
               : mode === 'plan'
               ? 'Describe what you want the assistant to plan…'
               : 'Ask the school agent to create, find, edit or run something…'
@@ -186,9 +207,9 @@ export const ChatComposer = ({
         )}
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-[10px] font-semibold text-muted">
-        <span>Enter to send · Shift+Enter for a new line · One message at a time</span>
-        <span className={value.length > 7400 ? 'text-amber-700' : ''}>
-          {attachments.length ? `${attachments.length}/4 images` : value.length ? `${value.length}/8000` : ''}
+        <span>Enter to send · Shift+Enter for a new line · Attach images or PDFs (max 4)</span>
+        <span className={value.length > 30000 ? 'text-amber-700' : ''}>
+          {attachments.length ? `${attachments.length}/4 files` : value.length ? `${value.length}/32000` : ''}
         </span>
       </div>
     </div>
