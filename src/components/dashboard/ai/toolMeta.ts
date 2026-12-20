@@ -112,6 +112,7 @@ const LABELS: Record<string, string> = {
   record_fee_payment: 'Recording payment',
   generate_image: 'Creating image',
   generate_document: 'Creating document',
+  compose_document: 'Creating designed document',
 };
 
 export const toolLabel = (name: string) =>
@@ -235,7 +236,7 @@ export const generatedMediaFromSteps = (steps: AiStep[]): GeneratedMedia[] => {
   const found = new Map<string, GeneratedMedia>();
   for (const step of steps) {
     for (const call of step.toolCalls) {
-      if (call.toolName !== 'generate_image' && call.toolName !== 'generate_document') continue;
+      if (call.toolName !== 'generate_image' && call.toolName !== 'generate_document' && call.toolName !== 'compose_document') continue;
       const output: any = call.output;
       const data = output?.data ?? output;
       if (!data || typeof data.url !== 'string' || !data.url) continue;

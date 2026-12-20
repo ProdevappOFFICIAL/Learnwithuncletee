@@ -18,6 +18,19 @@ export interface AiAttachment {
   size?: number;
 }
 
+export interface AiTask {
+  id: string;
+  label: string;
+  kind: string;
+  status: 'running' | 'done' | 'error';
+  startedAt: number;
+  endedAt?: number;
+  detail?: string;
+  durationMs?: number;
+  index?: number;
+  total?: number;
+}
+
 export interface AiStep {
   index: number;
   status: 'running' | 'done' | 'error';
@@ -33,6 +46,8 @@ export interface AiMessageParts {
   attachments?: AiAttachment[];
   mode?: 'plan' | 'implement';
   planStatus?: 'draft' | 'implemented';
+  tasks?: AiTask[];
+  notices?: string[];
 }
 
 export interface AiChatMessage {
@@ -82,6 +97,24 @@ export type AiStreamEvent =
   | { type: 'text-delta'; text: string }
   | { type: 'reasoning'; text: string }
   | { type: 'step-finish'; index: number; status: 'done' | 'error' }
+  | {
+      type: 'task-start';
+      id: string;
+      label: string;
+      kind: string;
+      index?: number;
+      total?: number;
+      at?: number;
+    }
+  | {
+      type: 'task-finish';
+      id: string;
+      status: 'done' | 'error';
+      detail?: string;
+      durationMs?: number;
+      at?: number;
+    }
+  | { type: 'notice'; message: string }
   | { type: 'done'; messageId: string; finishReason?: string; usage?: unknown; elapsedMs: number }
   | { type: 'error'; message: string };
 

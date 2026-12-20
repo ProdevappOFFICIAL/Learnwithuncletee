@@ -286,6 +286,62 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
         return;
       }
 
+      if (event.type === 'task-start') {
+        patchAssistant(assistantId, (message) => {
+          const tasks = [...(message.parts?.tasks ?? [])];
+          const next = {
+            id: event.id,
+            label: event.label,
+            kind: event.kind,
+            status: 'running' as const,
+            startedAt: event.at ?? Date.now(),
+            index: event.index,
+            total: event.total,
+          };
+          const existing = tasks.findIndex((task) => task.id === event.id);
+          if (existing >= 0) tasks[existing] = { ...tasks[existing], ...next };
+          else tasks.push(next);
+          return {
+            ...message,
+            parts: { version: 1, ...(message.parts ?? {}), steps: message.parts?.steps ?? [], tasks },
+          };
+        });
+        return;
+      }
+
+      if (event.type === 'task-finish') {
+        patchAssistant(assistantId, (message) => {
+          const tasks = (message.parts?.tasks ?? []).map((task) =>
+            task.id === event.id
+              ? {
+                  ...task,
+                  status: event.status,
+                  endedAt: event.at ?? Date.now(),
+                  durationMs: event.durationMs ?? (event.at ?? Date.now()) - task.startedAt,
+                  detail: event.detail ?? task.detail,
+                }
+              : task,
+          );
+          return {
+            ...message,
+            parts: { version: 1, ...(message.parts ?? {}), steps: message.parts?.steps ?? [], tasks },
+          };
+        });
+        return;
+      }
+
+      if (event.type === 'notice') {
+        patchAssistant(assistantId, (message) => {
+          const notices = [...(message.parts?.notices ?? [])];
+          if (event.message && !notices.includes(event.message)) notices.push(event.message);
+          return {
+            ...message,
+            parts: { version: 1, ...(message.parts ?? {}), steps: message.parts?.steps ?? [], notices },
+          };
+        });
+        return;
+      }
+
       if (event.type === 'error') {
         streamErrorRef.current = event.message;
         setStreamError(event.message);

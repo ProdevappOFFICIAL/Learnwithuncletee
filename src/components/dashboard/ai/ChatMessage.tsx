@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { AiChatMessage } from '@/lib/aiChat';
 import { AgentSteps } from './AgentSteps';
+import { SubagentTasks } from './SubagentTasks';
 import { artifactHref, artifactsFromSteps, generatedMediaFromSteps } from './toolMeta';
 
 const markdownComponents: Components = {
@@ -201,6 +202,7 @@ export const ChatMessage = ({
         </div>
 
         {steps.length > 0 && <AgentSteps steps={steps} running={streaming} />}
+        <SubagentTasks tasks={message.parts?.tasks ?? []} notices={message.parts?.notices} />
 
         {message.parts?.reasoning && (
           <details className="rounded border border-line bg-cream/60 px-3 py-2">
