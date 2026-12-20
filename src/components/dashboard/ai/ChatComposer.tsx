@@ -1,11 +1,9 @@
-import { useEffect, useRef } from 'react';
-import { Camera, FileText, LoaderCircle, Paperclip, SendHorizontal, Square, X } from 'lucide-react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { Camera, FileText, LoaderCircle, Paperclip, SendHorizontal, Square, UploadCloud, X } from 'lucide-react';
 import type { AiAttachment, AiChatMode } from '@/lib/aiChat';
+import { CHAT_FILE_ACCEPT, CHAT_FILE_BADGES, chatFileKind } from '@/lib/aiFiles';
 
-const isPdf = (attachment: AiAttachment) =>
-  attachment.mimeType === 'application/pdf' ||
-  /\.pdf$/i.test(attachment.name ?? '') ||
-  /\.pdf(\?|$)/i.test(attachment.url ?? '');
+const MAX_MESSAGE_CHARS = 32_000;
 
 export const ChatComposer = ({
   value,
@@ -42,23 +40,89 @@ export const ChatComposer = ({
 }) => {
   const ref = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (autoFocus) ref.current?.focus();
-  }, [autoFocus]);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    node.style.height = '0px';
-    node.style.height = `${Math.min(node.scrollHeight, 180)}px`;
-  }, [value]);
+  const dragDepth = useRef(0);
+  const [dragActive, setDragActive] = useState(false);
 
   const canSend = (value.trim().length > 0 || attachments.length > 0) && !streaming && !sending && !disabled && !uploading;
   const busy = streaming || sending;
+  const canAttach = !disabled && !uploading && !busy && attachments.length < 4;
+
+  // If a file is dropped outside the composer (or the drag is cancelled), make
+  // sure the drop overlay never gets stuck on screen.
+  useEffect(() => {
+    if (!dragActive) return;
+    const clear = () => {
+      dragDepth.current = 0;
+      setDragActive(false);
+    };
+    window.addEventListener('drop', clear);
+    window.addEventListener('dragend', clear);
+    return () => {
+      window.removeEventListener('drop', clear);
+      window.removeEventListener('dragend', clear);
+    };
+  }, [dragActive]);
+
+  const hasFiles = (event: DragEvent<HTMLDivElement>) =>
+    Array.from(event.dataTransfer?.types ?? []).includes('Files');
+
+  const onDragEnter = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current += 1;
+    if (!disabled) setDragActive(true);
+  };
+  const onDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = canAttach ? 'copy' : 'none';
+  };
+  const onDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDragActive(false);
+  };
+  const onDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragDepth.current = 0;
+    setDragActive(false);
+    if (!canAttach) return;
+    const files = Array.from(event.dataTransfer.files ?? []);
+    if (files.length) onUploadFiles?.(files);
+  };
 
   return (
-    <div className="border-t border-line bg-white px-3 py-3 sm:px-4">
+    <div
+      className="relative border-t border-line bg-white px-3 py-3 sm:px-4"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      data-ai-composer=""
+    >
+      {dragActive && (
+        <div
+          className="pointer-events-none absolute inset-1.5 z-20 flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 border-dashed border-brand-500 bg-brand-50/95 px-4 text-center shadow-inner"
+          role="status"
+          aria-live="polite"
+        >
+          <UploadCloud size={24} aria-hidden="true" className="text-brand-700" />
+          <p className="text-sm font-extrabold text-brand-900">
+            {canAttach ? 'Drop files here to attach' : 'Upload limit reached or busy'}
+          </p>
+          <p className="text-[11px] font-semibold leading-4 text-brand-800/80">
+            {canAttach
+              ? 'PDF, Word, Excel, CSV, PowerPoint, text or images · max 4 files'
+              : 'Wait for the current upload/response to finish, or remove an attachment first.'}
+          </p>
+        </div>
+      )}
+
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <label className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-muted">
           Mode
@@ -77,34 +141,35 @@ export const ChatComposer = ({
           {mode === 'plan' ? 'Plan only · no changes will be made' : 'Can create and edit school records'}
         </span>
       </div>
+
       {attachments.length > 0 && (
         <div className="mb-2 flex flex-wrap gap-2">
           {attachments.map((attachment) => {
-            const pdf = isPdf(attachment);
+            const kind = chatFileKind(attachment);
+            const badge = CHAT_FILE_BADGES[kind] ?? 'FILE';
+            const isImage = kind === 'image';
             return (
               <span key={attachment.id} className="group relative block overflow-hidden rounded border border-line bg-cream">
-                {pdf ? (
+                {isImage ? (
+                  <a href={attachment.url} target="_blank" rel="noreferrer" title={attachment.name ?? 'Attached image'}>
+                    <img src={attachment.url} alt={attachment.name ?? 'Attached image'} className="h-14 w-14 object-cover" />
+                  </a>
+                ) : (
                   <a
                     href={attachment.url}
                     target="_blank"
                     rel="noreferrer"
-                    title={attachment.name ?? 'Attached PDF'}
-                    className="flex h-14 w-14 flex-col items-center justify-center gap-0.5 text-brand-800 hover:bg-brand-50"
+                    title={attachment.name ?? `Attached ${badge}`}
+                    className="flex h-14 w-14 flex-col items-center justify-center gap-0.5 bg-brand-50 text-brand-800 hover:bg-brand-100"
                   >
                     <FileText size={18} aria-hidden="true" />
-                    <span className="text-[8px] font-extrabold uppercase tracking-wide">PDF</span>
+                    <span className="text-[8px] font-extrabold uppercase tracking-wide">{badge}</span>
                   </a>
-                ) : (
-                  <img
-                    src={attachment.url}
-                    alt={attachment.name ?? 'Attached image'}
-                    className="h-14 w-14 object-cover"
-                  />
                 )}
                 <button
                   type="button"
                   onClick={() => onRemoveAttachment?.(attachment.id)}
-                  aria-label={pdf ? 'Remove attached PDF' : 'Remove attached image'}
+                  aria-label={isImage ? 'Remove attached image' : `Remove attached ${badge}`}
                   className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-brand-900/80 text-white hover:bg-rose-600"
                 >
                   <X size={11} aria-hidden="true" />
@@ -119,10 +184,10 @@ export const ChatComposer = ({
         <input
           ref={fileRef}
           type="file"
-          accept="image/*,application/pdf,.pdf"
+          accept={CHAT_FILE_ACCEPT}
           multiple
           className="hidden"
-          aria-label="Upload images or PDFs"
+          aria-label="Upload images or files"
           onChange={(event) => {
             const files = Array.from(event.target.files ?? []);
             if (files.length) onUploadFiles?.(files);
@@ -132,17 +197,17 @@ export const ChatComposer = ({
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
-          disabled={disabled || uploading || busy || attachments.length >= 4}
+          disabled={!canAttach}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded text-brand-800 hover:bg-brand-50 disabled:opacity-40"
-          aria-label="Upload images or PDFs"
-          title="Upload images or PDFs (max 4)"
+          aria-label="Upload images or files"
+          title="Upload files: PDF, Word, Excel, PowerPoint, text, images (max 4)"
         >
           {uploading ? <LoaderCircle size={17} className="animate-spin" aria-hidden="true" /> : <Paperclip size={17} aria-hidden="true" />}
         </button>
         <button
           type="button"
           onClick={onOpenCamera}
-          disabled={disabled || uploading || busy || attachments.length >= 4}
+          disabled={!canAttach}
           className="flex h-10 w-10 shrink-0 items-center justify-center rounded text-brand-800 hover:bg-brand-50 disabled:opacity-40"
           aria-label="Snap a photo"
           title="Snap a photo"
@@ -161,8 +226,9 @@ export const ChatComposer = ({
             }
           }}
           rows={1}
-          maxLength={32000}
+          maxLength={MAX_MESSAGE_CHARS}
           disabled={disabled}
+          autoFocus={autoFocus}
           placeholder={
             attachments.length
               ? 'Add a note about the attached files…'
@@ -207,9 +273,9 @@ export const ChatComposer = ({
         )}
       </div>
       <div className="mt-1.5 flex items-center justify-between gap-2 px-1 text-[10px] font-semibold text-muted">
-        <span>Enter to send · Shift+Enter for a new line · Attach images or PDFs (max 4)</span>
-        <span className={value.length > 30000 ? 'text-amber-700' : ''}>
-          {attachments.length ? `${attachments.length}/4 files` : value.length ? `${value.length}/32000` : ''}
+        <span>Enter to send · Shift+Enter for a new line · Drag &amp; drop or attach files (max 4)</span>
+        <span className={value.length > MAX_MESSAGE_CHARS - 2000 ? 'text-amber-700' : ''}>
+          {attachments.length ? `${attachments.length}/4 files` : value.length ? `${value.length}/${MAX_MESSAGE_CHARS}` : ''}
         </span>
       </div>
     </div>

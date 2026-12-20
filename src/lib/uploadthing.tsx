@@ -23,6 +23,7 @@ export const useAppUploadThing = useUploadThing;
 export type UploadEndpoint =
   | 'avatarUploader'
   | 'assignmentUploader'
+  | 'aiChatUploader'
   | 'lessonMaterialUploader'
   | 'galleryUploader'
   | 'financeReceiptUploader'

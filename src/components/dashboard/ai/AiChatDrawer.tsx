@@ -50,6 +50,21 @@ export const AiChatDrawer = ({
   const open = mode === 'drawer' || mode === 'full';
 
   useEffect(() => {
+    if (!enabled || !open) return;
+    const preventFileNavigation = (event: DragEvent) => {
+      if (event.dataTransfer && Array.from(event.dataTransfer.types ?? []).includes('Files')) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('dragover', preventFileNavigation);
+    window.addEventListener('drop', preventFileNavigation);
+    return () => {
+      window.removeEventListener('dragover', preventFileNavigation);
+      window.removeEventListener('drop', preventFileNavigation);
+    };
+  }, [enabled, open]);
+
+  useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'a') {
@@ -99,10 +114,16 @@ export const AiChatDrawer = ({
     void chat.send(chat.draft, chat.attachments);
   };
 
-  const undoMessage = (message: (typeof chat.messages)[number]) => {
+  const editMessage = (message: (typeof chat.messages)[number]) => {
     if (chat.streaming || chat.sending) return;
-    if (!window.confirm('Undo this message and every message after it? The text will be restored to the composer. This does not undo school records the assistant already changed.')) return;
-    void chat.undoMessage(message);
+    if (
+      !window.confirm(
+        'Edit this message and remove every message after it? Its text and attachments will be restored to the composer. This does not undo school records the assistant already changed.',
+      )
+    ) {
+      return;
+    }
+    void chat.editMessage(message);
   };
 
   const deleteMessage = (message: (typeof chat.messages)[number]) => {
@@ -117,15 +138,20 @@ export const AiChatDrawer = ({
     void chat.implementPlan(message);
   };
 
-  const uploadImages = async (files: File[]) => {
+  const uploadFiles = async (files: File[]) => {
     setAttachError(null);
+    const slots = Math.max(0, 4 - chat.attachments.length);
+    if (!slots) {
+      setAttachError('You can attach up to 4 files per message. Remove one before adding another.');
+      return;
+    }
     const uploaded = await uploader.uploadFiles(files);
-    if (uploaded.length) chat.addAttachments(uploaded);
+    if (uploaded.length) chat.addAttachments(uploaded.slice(0, slots));
   };
 
   const captureImage = async (file: File) => {
     setCameraOpen(false);
-    await uploadImages([file]);
+    await uploadFiles([file]);
   };
 
   const chooseSuggestion = (text: string) => {
@@ -265,7 +291,7 @@ export const AiChatDrawer = ({
         streamError={chat.streamError}
         onRegenerate={() => void chat.regenerate()}
         onSuggestion={chooseSuggestion}
-        onUndo={undoMessage}
+        onEdit={editMessage}
         onFork={(message) => void chat.forkMessage(message)}
         onDelete={deleteMessage}
         onImplement={implementPlan}
@@ -288,7 +314,7 @@ export const AiChatDrawer = ({
         autoFocus={open}
         attachments={chat.attachments}
         onRemoveAttachment={chat.removeAttachment}
-        onUploadFiles={uploadImages}
+        onUploadFiles={uploadFiles}
         uploading={uploader.uploading}
         onOpenCamera={() => setCameraOpen(true)}
       />
@@ -337,7 +363,7 @@ export const AiChatDrawer = ({
           onModeChange={chat.setMode}
           attachments={chat.attachments}
           onRemoveAttachment={chat.removeAttachment}
-          onUploadFiles={uploadImages}
+          onUploadFiles={uploadFiles}
           uploading={uploader.uploading}
           onOpenCamera={() => setCameraOpen(true)}
         />

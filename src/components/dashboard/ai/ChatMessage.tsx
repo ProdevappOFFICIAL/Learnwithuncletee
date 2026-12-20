@@ -15,9 +15,9 @@ import {
   RefreshCw,
   Sparkles,
   Trash2,
-  Undo2,
 } from 'lucide-react';
 import type { AiChatMessage } from '@/lib/aiChat';
+import { CHAT_FILE_BADGES, chatFileKind } from '@/lib/aiFiles';
 import { AgentSteps } from './AgentSteps';
 import { SubagentTasks } from './SubagentTasks';
 import { artifactHref, artifactsFromSteps, generatedMediaFromSteps } from './toolMeta';
@@ -80,7 +80,7 @@ export const ChatMessage = ({
   isLastAssistant,
   onRegenerate,
   busy,
-  onUndo,
+  onEdit,
   onFork,
   onDelete,
   onImplement,
@@ -90,7 +90,7 @@ export const ChatMessage = ({
   isLastAssistant?: boolean;
   onRegenerate?: () => void;
   busy?: boolean;
-  onUndo?: (message: AiChatMessage) => void;
+  onEdit?: (message: AiChatMessage) => void;
   onFork?: (message: AiChatMessage) => void;
   onDelete?: (message: AiChatMessage) => void;
   onImplement?: (message: AiChatMessage) => void;
@@ -133,44 +133,43 @@ export const ChatMessage = ({
         {message.parts?.attachments?.length ? (
           <div className="flex max-w-[88%] flex-wrap justify-end gap-2">
             {message.parts.attachments.map((attachment) => {
-              const pdf =
-                attachment.mimeType === 'application/pdf' ||
-                /\.pdf$/i.test(attachment.name ?? '') ||
-                /\.pdf(\?|$)/i.test(attachment.url ?? '');
-              if (pdf) {
+              const kind = chatFileKind(attachment);
+              if (kind === 'image') {
                 return (
                   <a
                     key={attachment.id}
                     href={attachment.url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex max-w-[250px] items-center gap-2 rounded border border-line bg-white px-3 py-2 text-xs font-bold text-brand-800 shadow-sm hover:border-brand-400 hover:bg-brand-50"
-                    title={attachment.name ?? 'Open PDF'}
+                    className="group relative block overflow-hidden rounded border border-line bg-white shadow-sm"
+                    title={attachment.name ?? 'Open image'}
                   >
-                    <FileText size={16} aria-hidden="true" className="shrink-0 text-brand-700" />
-                    <span className="min-w-0 text-left">
-                      <span className="block truncate">{attachment.name ?? 'Document.pdf'}</span>
-                      <span className="block text-[9px] font-semibold uppercase tracking-wide text-muted">
-                        PDF{attachment.pages ? ` · ${attachment.pages} page${attachment.pages === 1 ? '' : 's'}` : ''}
-                      </span>
-                    </span>
+                    <img
+                      src={attachment.url}
+                      alt={attachment.name ?? 'Attached image'}
+                      className="h-24 w-24 object-cover transition-transform group-hover:scale-105 sm:h-28 sm:w-28"
+                    />
                   </a>
                 );
               }
+              const badge = CHAT_FILE_BADGES[kind] ?? 'FILE';
               return (
                 <a
                   key={attachment.id}
                   href={attachment.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="group relative block overflow-hidden rounded border border-line bg-white shadow-sm"
-                  title={attachment.name ?? 'Open image'}
+                  className="inline-flex max-w-[250px] items-center gap-2 rounded border border-line bg-white px-3 py-2 text-xs font-bold text-brand-800 shadow-sm hover:border-brand-400 hover:bg-brand-50"
+                  title={attachment.name ?? `Open ${badge}`}
                 >
-                  <img
-                    src={attachment.url}
-                    alt={attachment.name ?? 'Attached image'}
-                    className="h-24 w-24 object-cover transition-transform group-hover:scale-105 sm:h-28 sm:w-28"
-                  />
+                  <FileText size={16} aria-hidden="true" className="shrink-0 text-brand-700" />
+                  <span className="min-w-0 text-left">
+                    <span className="block truncate">{attachment.name ?? `Document.${kind}`}</span>
+                    <span className="block text-[9px] font-semibold uppercase tracking-wide text-muted">
+                      {badge}
+                      {attachment.pages ? ` · ${attachment.pages} page${attachment.pages === 1 ? '' : 's'}` : ''}
+                    </span>
+                  </span>
                 </a>
               );
             })}
@@ -181,9 +180,27 @@ export const ChatMessage = ({
         </div>
         <div className="flex flex-wrap items-center justify-end gap-1 pr-1 text-[10px] font-semibold text-muted">
           <span>{timeOf(message.createdAt)}</span>
-          {onUndo && (
-            <button type="button" onClick={() => onUndo(message)} disabled={busy} className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-brand-50 hover:text-brand-800 disabled:opacity-50">
-              <Undo2 size={11} aria-hidden="true" /> Undo
+          {message.content ? (
+            <button
+              type="button"
+              onClick={() => void copy()}
+              className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-brand-50 hover:text-brand-800"
+              aria-label="Copy message"
+              title="Copy message"
+            >
+              {copied ? <Check size={11} aria-hidden="true" /> : <Copy size={11} aria-hidden="true" />}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          ) : null}
+          {onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(message)}
+              disabled={busy}
+              className="inline-flex items-center gap-1 rounded px-1.5 py-1 hover:bg-brand-50 hover:text-brand-800 disabled:opacity-50"
+              title="Edit this message and resend"
+            >
+              <Pencil size={11} aria-hidden="true" /> Edit
             </button>
           )}
           {onFork && (

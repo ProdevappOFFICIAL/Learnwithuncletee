@@ -20,6 +20,7 @@ export interface AiAttachment {
   pages?: number;
   truncated?: boolean;
   extractionError?: string;
+  attachmentKind?: string;
 }
 
 export interface AiTask {

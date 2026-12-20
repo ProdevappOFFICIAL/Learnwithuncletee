@@ -22,7 +22,7 @@ export const ChatThread = ({
   streamError,
   onRegenerate,
   onSuggestion,
-  onUndo,
+  onEdit,
   onFork,
   onDelete,
   onImplement,
@@ -34,7 +34,7 @@ export const ChatThread = ({
   streamError?: string | null;
   onRegenerate: () => void;
   onSuggestion: (text: string) => void;
-  onUndo?: (message: AiChatMessage) => void;
+  onEdit?: (message: AiChatMessage) => void;
   onFork?: (message: AiChatMessage) => void;
   onDelete?: (message: AiChatMessage) => void;
   onImplement?: (message: AiChatMessage) => void;
@@ -111,7 +111,7 @@ export const ChatThread = ({
                 isLastAssistant={message.id === lastAssistantId}
                 onRegenerate={onRegenerate}
                 busy={streaming}
-                onUndo={onUndo}
+                onEdit={onEdit}
                 onFork={onFork}
                 onDelete={onDelete}
                 onImplement={onImplement}

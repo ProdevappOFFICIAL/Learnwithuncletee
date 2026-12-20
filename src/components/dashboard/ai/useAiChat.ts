@@ -70,6 +70,7 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
   const activeIdRef = useRef('');
   const streamingRef = useRef(false);
   const sendingRef = useRef(false);
+  const draftRef = useRef('');
 
   useEffect(() => {
     activeIdRef.current = activeId;
@@ -122,18 +123,23 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
 
   const newChat = useCallback(() => {
     abortRef.current?.abort();
+    // Clear the blank-session draft before switching so an old message can
+    // never reappear in the composer when starting a new chat.
+    draftRef.current = '';
+    setDraftState('');
+    write(draftKey(userId ?? '', ''), '');
     setActiveId('');
     activeIdRef.current = '';
     write(sessionKey(userId ?? ''), '');
     setMessages([]);
     setStreamError(null);
     streamErrorRef.current = null;
-    setDraftState('');
     setAttachments([]);
   }, [userId]);
 
   const setDraft = useCallback(
     (value: string) => {
+      draftRef.current = value;
       setDraftState(value);
       write(draftKey(userId ?? '', activeIdRef.current), value);
     },
@@ -172,7 +178,9 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
   // Drafts are per session so switching chats never loses typing.
   useEffect(() => {
     if (!enabled || !userId) return;
-    setDraftState(read(draftKey(userId, activeId)));
+    const stored = read(draftKey(userId, activeId));
+    draftRef.current = stored;
+    setDraftState(stored);
   }, [enabled, userId, activeId]);
 
   const patchAssistant = useCallback(
@@ -385,6 +393,17 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
       const outgoingAttachments = options.regenerate ? [] : options.attachments ?? [];
       if (!options.regenerate && !text && !outgoingAttachments.length) return;
 
+      // Clear the composer immediately on a normal send (before any network
+      // await or streaming) so the message never appears stuck in the box.
+      const shouldClearComposer = !options.regenerate && !planMessageId;
+      const previousActiveId = activeIdRef.current;
+      const previousDraftValue = draftRef.current;
+      if (shouldClearComposer) {
+        draftRef.current = '';
+        setDraftState('');
+        write(draftKey(userId ?? '', previousActiveId), '');
+      }
+
       sendingRef.current = true;
       setSending(true);
       setStreamError(null);
@@ -395,6 +414,13 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
         try {
           const created = await createAiSession((text || 'Image inspection').slice(0, 64));
           sessionId = created.id;
+          // Move anything typed while the session was being created to the new
+          // session's draft key; clear the old blank-session key.
+          const leftoverDraft = shouldClearComposer ? draftRef.current : previousDraftValue;
+          write(draftKey(userId ?? '', ''), '');
+          write(draftKey(userId ?? '', sessionId), leftoverDraft);
+          draftRef.current = leftoverDraft;
+          setDraftState(leftoverDraft);
           setActiveId(sessionId);
           activeIdRef.current = sessionId;
           write(sessionKey(userId ?? ''), sessionId);
@@ -411,6 +437,12 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
             ...previous,
           ]);
         } catch (error: any) {
+          if (shouldClearComposer) {
+            draftRef.current = previousDraftValue;
+            setDraftState(previousDraftValue);
+            write(draftKey(userId ?? '', previousActiveId), previousDraftValue);
+            setAttachments(outgoingAttachments);
+          }
           setStreamError(error?.message ?? 'Could not start a chat');
           sendingRef.current = false;
           setSending(false);
@@ -451,7 +483,7 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
       setMessages((previous) => [...previous, blankAssistant(sessionId, assistantId, turnMode)]);
       setStreaming(true);
       streamingRef.current = true;
-      setAttachments([]);
+      if (shouldClearComposer) setAttachments([]);
       const controller = new AbortController();
       abortRef.current = controller;
 
@@ -494,8 +526,9 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
         sendingRef.current = false;
         setSending(false);
         abortRef.current = null;
-        write(draftKey(userId ?? '', sessionId), '');
-        setDraftState('');
+        // Never clear the composer here: the outgoing message was already
+        // cleared when sending started, and anything typed while streaming is
+        // the user's next draft.
         void refreshSessions();
       }
     },
@@ -539,7 +572,7 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
     [],
   );
 
-  const undoMessage = useCallback(
+  const editMessage = useCallback(
     async (message: AiChatMessage) => {
       if (sendingRef.current || streamingRef.current) return;
       try {
@@ -548,10 +581,15 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
         if (message.role === 'user') {
           setDraft(message.content);
           setAttachments(message.parts?.attachments ?? []);
+          window.setTimeout(() => {
+            document
+              .querySelector<HTMLTextAreaElement>('textarea[aria-label="Message the school agent"]')
+              ?.focus();
+          }, 60);
         }
         void refreshSessions();
       } catch (error: any) {
-        setStreamError(error?.message ?? 'Could not undo this message');
+        setStreamError(error?.message ?? 'Could not edit this message');
       }
     },
     [setDraft, refreshSessions],
@@ -640,7 +678,7 @@ export function useAiChat(userId: string | undefined, enabled: boolean) {
     regenerate,
     implementPlan,
     updatePlan,
-    undoMessage,
+    editMessage,
     deleteMessage,
     forkMessage,
     newChat,
