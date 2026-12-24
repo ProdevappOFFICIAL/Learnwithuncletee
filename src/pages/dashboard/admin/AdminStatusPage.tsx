@@ -39,7 +39,7 @@ const SCOPES = [
     id: 'MEMBER',
     label: 'Members',
     singular: 'member',
-    hint: 'Create labels for non-teaching members, such as Bursar or Board Member.',
+    hint: 'BURSAR unlocks Payments & Transactions; SECRETARY unlocks Attendance. Other member statuses only see the Dashboard; unsupported statuses grant no extra pages.',
     icon: IdCard,
     placeholder: 'e.g. BURSAR',
   },
@@ -283,7 +283,10 @@ export const AdminStatusPage = () => {
               <EmptyState message="No statuses yet. Create the first one above." />
             ) : (
               <ul className="flex flex-wrap gap-2">
-                {(definitions.data ?? []).map((status) => (
+                {(definitions.data ?? []).map((status) => {
+                  const builtInMemberStatus =
+                    scope === 'MEMBER' && /(bursar|secretary)/i.test(status.name);
+                  return (
                   <li
                     key={status.id}
                     className="inline-flex items-center gap-2 rounded-full border border-line bg-cream py-1.5 pl-3 pr-1.5"
@@ -292,18 +295,37 @@ export const AdminStatusPage = () => {
                     <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
                       {status._count?.assignments ?? 0} assigned
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => deleteStatus(status)}
-                      disabled={busy === `status:${status.id}`}
-                      aria-label={`Delete ${status.name}`}
-                      title="Delete status"
-                      className="rounded-full p-1 text-muted hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
-                    >
-                      <X size={13} aria-hidden="true" />
-                    </button>
+                    {scope === 'MEMBER' && (
+                      <span className="rounded-full bg-lime-accent/40 px-2 py-0.5 text-[10px] font-bold text-brand-900">
+                        {/bursar/i.test(status.name)
+                          ? 'Payments & Transactions'
+                          : /secretary/i.test(status.name)
+                            ? 'Attendance'
+                            : 'Dashboard only'}
+                      </span>
+                    )}
+                    {builtInMemberStatus ? (
+                      <span
+                        title="Built-in member status. Remove the assignment from members instead of deleting the status."
+                        className="rounded-full bg-brand-900 px-2 py-0.5 text-[10px] font-bold text-white"
+                      >
+                        Built-in
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => deleteStatus(status)}
+                        disabled={busy === `status:${status.id}`}
+                        aria-label={`Delete ${status.name}`}
+                        title="Delete status"
+                        className="rounded-full p-1 text-muted hover:bg-rose-50 hover:text-rose-700 disabled:opacity-50"
+                      >
+                        <X size={13} aria-hidden="true" />
+                      </button>
+                    )}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             )}
           </div>

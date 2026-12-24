@@ -52,27 +52,36 @@ export interface DashboardNavItem {
   children?: DashboardNavItem[];
 }
 
-export const memberNav: DashboardNavItem[] = [
-  { to: ROUTES.adminDashboard, label: "Dashboard", icon: LayoutDashboard },
-  {
-    to: ROUTES.adminFinance,
-    label: "Payments & Transactions",
-    icon: Wallet,
-    requiresBursar: true,
-  },
-  {
-    to: ROUTES.adminAttendance,
-    label: "Attendance",
-    icon: MapPin,
-    permission: "attendance.read",
-  },
-  {
-    to: ROUTES.adminNews,
-    label: "News & Events",
-    icon: Newspaper,
-    permission: "news.read",
-  },
-];
+/**
+ * Member accounts see a sidebar generated from their effective member access.
+ * Baseline: BURSAR adds Payments & Transactions, SECRETARY adds Attendance;
+ * both get the union, no/unsupported status gets Dashboard only. When the
+ * owner's page-access overrides are supplied they win over the baseline.
+ */
+export const memberNavFor = (
+  access?: { keys?: string[] } | null,
+  pageAccess?: Record<string, { allowed?: boolean } | undefined> | null,
+): DashboardNavItem[] => {
+  const keys = access?.keys ?? [];
+  const canSee = (pageKey: string, baseline: boolean) => {
+    const info = pageAccess?.[pageKey];
+    return info ? info.allowed === true : baseline;
+  };
+  const items: DashboardNavItem[] = [];
+  if (canSee("admin.dashboard", true)) {
+    items.push({ to: ROUTES.adminDashboard, label: "Dashboard", icon: LayoutDashboard });
+  }
+  if (canSee("admin.attendance", keys.includes("SECRETARY"))) {
+    items.push({ to: ROUTES.adminAttendance, label: "Attendance", icon: MapPin });
+  }
+  if (canSee("admin.finance.payments", keys.includes("BURSAR"))) {
+    items.push({ to: ROUTES.adminFinance, label: "Payments & Transactions", icon: Wallet });
+  }
+  return items;
+};
+
+/** Legacy default (Dashboard only) kept for any non-status-aware consumer. */
+export const memberNav: DashboardNavItem[] = memberNavFor(null);
 
 export const studentNav: DashboardNavItem[] = [
   { to: ROUTES.studentDashboard, label: "Dashboard", icon: LayoutDashboard },

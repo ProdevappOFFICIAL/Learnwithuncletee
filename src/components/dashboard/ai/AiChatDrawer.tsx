@@ -34,7 +34,7 @@ export const AiChatDrawer = ({
   const enabled =
     Boolean(user) &&
     can('ai.use') &&
-    ['ADMIN', 'OWNER', 'MEMBER'].includes(String(user?.role ?? ''));
+    ['ADMIN', 'OWNER'].includes(String(user?.role ?? ''));
   const chat = useAiChat(user?.id, enabled);
   const [railOpen, setRailOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);

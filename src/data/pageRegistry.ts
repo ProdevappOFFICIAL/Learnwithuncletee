@@ -52,7 +52,7 @@ export const PAGE_REGISTRY: WebPageDefinition[] = [
   page('admin.principal-comments', 'ADMIN', 'Exams & Results', 'Principal Comments', '/dashboard/admin/principal-comments', ADMIN),
   page('admin.assignments', 'ADMIN', 'Academics', 'Assignments', '/dashboard/admin/assignments', ADMIN),
   page('admin.virtual-class', 'ADMIN', 'Academics', 'Virtual Classes', '/dashboard/admin/virtual-class', ADMIN),
-  page('admin.news', 'ADMIN', 'Communication', 'News & Events', '/dashboard/admin/news', ADMIN_MEMBER),
+  page('admin.news', 'ADMIN', 'Communication', 'News & Events', '/dashboard/admin/news', ADMIN),
   page('admin.news-preview', 'ADMIN', 'Communication', 'News Preview', '/dashboard/admin/news/preview', ADMIN),
   page('admin.materials', 'ADMIN', 'Academics', 'Materials', '/dashboard/admin/materials', ADMIN),
   page('admin.forms', 'ADMIN', 'Communication', 'Forms', '/dashboard/admin/forms', ADMIN),

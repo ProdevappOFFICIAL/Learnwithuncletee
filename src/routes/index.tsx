@@ -51,7 +51,7 @@ import { TeacherResultsPage } from '@/pages/dashboard/teacher/TeacherResultsPage
 import { TeacherClassesPage } from '@/pages/dashboard/teacher/TeacherClassesPage';
 import { TeacherCourseQuestionsPage } from '@/pages/dashboard/teacher/TeacherCourseQuestionsPage';
 import { TeacherResultsNotificationPage } from '@/pages/dashboard/teacher/TeacherResultsNotificationPage';
-import { AdminDashboardPage } from '@/pages/dashboard/admin/AdminDashboardPage';
+import { DashboardHomePage } from '@/pages/dashboard/DashboardHomePage';
 import { AdminStudentsPage } from '@/pages/dashboard/admin/AdminStudentsPage';
 import { AdminTeachersPage } from '@/pages/dashboard/admin/AdminTeachersPage';
 import { AdminStatusPage } from '@/pages/dashboard/admin/AdminStatusPage';
@@ -233,7 +233,7 @@ const appRoutes = [
           </RequireRole>
         ),
         children: [
-          { index: true, element: <AdminDashboardPage /> },
+          { index: true, element: <DashboardHomePage /> },
           { path: 'members', element: <AdminMembersPage /> },
           { path: 'members/list', element: <AdminMemberPage /> },
           { path: 'students', element: <AdminStudentsPage /> },

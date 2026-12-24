@@ -20,6 +20,7 @@ export interface SessionUser {
   permissions: string[];
   pageAccess?: import('./pageAccess').PageAccessMap;
   layout?: import('./pageAccess').LayoutConfig;
+  memberAccess?: import('./memberAccess').MemberAccess;
 }
 
 export interface StoredAccount {

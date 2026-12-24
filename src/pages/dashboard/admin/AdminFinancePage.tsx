@@ -14,17 +14,23 @@ const tabs = [
 export const AdminFinancePage = () => {
   const { user } = useAuth();
   const canSettings = user?.role === 'ADMIN' || user?.role === 'OWNER';
+  // Bursar (MEMBER) accounts only get the Payments & Transactions page.
+  // Expenditures, Reports and Settings stay admin/owner-only.
+  const visibleTabs = canSettings ? tabs : tabs.filter((tab) => tab.to === ROUTES.adminFinance);
 
   return (
     <div className="space-y-6">
       <PageHeader
         eyebrow="Finance"
         title="Payments & Transactions"
-        text="Student ledgers, receipts, expenditures and financial reports for the school."
+        text={
+          canSettings
+            ? 'Student ledgers, receipts, expenditures and financial reports for the school.'
+            : 'Record payments for students and track your bursary submissions. Payments count once an administrator approves them.'
+        }
       />
       <nav className="flex flex-wrap gap-2 rounded border border-line bg-white p-2" aria-label="Finance sections">
-        {tabs
-          .filter((tab) => !tab.adminOnly || canSettings)
+        {visibleTabs
           .map((tab) => {
             const Icon = tab.icon;
             return (

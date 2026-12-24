@@ -9,7 +9,7 @@ import {
   resolveProtectedPageMeta,
   withSiteName,
 } from '@/routes/pageMeta';
-import { memberNav, roleMeta, type DashboardNavItem, type DashboardRole } from '@/data/dashboard';
+import { memberNavFor, roleMeta, type DashboardNavItem, type DashboardRole } from '@/data/dashboard';
 import { siteInfo } from '@/data/content';
 import { avatarOf, useAuth } from '@/context/AuthContext';
 import { apiGet } from '@/lib/api';
@@ -140,12 +140,12 @@ export const DashboardLayout = ({ role, nav }: Props) => {
 
   const isMember = user?.role === 'MEMBER';
   const effectiveRole: DashboardRole = isMember ? 'member' : role;
-  const effectiveNav = isMember ? memberNav : nav;
+  const effectiveNav = isMember ? memberNavFor(user?.memberAccess, user?.pageAccess) : nav;
   const meta = roleMeta[effectiveRole] || roleMeta[role];
-  // The AI operations assistant is for school leaders only. Teachers, pupils
-  // and parents keep focused read/write portals without the floating launcher.
+  // The AI operations assistant is for school leaders only. Teachers, pupils,
+  // parents and status-based member accounts keep focused portals without it.
   const canUseAi =
-    can('ai.use') && ['ADMIN', 'OWNER', 'MEMBER'].includes(String(user?.role ?? ''));
+    can('ai.use') && ['ADMIN', 'OWNER'].includes(String(user?.role ?? ''));
 
   // Admin-configurable visibility: items carrying `permission` are hidden
   // when the signed-in user lacks it. Signed-out preview shows everything.

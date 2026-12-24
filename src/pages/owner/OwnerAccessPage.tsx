@@ -43,6 +43,9 @@ const portalLabel: Record<string, string> = {
   STUDENT: 'Student / Parent portal',
   TEACHER: 'Teacher portal',
 };
+// These member pages follow the assigned member status unless an owner rule
+// explicitly allows or denies them.
+const MEMBER_STATUS_PAGES = new Set(['admin.finance.payments', 'admin.attendance']);
 
 export const OwnerAccessPage = () => {
   const qc = useQueryClient();
@@ -270,6 +273,14 @@ export const OwnerAccessPage = () => {
             title={`Pages for ${scope === 'ROLE' ? roleKey : selectedUser?.name ?? 'account'}`}
             sub="Default follows the role's built-in visibility. Allow / Deny overrides it."
           />
+          {targetRole === 'MEMBER' && (
+            <p className="border-b border-line bg-brand-50/60 px-5 py-3 text-xs leading-relaxed text-muted">
+              Member access is status-driven: every member gets <strong className="text-ink">Dashboard</strong>;{' '}
+              <strong className="text-ink">Bursar</strong> adds Payments &amp; Transactions;{' '}
+              <strong className="text-ink">Secretary</strong> adds Attendance. Explicit Allow / Deny here
+              overrides that status baseline. Assign or remove member statuses on the Statuses page.
+            </p>
+          )}
           <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-4">
             <div className="relative min-w-[220px] flex-1">
               <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
@@ -314,6 +325,8 @@ export const OwnerAccessPage = () => {
                     {list.map((page) => {
                       const mode = modes[page.pageKey] ?? 'INHERIT';
                       const fallback = defaultAllowed(page);
+                      const statusDriven =
+                        targetRole === 'MEMBER' && MEMBER_STATUS_PAGES.has(page.pageKey);
                       return (
                         <li key={page.pageKey} className="flex flex-wrap items-center gap-3 px-5 py-3">
                           <div className="min-w-[220px] flex-1">
@@ -325,7 +338,13 @@ export const OwnerAccessPage = () => {
                                 </span>
                               )}
                               {mode === 'INHERIT' ? (
-                                <Pill tone={fallback ? 'emerald' : 'ink'}>{fallback ? 'Default: visible' : 'Default: hidden'}</Pill>
+                                statusDriven ? (
+                                  <Pill tone="sky">Status-based</Pill>
+                                ) : (
+                                  <Pill tone={fallback ? 'emerald' : 'ink'}>
+                                    {fallback ? 'Default: visible' : 'Default: hidden'}
+                                  </Pill>
+                                )
                               ) : mode === 'ALLOW' ? (
                                 <Pill tone="sky">Allowed</Pill>
                               ) : (
