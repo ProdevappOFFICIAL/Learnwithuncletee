@@ -5,6 +5,7 @@ import { GraduationCap } from 'lucide-react';
 import { Card, CardHead, ErrorState, LoadingSkeleton, PageHeader, Pill } from '@/components/dashboard/DashboardUI';
 import { apiGet, apiPatch, apiPost, apiPut } from '@/lib/api';
 import { PromotionDialog, type PromotionOverview } from './settings/PromotionDialog';
+import { TickerSettingsCard } from '@/components/dashboard/TickerSettingsCard';
 import {
   ACADEMIC_KEY,
   ACADEMIC_TERMS,
@@ -194,6 +195,8 @@ export const AdminSettingsPage = () => {
     <div className="space-y-6">
       <PageHeader eyebrow="Control" title="Settings" text="School profile, current session and term, term dates, grading bands and role permissions." />
       {notice && <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">{notice}</p>}
+
+      <TickerSettingsCard />
 
       <Card className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">

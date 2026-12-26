@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Navbar } from './Navbar';
+import { SiteTicker } from './SiteTicker';
 import { Footer } from './Footer';
 import { ConversionBanner } from './ConversionBanner';
 import { PageMetadata } from '@/components/ui/PageMetadata';
@@ -61,6 +62,7 @@ export const Layout = ({ children, hideCta = false }: { children: ReactNode; hid
           author="Learnwithuncletee"
         />
       )}
+      <SiteTicker />
       <Navbar />
       <main className="flex-1">{children}</main>
       {!hideCta && <ConversionBanner />}

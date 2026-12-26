@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, ChevronDown, ChevronRight, Download, Pencil, Plus, Printer, ReceiptText, RotateCcw, Trash2 } from 'lucide-react';
+import { BellRing, ChevronDown, ChevronRight, Download, Pencil, Plus, Printer, ReceiptText, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import {
   Card,
   CardHead,
@@ -538,6 +538,24 @@ export const FinancePaymentsPage = () => {
               >
                 <Plus size={15} className="mr-2" /> Add fee
               </Link>
+            )}
+            {canApprove && (
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(
+                    new CustomEvent('lwu:ai-draft', {
+                      detail: {
+                        prompt:
+                          'Create a fee notice draft for students with outstanding fees in the current term. Ask me for the title, message, class or students if needed, and save it as a draft for review.',
+                      },
+                    }),
+                  )
+                }
+                className="inline-flex min-h-10 items-center rounded border border-brand-500 bg-brand-900 px-4 text-sm font-bold text-lime-accent hover:bg-brand-700"
+              >
+                <Sparkles size={15} className="mr-2" /> Ask School Agent
+              </button>
             )}
             {canApprove && (
               <Link

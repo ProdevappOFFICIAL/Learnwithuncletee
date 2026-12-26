@@ -417,6 +417,10 @@ export const ChatDock = () => {
         qc.invalidateQueries({ queryKey: notificationFeedKey(user.id) });
         qc.invalidateQueries({ queryKey: ['dashboard-notifications', user.id] });
       }),
+      subscribeChatEvent('notification:updated', () => {
+        qc.invalidateQueries({ queryKey: notificationFeedKey(user.id) });
+        qc.invalidateQueries({ queryKey: ['dashboard-notifications', user.id] });
+      }),
     ];
     return () => {
       for (const unsub of unsubs) unsub();

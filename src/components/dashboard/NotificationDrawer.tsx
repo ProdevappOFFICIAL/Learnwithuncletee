@@ -38,6 +38,7 @@ export interface FeedItem {
   read?: boolean;
   notificationId?: string;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export const notificationFeedKey = (userId?: string) => ['dashboard-notifications', userId ?? 'guest'] as const;

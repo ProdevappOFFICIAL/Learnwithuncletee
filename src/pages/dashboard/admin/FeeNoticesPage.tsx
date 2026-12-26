@@ -1,13 +1,17 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   BellRing,
+  Pencil,
+  RotateCcw,
   Search,
   Send,
+  Sparkles,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import {
   Card,
@@ -24,7 +28,7 @@ import {
   RichNotificationContent,
   type FeeNoticeDesign,
 } from '@/components/dashboard/RichNotificationContent';
-import { apiDelete, apiGet, apiPost } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { useAcademicSettings } from '@/lib/academic';
 import { UploadButton } from '@/lib/uploadthing';
 import { ROUTES } from '@/routes/paths';
@@ -51,9 +55,11 @@ interface FeeNoticeRow {
   type: string;
   design?: FeeNoticeDesign | null;
   feeFilter?: any;
+  link?: string | null;
   active: boolean;
   status: string;
   createdAt: string;
+  updatedAt?: string;
   counts: { recipients: number; read: number; dismissed: number };
 }
 
@@ -76,6 +82,8 @@ const statusTone = (status: string) =>
 export const FeeNoticesPage = () => {
   const qc = useQueryClient();
   const academic = useAcademicSettings();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const autoEditRef = useRef<string | null>(null);
   const [title, setTitle] = useState('');
   const [markdown, setMarkdown] = useState('');
   const [editorKey, setEditorKey] = useState(0);
@@ -97,6 +105,12 @@ export const FeeNoticesPage = () => {
   const [previewBusy, setPreviewBusy] = useState(false);
   const [sendBusy, setSendBusy] = useState(false);
   const [historyBusy, setHistoryBusy] = useState<string | null>(null);
+  const [editing, setEditing] = useState<FeeNoticeRow | null>(null);
+  const [audienceDirty, setAudienceDirty] = useState(false);
+  const [notifyAgain, setNotifyAgain] = useState(false);
+  const [publishDraft, setPublishDraft] = useState(false);
+  const [correcting, setCorrecting] = useState<'title' | 'content' | null>(null);
+  const [aiUndo, setAiUndo] = useState<{ field: 'title' | 'content'; before: string } | null>(null);
 
   useEffect(() => {
     if (!session && academic.data?.data.session) setSession(academic.data.data.session);
@@ -132,14 +146,161 @@ export const FeeNoticesPage = () => {
     );
   }, [options.data?.students, classIds, studentSearch]);
 
+  const markAudienceDirty = () => {
+    if (editing) setAudienceDirty(true);
+  };
+
   const toggleClass = (id: string) => {
-    setClassIds((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]));
+    const next = classIds.includes(id)
+      ? classIds.filter((value) => value !== id)
+      : [...classIds, id];
+    setClassIds(next);
+    if (next.length) {
+      const allowed = new Set(
+        (options.data?.students ?? [])
+          .filter((student) => student.classId && next.includes(student.classId))
+          .map((student) => student.id),
+      );
+      setStudentIds((prev) => prev.filter((studentId) => allowed.has(studentId)));
+    }
+    markAudienceDirty();
     setPreview(null);
   };
 
   const toggleStudent = (id: string) => {
     setStudentIds((prev) => (prev.includes(id) ? prev.filter((value) => value !== id) : [...prev, id]));
+    markAudienceDirty();
     setPreview(null);
+  };
+
+  const resetForm = () => {
+    setEditing(null);
+    setTitle('');
+    setMarkdown('');
+    setEditorKey((key) => key + 1);
+    setType('WARNING');
+    setLink('/dashboard/student/transactions');
+    setDesign({ ...DEFAULT_FEE_NOTICE_DESIGN });
+    setClassIds([]);
+    setStudentIds([]);
+    setOutstandingOnly(true);
+    setClassSearch('');
+    setStudentSearch('');
+    setPreview(null);
+    setNotifyAgain(false);
+    setAudienceDirty(false);
+    setPublishDraft(false);
+    setAiUndo(null);
+    setError(null);
+  };
+
+  const startCreate = () => {
+    resetForm();
+    setSession(academic.data?.data.session ?? '');
+    setTerm(academic.data?.data.term ?? '');
+  };
+
+  const startEdit = (row: FeeNoticeRow) => {
+    const savedDesign = {
+      ...DEFAULT_FEE_NOTICE_DESIGN,
+      ...((row.design as Partial<FeeNoticeDesign> | null | undefined) ?? {}),
+    } as Required<FeeNoticeDesign>;
+    const filter = (row.feeFilter ?? {}) as any;
+    setEditing(row);
+    setTitle(row.title ?? '');
+    const body = row.contentMarkdown ?? row.message ?? '';
+    setMarkdown(body);
+    setEditorKey((key) => key + 1);
+    setType(row.type || 'WARNING');
+    const actionLink =
+      row.link || savedDesign.buttonLink || '/dashboard/student/transactions';
+    setLink(actionLink);
+    setDesign(savedDesign);
+    setSession(filter.session || academic.data?.data.session || '');
+    setTerm(filter.term || academic.data?.data.term || '');
+    setClassIds(Array.isArray(filter.classIds) ? filter.classIds : []);
+    setStudentIds(Array.isArray(filter.studentIds) ? filter.studentIds : []);
+    setOutstandingOnly(filter.outstandingOnly !== undefined ? Boolean(filter.outstandingOnly) : true);
+    setClassSearch('');
+    setStudentSearch('');
+    setPreview(null);
+    setNotifyAgain(false);
+    setAudienceDirty(false);
+    setPublishDraft(!row.active);
+    setAiUndo(null);
+    setError(null);
+    setNotice(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  useEffect(() => {
+    const editId = searchParams.get('edit');
+    if (!editId || !history.data || autoEditRef.current === editId) return;
+    const row = history.data.find((item) => item.id === editId);
+    if (!row) return;
+    autoEditRef.current = editId;
+    startEdit(row);
+    const next = new URLSearchParams(searchParams);
+    next.delete('edit');
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, history.data]);
+
+  const askSchoolAgent = (prompt?: string) => {
+    window.dispatchEvent(
+      new CustomEvent('lwu:ai-draft', {
+        detail: {
+          prompt:
+            prompt ||
+            'Create a fee notice draft for students with outstanding fees in the current term. Ask me for the title, message, class or students if needed, and save it as a draft for review.',
+        },
+      }),
+    );
+  };
+
+  const correctWithAi = async (field: 'title' | 'content') => {
+    const source = field === 'title' ? title.trim() : markdown.trim();
+    if (!source) {
+      setError(field === 'title' ? 'Enter a title first.' : 'Write the notification content first.');
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setCorrecting(field);
+    try {
+      const response = await apiPost<{ corrected: string; model?: string }>(
+        '/ai/agent/correct-text',
+        { text: source, context: 'fee-notice' },
+      );
+      const corrected = String(response.data?.corrected ?? '').trim();
+      if (!corrected) throw new Error('AI returned empty corrected text');
+      if (field === 'title') {
+        setAiUndo({ field, before: title });
+        setTitle(corrected.slice(0, 140));
+        setNotice('AI corrected the title. Review it and undo if needed.');
+      } else {
+        setAiUndo({ field, before: markdown });
+        setMarkdown(corrected);
+        setEditorKey((key) => key + 1);
+        setNotice('AI corrected the fee notice text. Review it and undo if needed.');
+      }
+    } catch (err: any) {
+      setError(err?.message ?? 'AI correction failed');
+    } finally {
+      setCorrecting(null);
+    }
+  };
+
+  const undoAiChange = () => {
+    if (!aiUndo) return;
+    if (aiUndo.field === 'title') {
+      setTitle(aiUndo.before);
+    } else {
+      setMarkdown(aiUndo.before);
+      setEditorKey((key) => key + 1);
+    }
+    setAiUndo(null);
+    setNotice('AI change undone.');
   };
 
   const updateDesign = <K extends keyof FeeNoticeDesign>(key: K, value: FeeNoticeDesign[K]) => {
@@ -167,7 +328,7 @@ export const FeeNoticesPage = () => {
     title: title.trim(),
     contentMarkdown: markdown.trim(),
     type,
-    link: link.trim() || undefined,
+    link: link.trim(),
     session,
     term,
     classIds,
@@ -205,17 +366,37 @@ export const FeeNoticesPage = () => {
     }
     setSendBusy(true);
     try {
-      const response = await apiPost<FeeNoticeRow>('/finance/fee-notices', payload());
-      setNotice(
-        `Fee notice sent to ${response.data.counts?.recipients ?? preview?.count ?? 0} student(s).`,
-      );
-      setTitle('');
-      setMarkdown('');
-      setEditorKey((key) => key + 1);
-      setPreview(null);
-      await qc.invalidateQueries({ queryKey: ['fee-notices'] });
+      if (editing) {
+        const response = await apiPatch<FeeNoticeRow>(`/finance/fee-notices/${editing.id}`, {
+          ...payload(),
+          syncAudience: audienceDirty,
+          notifyAgain,
+          active: editing.active ? true : publishDraft,
+        });
+        const recipients = response.data.counts?.recipients ?? preview?.count ?? 0;
+        setNotice(
+          !editing.active && !publishDraft
+            ? `Fee notice draft updated for ${recipients} student(s).`
+            : notifyAgain
+              ? `Fee notice updated and re-sent to ${recipients} student(s).`
+              : `Fee notice updated for ${recipients} student(s).`,
+        );
+        resetForm();
+        await qc.invalidateQueries({ queryKey: ['fee-notices'] });
+      } else {
+        const response = await apiPost<FeeNoticeRow>('/finance/fee-notices', payload());
+        setNotice(
+          `Fee notice sent to ${response.data.counts?.recipients ?? preview?.count ?? 0} student(s).`,
+        );
+        setTitle('');
+        setMarkdown('');
+        setEditorKey((key) => key + 1);
+        setPreview(null);
+        setAiUndo(null);
+        await qc.invalidateQueries({ queryKey: ['fee-notices'] });
+      }
     } catch (err: any) {
-      setError(err?.message ?? 'Could not send fee notice');
+      setError(err?.message ?? (editing ? 'Could not update fee notice' : 'Could not send fee notice'));
     } finally {
       setSendBusy(false);
     }
@@ -260,14 +441,87 @@ export const FeeNoticesPage = () => {
         title="Fee Notifications"
         text="Compose a rich fee reminder, choose classes or individual students, style the popup, and send it to student accounts in real time."
         actions={
-          <Link
-            to={ROUTES.adminFinance}
-            className="inline-flex min-h-11 items-center rounded border border-line bg-white px-4 text-sm font-bold text-brand-800 hover:border-brand-500"
-          >
-            <ArrowLeft size={15} className="mr-2" /> Payments & Transactions
-          </Link>
+          <>
+            <button
+              type="button"
+              onClick={() => askSchoolAgent()}
+              className="inline-flex min-h-11 items-center rounded border border-brand-500 bg-brand-50 px-4 text-sm font-bold text-brand-800 hover:bg-brand-100"
+            >
+              <Sparkles size={15} className="mr-2" /> Ask School Agent
+            </button>
+            {editing && (
+              <button
+                type="button"
+                onClick={startCreate}
+                className="inline-flex min-h-11 items-center rounded border border-line bg-white px-4 text-sm font-bold text-brand-800 hover:border-brand-500"
+              >
+                <Pencil size={15} className="mr-2" /> New notice
+              </button>
+            )}
+            <Link
+              to={ROUTES.adminFinance}
+              className="inline-flex min-h-11 items-center rounded border border-line bg-white px-4 text-sm font-bold text-brand-800 hover:border-brand-500"
+            >
+              <ArrowLeft size={15} className="mr-2" /> Payments & Transactions
+            </Link>
+          </>
         }
       />
+      {editing && (
+        <div className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2">
+              <Pencil size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="font-extrabold">
+                  Editing {editing.active ? 'sent' : 'draft'} fee notice: “{editing.title}”
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed text-amber-900/80">
+                  Content and style changes update the existing notice. Recipient changes are synced
+                  only when you change the audience controls.
+                </p>
+                <div className="mt-2 flex flex-wrap items-center gap-4 text-xs font-semibold">
+                  {!editing.active && (
+                    <label className="inline-flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={publishDraft}
+                        onChange={(event) => setPublishDraft(event.target.checked)}
+                        className="h-4 w-4 accent-brand-700"
+                      />
+                      Publish and send this draft
+                    </label>
+                  )}
+                  <label className="inline-flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={notifyAgain}
+                      onChange={(event) => setNotifyAgain(event.target.checked)}
+                      className="h-4 w-4 accent-brand-700"
+                    />
+                    Notify recipients again (re-show popup)
+                  </label>
+                  {audienceDirty && (
+                    <span className="rounded-full bg-amber-200 px-2.5 py-1 text-[11px] font-bold text-amber-950">
+                      Audience edited — recipients will be recalculated
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                startCreate();
+                setNotice('Edit cancelled.');
+              }}
+              className="inline-flex min-h-9 items-center rounded border border-amber-300 bg-white px-3 text-xs font-bold text-amber-900 hover:bg-amber-100"
+            >
+              <X size={13} className="mr-1" /> Cancel edit
+            </button>
+          </div>
+        </div>
+      )}
       {notice && (
         <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">
           {notice}
@@ -288,7 +542,15 @@ export const FeeNoticesPage = () => {
               <div className="grid grid-cols-2 gap-2">
                 <label className="block text-xs font-bold text-muted">
                   Session
-                  <select value={session} onChange={(event) => setSession(event.target.value)} className={inputClass}>
+                  <select
+                    value={session}
+                    onChange={(event) => {
+                      setSession(event.target.value);
+                      markAudienceDirty();
+                      setPreview(null);
+                    }}
+                    className={inputClass}
+                  >
                     {(academic.data?.data.sessionOptions ?? []).map((option) => (
                       <option key={option} value={option}>{option}</option>
                     ))}
@@ -296,7 +558,15 @@ export const FeeNoticesPage = () => {
                 </label>
                 <label className="block text-xs font-bold text-muted">
                   Term
-                  <select value={term} onChange={(event) => setTerm(event.target.value)} className={inputClass}>
+                  <select
+                    value={term}
+                    onChange={(event) => {
+                      setTerm(event.target.value);
+                      markAudienceDirty();
+                      setPreview(null);
+                    }}
+                    className={inputClass}
+                  >
                     {['First Term', 'Second Term', 'Third Term'].map((option) => (
                       <option key={option} value={option}>{option}</option>
                     ))}
@@ -309,6 +579,7 @@ export const FeeNoticesPage = () => {
                   checked={outstandingOnly}
                   onChange={(event) => {
                     setOutstandingOnly(event.target.checked);
+                    markAudienceDirty();
                     setPreview(null);
                   }}
                   className="mt-0.5 h-4 w-4 accent-brand-700"
@@ -329,6 +600,7 @@ export const FeeNoticesPage = () => {
                       type="button"
                       onClick={() => {
                         setClassIds([]);
+                        markAudienceDirty();
                         setPreview(null);
                       }}
                       className="text-[11px] font-bold text-brand-700 hover:underline"
@@ -377,6 +649,7 @@ export const FeeNoticesPage = () => {
                       type="button"
                       onClick={() => {
                         setStudentIds([]);
+                        markAudienceDirty();
                         setPreview(null);
                       }}
                       className="text-[11px] font-bold text-brand-700 hover:underline"
@@ -464,8 +737,19 @@ export const FeeNoticesPage = () => {
         <Card>
           <CardHead title="Notification content" sub="Markdown rich text with MDXEditor, images supported." />
           <div className="space-y-4 p-4">
-            <label className="block">
-              <span className={labelClass}>Title</span>
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className={labelClass}>Title</span>
+                <button
+                  type="button"
+                  onClick={() => void correctWithAi('title')}
+                  disabled={correcting !== null || !title.trim()}
+                  className="inline-flex items-center gap-1.5 rounded border border-brand-200 bg-brand-50 px-2.5 py-1.5 text-[11px] font-bold text-brand-800 hover:border-brand-500 disabled:opacity-50"
+                >
+                  <Sparkles size={12} aria-hidden="true" />
+                  {correcting === 'title' ? 'Correcting…' : 'Correct title with AI'}
+                </button>
+              </div>
               <input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -473,9 +757,29 @@ export const FeeNoticesPage = () => {
                 maxLength={140}
                 className="mt-1.5 min-h-12 w-full rounded border border-line bg-white px-3 font-display text-lg font-bold outline-none focus:border-brand-500"
               />
-            </label>
+            </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void correctWithAi('content')}
+                disabled={correcting !== null || !markdown.trim()}
+                className="inline-flex min-h-11 items-center rounded border border-brand-200 bg-brand-50 px-4 text-sm font-bold text-brand-800 hover:border-brand-500 disabled:opacity-50"
+              >
+                <Sparkles size={14} className="mr-2" aria-hidden="true" />
+                {correcting === 'content' ? 'Correcting text…' : 'Correct text with AI'}
+              </button>
+              {aiUndo && (
+                <button
+                  type="button"
+                  onClick={undoAiChange}
+                  disabled={correcting !== null}
+                  className="inline-flex min-h-11 items-center rounded border border-line bg-white px-3 text-xs font-bold text-muted hover:border-amber-300 hover:text-amber-800 disabled:opacity-50"
+                >
+                  <RotateCcw size={13} className="mr-1.5" aria-hidden="true" />
+                  Undo {aiUndo.field === 'title' ? 'title change' : 'text change'}
+                </button>
+              )}
               <UploadButton
                 endpoint="feeNoticeUploader"
                 label="Upload image into content"
@@ -736,7 +1040,14 @@ export const FeeNoticesPage = () => {
           </Card>
 
           <Card>
-            <CardHead title="Send" sub="Preview the audience first, then deliver." />
+            <CardHead
+              title="Send"
+              sub={
+                editing
+                  ? 'Save your edits to the existing fee notice.'
+                  : 'Preview the audience first, then deliver.'
+              }
+            />
             <div className="space-y-3 p-4">
               <div className="flex items-start gap-2 rounded border border-line bg-cream p-3 text-xs text-muted">
                 <Users size={15} className="mt-0.5 shrink-0 text-brand-700" />
@@ -777,7 +1088,15 @@ export const FeeNoticesPage = () => {
                 className="inline-flex min-h-11 w-full items-center justify-center rounded bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60"
               >
                 <Send size={15} className="mr-2" />
-                {sendBusy ? 'Sending…' : 'Send fee notice'}
+                {sendBusy
+                  ? 'Saving…'
+                  : editing
+                    ? editing.active
+                      ? 'Save changes'
+                      : publishDraft
+                        ? 'Save & send draft'
+                        : 'Save draft changes'
+                    : 'Send fee notice'}
               </button>
               <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted">
                 <BellRing size={13} className="mt-0.5 shrink-0" />
@@ -808,10 +1127,21 @@ export const FeeNoticesPage = () => {
                   </div>
                   <p className="mt-1 line-clamp-2 max-w-3xl text-xs leading-relaxed text-muted">{row.message}</p>
                   <p className="mt-1 text-[11px] text-muted">
-                    {row.counts.recipients} recipient(s) · {row.counts.read} read · {new Date(row.createdAt).toLocaleString()}
+                    {row.counts.recipients} recipient(s) · {row.counts.read} read ·{' '}
+                    {new Date(row.createdAt).toLocaleString()}
+                    {row.updatedAt && row.updatedAt !== row.createdAt && (
+                      <> · edited {new Date(row.updatedAt).toLocaleString()}</>
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startEdit(row)}
+                    className="inline-flex min-h-9 items-center rounded border border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-800 hover:border-brand-500"
+                  >
+                    <Pencil size={13} className="mr-1" /> Edit
+                  </button>
                   <button
                     type="button"
                     disabled={historyBusy === `active:${row.id}`}

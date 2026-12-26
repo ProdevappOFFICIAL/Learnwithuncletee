@@ -13,6 +13,8 @@ import { RichNotificationContent } from './RichNotificationContent';
 
 const seenKey = (userId: string) => `lwu_fee_popup_seen_${userId}`;
 
+const popupKey = (item: FeedItem) => `${item.notificationId ?? item.id}:${item.updatedAt ?? ''}`;
+
 const readSeen = (userId: string): string[] => {
   try {
     const parsed = JSON.parse(sessionStorage.getItem(seenKey(userId)) ?? '[]');
@@ -50,10 +52,10 @@ export const FeeNoticePopup = () => {
         item.notificationKind === 'FEE' &&
         !item.read &&
         item.notificationId &&
-        !seen.has(item.notificationId),
+        !seen.has(popupKey(item)),
     );
     if (!next) return;
-    markSeen(user.id, next.notificationId!);
+    markSeen(user.id, popupKey(next));
     setActive(next);
   }, [user, feed.data, active]);
 

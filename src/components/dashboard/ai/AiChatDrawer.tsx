@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Expand,
   Maximize2,
@@ -36,6 +36,8 @@ export const AiChatDrawer = ({
     can('ai.use') &&
     ['ADMIN', 'OWNER'].includes(String(user?.role ?? ''));
   const chat = useAiChat(user?.id, enabled);
+  const chatRef = useRef(chat);
+  chatRef.current = chat;
   const [railOpen, setRailOpen] = useState(false);
   const [cameraOpen, setCameraOpen] = useState(false);
   const [attachError, setAttachError] = useState<string | null>(null);
@@ -63,6 +65,26 @@ export const AiChatDrawer = ({
       window.removeEventListener('drop', preventFileNavigation);
     };
   }, [enabled, open]);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const onDraft = (event: Event) => {
+      const prompt = String(
+        (event as CustomEvent<{ prompt?: string }>).detail?.prompt ?? '',
+      ).trim();
+      if (!prompt) return;
+      chatRef.current.newChat();
+      chatRef.current.setDraft(prompt);
+      onModeChange('drawer');
+      window.setTimeout(() => {
+        document
+          .querySelector<HTMLTextAreaElement>('textarea[aria-label="Message the school agent"]')
+          ?.focus();
+      }, 160);
+    };
+    window.addEventListener('lwu:ai-draft', onDraft);
+    return () => window.removeEventListener('lwu:ai-draft', onDraft);
+  }, [enabled, onModeChange]);
 
   useEffect(() => {
     if (!enabled) return;
