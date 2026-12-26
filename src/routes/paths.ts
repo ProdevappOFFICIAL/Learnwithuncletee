@@ -60,6 +60,7 @@ export const ROUTES = {
   adminFinanceExpenditures: '/dashboard/admin/finance/expenditures',
   adminFinanceReports: '/dashboard/admin/finance/reports',
   adminFinanceSettings: '/dashboard/admin/finance/settings',
+  adminFeeNotices: '/dashboard/admin/finance/notices',
   adminCalendar: '/dashboard/admin/calendar',
   adminResults: '/dashboard/admin/results',
   adminPPTMarker: '/dashboard/admin/ppt-marker',

@@ -28,7 +28,9 @@ export type UploadEndpoint =
   | 'galleryUploader'
   | 'financeReceiptUploader'
   | 'formResponseUploader'
-  | 'proctorPhotoUploader';
+  | 'proctorPhotoUploader'
+  | 'chatUploader'
+  | 'feeNoticeUploader';
 
 interface UploadButtonProps {
   endpoint: UploadEndpoint;

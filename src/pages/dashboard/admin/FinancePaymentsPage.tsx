@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Download, Pencil, Plus, Printer, ReceiptText, RotateCcw, Trash2 } from 'lucide-react';
+import { BellRing, ChevronDown, ChevronRight, Download, Pencil, Plus, Printer, ReceiptText, RotateCcw, Trash2 } from 'lucide-react';
 import {
   Card,
   CardHead,
@@ -19,6 +20,7 @@ import { API_BASE, apiDelete, apiGet, apiPatch, apiPost, formatNaira, tokenStore
 import { useAcademicSettings } from '@/lib/academic';
 import { printPaymentReceipt } from '@/lib/receipt';
 import { useAuth } from '@/context/AuthContext';
+import { ROUTES } from '@/routes/paths';
 
 type Payment = {
   id: string;
@@ -55,6 +57,13 @@ type LedgerRow = {
   chargedKobo: number;
   paidKobo: number;
   outstandingKobo: number;
+  charges?: Array<{
+    id: string;
+    category: string;
+    amountKobo: number;
+    description?: string | null;
+    feeScheduleId?: string | null;
+  }>;
   payments: Payment[];
 };
 
@@ -522,6 +531,22 @@ export const FinancePaymentsPage = () => {
             <p className="mt-0.5 text-xs text-muted">{ledger.data?.meta.total ?? 0} student(s) · {session || '—'} · {term || '—'}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            {canApprove && (
+              <Link
+                to={ROUTES.adminFinanceSettings}
+                className="inline-flex min-h-10 items-center rounded border border-line bg-white px-4 text-sm font-bold text-brand-800 hover:border-brand-500"
+              >
+                <Plus size={15} className="mr-2" /> Add fee
+              </Link>
+            )}
+            {canApprove && (
+              <Link
+                to={ROUTES.adminFeeNotices}
+                className="inline-flex min-h-10 items-center rounded border border-brand-500 bg-brand-50 px-4 text-sm font-bold text-brand-800 hover:bg-brand-100"
+              >
+                <BellRing size={15} className="mr-2" /> Send fee notice
+              </Link>
+            )}
             <button type="button" onClick={downloadLedgerPdf} disabled={downloadingLedger || !session || !term} className="inline-flex min-h-10 items-center rounded border border-line bg-white px-4 text-sm font-bold hover:border-brand-500 hover:text-brand-700 disabled:opacity-60">
               <Download size={15} className="mr-2" /> {downloadingLedger ? 'Preparing…' : 'Ledger PDF'}
             </button>
@@ -562,13 +587,14 @@ export const FinancePaymentsPage = () => {
         ) : (
           <>
             <TableWrap>
-              <table className="w-full min-w-[900px] text-left text-sm">
+              <table className="w-full min-w-[1120px] text-left text-sm">
                 <thead>
                   <tr>
                     <Th>S/N</Th>
                     <Th>Admission Number</Th>
                     <Th>Student</Th>
                     <Th>Class</Th>
+                    <Th>Fee items</Th>
                     <Th>Total Paid</Th>
                     <Th>Outstanding</Th>
                     <Th>Remarks</Th>
@@ -585,6 +611,24 @@ export const FinancePaymentsPage = () => {
                           <Td className="font-bold">{row.admissionNumber || '—'}</Td>
                           <Td>{row.name}<span className="block text-xs text-muted">{row.payments.length} payment(s)</span></Td>
                           <Td>{row.className || '—'}</Td>
+                          <Td>
+                            {row.charges?.length ? (
+                              <div className="flex max-w-[280px] flex-wrap gap-1.5">
+                                {row.charges.map((charge) => (
+                                  <span
+                                    key={charge.id}
+                                    title={charge.description || charge.category.replaceAll('_', ' ')}
+                                    className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-800"
+                                  >
+                                    {charge.category.replaceAll('_', ' ')}
+                                    <span className="font-extrabold">{money(charge.amountKobo)}</span>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted">No charges</span>
+                            )}
+                          </Td>
                           <Td className="font-bold text-brand-700">{money(row.paidKobo)}</Td>
                           <Td className={row.outstandingKobo > 0 ? 'font-bold text-rose-700' : 'font-bold text-brand-700'}>{money(row.outstandingKobo)}</Td>
                           <Td>{row.outstandingKobo > 0 ? 'Balance outstanding' : 'No outstanding balance'}</Td>
@@ -592,7 +636,7 @@ export const FinancePaymentsPage = () => {
                         </tr>
                         {isOpen && (
                           <tr key={`${row.id}-details`}>
-                            <td colSpan={8} className="bg-cream px-5 py-4">
+                            <td colSpan={9} className="bg-cream px-5 py-4">
                               <div className="overflow-x-auto rounded border border-line bg-white">
                                 <table className="w-full min-w-[860px] text-left text-xs">
                                   <thead>

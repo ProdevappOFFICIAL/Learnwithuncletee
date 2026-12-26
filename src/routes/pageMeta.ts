@@ -137,6 +137,7 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   entry(ROUTES.adminFinanceExpenditures, 'Expenditures'),
   entry(ROUTES.adminFinanceReports, 'Financial Reports'),
   entry(ROUTES.adminFinanceSettings, 'Finance Settings'),
+  entry(ROUTES.adminFeeNotices, 'Fee Notifications'),
   entry(ROUTES.adminCalendar, 'School Calendar'),
   entry(ROUTES.adminResults, 'Admin Results'),
   entry(ROUTES.adminResultsNotification, 'Admin Results Notification'),

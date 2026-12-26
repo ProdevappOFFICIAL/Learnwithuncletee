@@ -24,8 +24,13 @@ import { apiGet, apiPost } from '@/lib/api';
 export interface FeedItem {
   id: string;
   kind: string;
+  /** Persistent notifications: GENERAL or FEE. */
+  notificationKind?: string;
   title: string;
   detail: string;
+  contentMarkdown?: string | null;
+  design?: any;
+  feeFilter?: any;
   to: string;
   persistent?: boolean;
   type?: string;

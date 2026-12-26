@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { BarChart3, HandCoins, ReceiptText, Settings2 } from 'lucide-react';
+import { BellRing, BarChart3, HandCoins, ReceiptText, Settings2 } from 'lucide-react';
 import { PageHeader } from '@/components/dashboard/DashboardUI';
 import { ROUTES } from '@/routes/paths';
 import { useAuth } from '@/context/AuthContext';
@@ -9,6 +9,7 @@ const tabs = [
   { to: ROUTES.adminFinanceExpenditures, label: 'Expenditures', icon: HandCoins },
   { to: ROUTES.adminFinanceReports, label: 'Reports', icon: BarChart3 },
   { to: ROUTES.adminFinanceSettings, label: 'Settings', icon: Settings2, adminOnly: true },
+  { to: ROUTES.adminFeeNotices, label: 'Fee Notices', icon: BellRing, adminOnly: true },
 ];
 
 export const AdminFinancePage = () => {

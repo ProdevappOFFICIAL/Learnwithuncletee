@@ -106,6 +106,7 @@ import { FinancePaymentsPage } from '@/pages/dashboard/admin/FinancePaymentsPage
 import { FinanceExpendituresPage } from '@/pages/dashboard/admin/FinanceExpendituresPage';
 import { FinanceReportsPage } from '@/pages/dashboard/admin/FinanceReportsPage';
 import { FinanceSettingsPage } from '@/pages/dashboard/admin/FinanceSettingsPage';
+import { FeeNoticesPage } from '@/pages/dashboard/admin/FeeNoticesPage';
 import { StudentUncleTeepediaPage } from '@/pages/dashboard/student/StudentUncleTeepediaPage';
 import { StudentUncleTeepediaPlayPage } from '@/pages/dashboard/student/StudentUncleTeepediaPlayPage';
 
@@ -251,6 +252,7 @@ const appRoutes = [
               { path: 'expenditures', element: <FinanceExpendituresPage /> },
               { path: 'reports', element: <FinanceReportsPage /> },
               { path: 'settings', element: <FinanceSettingsPage /> },
+              { path: 'notices', element: <FeeNoticesPage /> },
             ],
           },
           { path: 'calendar', element: <AdminCalendarPage /> },

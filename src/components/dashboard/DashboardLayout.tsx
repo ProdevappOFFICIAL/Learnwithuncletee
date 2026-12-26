@@ -15,6 +15,8 @@ import { avatarOf, useAuth } from '@/context/AuthContext';
 import { apiGet } from '@/lib/api';
 import { admissionNumberOnly, staffCodeOnly } from '@/lib/student';
 import { NotificationDrawer, readSeen, useNotificationFeed } from './NotificationDrawer';
+import { FeeNoticePopup } from './FeeNoticePopup';
+import { ChatDock } from './chat/ChatDock';
 import { AccountDialog } from './AccountDialog';
 import { AccountSwitcherDialog } from './AccountSwitcherDialog';
 import { AiChatDrawer, type AiChatMode } from './ai/AiChatDrawer';
@@ -786,6 +788,8 @@ export const DashboardLayout = ({ role, nav }: Props) => {
         </main>
       </div>
 
+      {user && <ChatDock />}
+
       {/* Overlays live at layout root: the sticky topbar's backdrop-blur would
           otherwise trap `fixed` positioning inside the 68px header. */}
       <NotificationDrawer
@@ -796,6 +800,7 @@ export const DashboardLayout = ({ role, nav }: Props) => {
       <AccountDialog open={accountOpen} onClose={() => setAccountOpen(false)} />
       <AccountSwitcherDialog open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
       <AiChatDrawer mode={aiMode} onModeChange={changeAiMode} onClose={() => setAiMode('closed')} />
+      <FeeNoticePopup />
     </div>
   );
 };

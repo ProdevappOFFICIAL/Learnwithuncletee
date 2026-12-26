@@ -21,17 +21,27 @@ type Payment = {
   term: string;
 };
 
+type FeeCharge = {
+  id: string;
+  category: string;
+  amountKobo: number;
+  description?: string | null;
+  term?: string;
+};
+
 type TermSummary = {
   term: string;
   chargedKobo: number;
   paidKobo: number;
   outstandingKobo: number;
+  charges?: FeeCharge[];
 };
 
 type TransactionsResponse = {
   session: string;
   term: string;
   payments: Payment[];
+  charges?: FeeCharge[];
   chargedKobo: number;
   paidKobo: number;
   outstandingKobo: number;
@@ -118,6 +128,20 @@ export const StudentTransactionsPage = () => {
                     </dd>
                   </div>
                 </dl>
+                {(row.charges?.length ?? 0) > 0 && (
+                  <div className="mt-3 flex flex-wrap gap-1.5 border-t border-line pt-3">
+                    {(row.charges ?? []).map((charge) => (
+                      <span
+                        key={charge.id}
+                        title={charge.description || charge.category.replaceAll('_', ' ')}
+                        className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-800"
+                      >
+                        {charge.category.replaceAll('_', ' ')}
+                        <span className="font-extrabold">{formatNaira(charge.amountKobo)}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>

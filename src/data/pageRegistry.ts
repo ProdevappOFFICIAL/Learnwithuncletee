@@ -44,6 +44,7 @@ export const PAGE_REGISTRY: WebPageDefinition[] = [
   page('admin.finance.expenditures', 'ADMIN', 'Finance', 'Expenditures', '/dashboard/admin/finance/expenditures', ADMIN, true),
   page('admin.finance.reports', 'ADMIN', 'Finance', 'Financial Reports', '/dashboard/admin/finance/reports', ADMIN, true),
   page('admin.finance.settings', 'ADMIN', 'Finance', 'Finance Settings', '/dashboard/admin/finance/settings', ADMIN, true),
+  page('admin.finance.notices', 'ADMIN', 'Finance', 'Fee Notifications', '/dashboard/admin/finance/notices', ADMIN, true),
   page('admin.calendar', 'ADMIN', 'Settings', 'School Calendar', '/dashboard/admin/calendar', ADMIN),
   page('admin.results', 'ADMIN', 'Exams & Results', 'Results', '/dashboard/admin/results', ADMIN, true),
   page('admin.results-notification', 'ADMIN', 'Exams & Results', 'Results Notification', '/dashboard/admin/results-notification', ADMIN),
