@@ -23,7 +23,7 @@ import { AiChatDrawer, type AiChatMode } from './ai/AiChatDrawer';
 import { PageAccessDenied, PageLockGate } from './PageAccessGuards';
 import { pageKeyForPath } from '@/data/pageRegistry';
 import { ACCENT_HEX, DEFAULT_LAYOUT, SIDEBAR_BG, type LayoutConfig } from '@/lib/pageAccess';
-import { siteLogoSrc } from '@/lib/branding';
+import { CHRISTMAS_LOGO, siteLogoSrc } from '@/lib/branding';
 
 interface Props {
   role: DashboardRole;
@@ -111,6 +111,8 @@ const rowContains = 'text-white hover:bg-white/[0.07]';
 export const DashboardLayout = ({ role, nav }: Props) => {
   const [open, setOpen] = useState(false);
   const { user, can, logout, accounts } = useAuth();
+  const logoSrc = siteLogoSrc();
+  const christmasLogo = logoSrc === CHRISTMAS_LOGO;
   const layout: LayoutConfig = {
     ...DEFAULT_LAYOUT,
     ...(user?.layout ?? {}),
@@ -515,7 +517,15 @@ export const DashboardLayout = ({ role, nav }: Props) => {
         className={cx('flex items-center gap-3 px-5 pb-3 pt-5', isCollapsed && 'justify-center px-0')}
         title={isCollapsed ? layout.brandLabel || siteInfo.name : undefined}
       >
-        <img src={siteLogoSrc()} alt="Learnwithuncletee" className="h-8 w-8 shrink-0 rounded-full border border-white/20 object-cover" />
+        <img
+          src={logoSrc}
+          alt="Learnwithuncletee"
+          className={
+            christmasLogo
+              ? 'h-8 w-8 shrink-0 object-contain'
+              : 'h-8 w-8 shrink-0 rounded-full border border-white/20 object-cover'
+          }
+        />
         {!isCollapsed && (
           <span className="font-display text-sm font-extrabold leading-tight">
             {layout.brandLabel || siteInfo.name}
