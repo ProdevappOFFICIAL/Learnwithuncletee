@@ -18,8 +18,8 @@ export const StudentFeesPage = () => {
     setPaying(invoiceId);
     setNotice(null);
     try {
-      await apiPost(`/fees/${invoiceId}/pay`, { amountNaira: balanceKobo / 100, method: 'Transfer' });
-      setNotice('Payment recorded. Receipt sent to your guardian.');
+      await apiPost(`/fees/${invoiceId}/self-pay`, { amountNaira: balanceKobo / 100, method: 'Transfer' });
+      setNotice('Payment submitted. Your balance updates once the school confirms receipt.');
       reload();
     } catch (e: any) {
       setNotice(e?.message ?? 'Payment failed');
