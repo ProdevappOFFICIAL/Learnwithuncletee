@@ -6,6 +6,7 @@ import StudentIDCard from '@/components/ui/StudentIDCard';
 import { useAuth, useResource } from '@/context/AuthContext';
 import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { admissionNumberOnly } from '@/lib/student';
+import { siteLogoSrc } from '@/lib/branding';
 import { downloadStudentIdCard } from '@/lib/studentIdCard';
 import { UploadButton } from '@/lib/uploadthing';
 import type { ClassItem, CombinationItem, DisciplineActionItem, StudentRow } from '@/data/dashboard';
@@ -133,7 +134,7 @@ const PupilIDCard = ({ row, onClose }: { row: StudentRow; onClose: () => void })
       <div className="mx-auto w-full max-w-3xl p-6">
         <div ref={cardRef}>
           <StudentIDCard
-            schoolLogo="/logo.png"
+            schoolLogo={siteLogoSrc()}
             studentImage={row.student?.photoUrl || row.img || ''}
             surname={surname}
             otherNames={otherNames}

@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
+import { siteLogoSrc } from '@/lib/branding';
 
 export const PageHeader = ({
   eyebrow,
@@ -90,7 +91,7 @@ export const BannerCard = ({
   >
     <div className="relative max-w-xl">
       <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.18em] text-lime-accent">
-        <img src="/logo.png" alt="" className="h-6 w-6 rounded-full border border-white/30 object-cover" />
+        <img src={siteLogoSrc()} alt="" className="h-6 w-6 rounded-full border border-white/30 object-cover" />
         {eyebrow}
       </p>
       <h2 className="mt-3 font-display text-2xl font-extrabold leading-tight sm:text-3xl">{title}</h2>

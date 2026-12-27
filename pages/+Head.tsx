@@ -1,10 +1,11 @@
+import { faviconHref } from '@/lib/branding';
+
 const SITE_URL = (
   import.meta.env.PUBLIC_ENV__SITE_URL ||
   import.meta.env.VITE_SITE_URL ||
   'https://www.learnwithuncletee.org'
 ).replace(/\/$/, '');
-
-const organisation = {
+const organisationFor = (logoPath: string) => ({
   '@context': 'https://schema.org',
   '@type': 'EducationalOrganization',
   '@id': `${SITE_URL}/#organization`,
@@ -12,14 +13,14 @@ const organisation = {
   url: SITE_URL,
   logo: {
     '@type': 'ImageObject',
-    url: `${SITE_URL}/logo.png`,
+    url: `${SITE_URL}${logoPath}`,
     width: 512,
     height: 512,
   },
   image: `${SITE_URL}/school.JPG`,
   description:
     'A welcoming school community focused on academic excellence, character development and student growth.',
-};
+});
 
 const website = {
   '@context': 'https://schema.org',
@@ -39,10 +40,11 @@ const website = {
 };
 
 export function Head() {
+  const logoPath = faviconHref();
   return (
     <>
-      <link rel="icon" type="image/png" href="/logo.png" />
-      <link rel="apple-touch-icon" href="/logo.png" />
+      <link rel="icon" type="image/png" href={logoPath} />
+      <link rel="apple-touch-icon" href={logoPath} />
       <meta name="theme-color" content="#0B6B3A" />
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -56,7 +58,7 @@ export function Head() {
       <meta name="twitter:creator" content="@learnwithuncletee" />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify([organisation, website]) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify([organisationFor(logoPath), website]) }}
       />
     </>
   );

@@ -1,4 +1,5 @@
 import { usePageContext } from 'vike-react/usePageContext';
+import { siteLogoSrc } from '@/lib/branding';
 
 export default function Page() {
   const pageContext = usePageContext();
@@ -14,7 +15,7 @@ export default function Page() {
       <header className="border-b border-line bg-white">
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
           <a href="/" className="flex items-center gap-3">
-            <img src="/logo.png" alt="Learnwithuncletee" className="h-10 w-10 object-contain" />
+            <img src={siteLogoSrc()} alt="Learnwithuncletee" className="h-10 w-10 object-contain" />
             <span className="text-lg font-extrabold tracking-tight">Learnwithuncletee</span>
           </a>
           <a

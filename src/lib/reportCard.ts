@@ -1,6 +1,7 @@
 import type { GradeData } from '@/data/dashboard';
 import { siteInfo } from '@/data/content';
 import { admissionNumberOnly } from '@/lib/student';
+import { siteLogoSrc } from '@/lib/branding';
 
 export interface ReportCardInput {
   pupilName: string;
@@ -48,7 +49,7 @@ export function printReportCard(input: ReportCardInput) {
       @media print { body { margin: 0; } }
     </style></head><body>
     <div class="head">
-      <img src="${window.location.origin}/logo.png" alt="" />
+      <img src="${window.location.origin}${siteLogoSrc()}" alt="" />
       <div><h1>${siteInfo.name}</h1><p>Academic Report Card · ${className} · ${term}, ${session} session</p></div>
     </div>
     <div class="meta">

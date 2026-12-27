@@ -28,12 +28,12 @@ export const primaryNavLinks: NavLink[] = [
   { to: ROUTES.contact, label: 'Contact' },
 ];
 
-// TODO: replace with verified figures from school management
+// Fallback figures only — published site content stats override these.
 export const keyStats: StatItem[] = [
-  { id: 'students', label: 'Students', value: '1,200+' },
-  { id: 'teachers', label: 'Qualified Teachers', value: '85+' },
-  { id: 'years', label: 'Years of Excellence', value: '18' },
-  { id: 'programmes', label: 'Academic Programmes', value: '3' },
+  { id: 'students', label: 'Students', value: '150+' },
+  { id: 'teachers', label: 'Qualified Teachers', value: '30+' },
+  { id: 'years', label: 'Years of Excellence', value: '5' },
+  { id: 'programmes', label: 'Academic Programmes', value: '6' },
   { id: 'facilities', label: 'Campus Facilities', value: '12' },
 ];
 

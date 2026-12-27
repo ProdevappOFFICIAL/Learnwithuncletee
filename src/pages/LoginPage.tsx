@@ -7,6 +7,7 @@ import { PageMetadata } from '@/components/ui/PageMetadata';
 import { ChevronLeft, LockKeyhole } from 'lucide-react';
 import { avatarOf, isGateChallenge, useAuth } from '@/context/AuthContext';
 import { apiPost } from '@/lib/api';
+import { siteLogoSrc } from '@/lib/branding';
 
 const inputClass = 'mt-2 min-h-12 w-full rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100';
 
@@ -185,7 +186,7 @@ export const LoginPage = () => {
       >
         <div className="relative max-w-xl">
           <Link to={ROUTES.home} className="mb-10 inline-flex items-center gap-3">
-            <img src="/logo.png" alt="" className="h-12 w-12 rounded-full object-cover" />
+            <img src={siteLogoSrc()} alt="" className="h-12 w-12 rounded-full object-cover" />
             <span className="font-extrabold">{siteInfo.name}</span>
           </Link>
           <p className="text-xs font-bold uppercase tracking-[.18em] text-lime-accent">School portal</p>

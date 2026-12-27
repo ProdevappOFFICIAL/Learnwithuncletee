@@ -5,6 +5,7 @@ import { isGateChallenge, useAuth } from '@/context/AuthContext';
 import { apiGet, apiGetPublic, apiPost } from '@/lib/api';
 import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
+import { siteLogoSrc } from '@/lib/branding';
 import { ProctorPhotoGate } from '@/components/exam/ProctorPhotoGate';
 import { QuestionAttachment } from '@/components/exam/QuestionAttachment';
 import { CheckCircle2, ChevronLeft } from 'lucide-react';
@@ -421,7 +422,7 @@ export const ExaminationPage = () => {
         >
           <div className="relative max-w-xl">
             <Link to={ROUTES.home} className="mb-10 inline-flex items-center gap-3">
-              <img src="/logo.png" alt="" className="h-12 w-12 rounded-full object-cover" />
+              <img src={siteLogoSrc()} alt="" className="h-12 w-12 rounded-full object-cover" />
               <span className="font-extrabold">{siteInfo.name}</span>
             </Link>
             <p className="text-xs font-bold uppercase tracking-[.18em] text-lime-accent">

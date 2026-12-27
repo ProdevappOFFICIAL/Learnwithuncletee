@@ -4,6 +4,7 @@ import { useAuth, useResource } from '@/context/AuthContext';
 import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
 import { admissionNumberOnly } from '@/lib/student';
+import { siteLogoSrc } from '@/lib/branding';
 import { PageAccessBoundary } from '@/components/dashboard/PageAccessGuards';
 import { BookOpen, CheckCircle2, Clock, Loader2, Lock, LogOut, User } from 'lucide-react';
 
@@ -73,7 +74,7 @@ export const ExamDashboardPage = () => {
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3">
           <Link to={ROUTES.home} className="flex min-w-0 items-center gap-3">
             <img
-              src="/logo.png"
+              src={siteLogoSrc()}
               alt=""
               className="h-10 w-10 shrink-0 rounded-full border border-white/20 object-cover sm:h-11 sm:w-11"
             />

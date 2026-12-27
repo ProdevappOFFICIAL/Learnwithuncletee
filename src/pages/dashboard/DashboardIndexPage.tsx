@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 import { ROUTES } from '@/routes/paths';
 import { Container } from '@/components/ui/Container';
 import { PageMetadata } from '@/components/ui/PageMetadata';
+import { siteLogoSrc } from '@/lib/branding';
 
 const portals = [
   { to: ROUTES.studentDashboard, title: 'Student Portal', text: 'Dashboard · Fees · Results · Assignments · Virtual Class', initials: 'ST', bg: 'bg-brand-500' },
@@ -14,7 +15,7 @@ export const DashboardIndexPage = () => (
     <PageMetadata title="Portals" description="Choose your Learnwithuncletee portal." />
     <Container>
       <Link to={ROUTES.home} className="inline-flex items-center gap-2">
-        <img src="/logo.png" alt="" className="h-10 w-10 rounded-full border border-line object-cover" />
+        <img src={siteLogoSrc()} alt="" className="h-10 w-10 rounded-full border border-line object-cover" />
         <span className="font-display font-extrabold">Learnwithuncletee</span>
       </Link>
       <p className="mt-8 inline-flex items-center border-l-2 border-brand-500 pl-3 text-xs font-bold uppercase tracking-widest text-brand-700">Portals</p>

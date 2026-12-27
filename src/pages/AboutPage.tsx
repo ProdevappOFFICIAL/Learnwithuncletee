@@ -2,6 +2,7 @@ import { Layout } from '@/components/layout/Layout';
 import { Container } from '@/components/ui/Container';
 import { PageHero } from '@/components/ui/PageHero';
 import { ROUTES } from '@/routes/paths';
+import { siteLogoSrc } from '@/lib/branding';
 import { ChevronRight } from 'lucide-react';
 import { SiteIcon, SiteImage, SiteLink, SiteText, useSiteLeadership, useSitePage } from '@/site/SiteContent';
 
@@ -86,7 +87,7 @@ export const AboutPage = () => {
               <article key={member.id} className="border border-line bg-white p-6">
                 <div className="flex items-center gap-4">
                   <div className="flex h-14 w-14 items-center justify-center rounded-full bg-brand-100 text-xl font-bold text-brand-700">
-                    <img src={member.img || '/logo.png'} alt="" className="h-14 w-14 rounded-full object-cover" />
+                    <img src={member.img || siteLogoSrc()} alt="" className="h-14 w-14 rounded-full object-cover" />
                   </div>
                   <div>
                     <h3 className="font-bold">{member.name}</h3>

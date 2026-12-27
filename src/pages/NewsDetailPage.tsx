@@ -1,17 +1,16 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Layout } from '@/components/layout/Layout';
 import { Container } from '@/components/ui/Container';
 import { PageMetadata } from '@/components/ui/PageMetadata';
+import { ArticleBody } from '@/components/news/ArticleBody';
 import { ROUTES } from '@/routes/paths';
 import { apiGetPublic, apiPost } from '@/lib/api';
+import { siteLogoSrc } from '@/lib/branding';
 import { LIST_GC, LIST_STALE } from '@/lib/pagedQuery';
 import type { NoticeData } from '@/data/dashboard';
 import { Check, ChevronLeft, Link2, ThumbsDown, ThumbsUp } from 'lucide-react';
-
-// Code-split: editor package (viewer) loads only on this route.
-const NewsContent = lazy(() => import('@/lib/mdxEditor').then((m) => ({ default: m.NewsContent })));
 
 type Vote = 'like' | 'dislike' | null;
 const voteKey = (id: string) => `lwu_react_${id}`;
@@ -112,13 +111,23 @@ export const NewsDetailPage = () => {
   };
 
 
+  const siteOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://www.learnwithuncletee.org';
+  const articleUrl = id ? `${siteOrigin}/news/${encodeURIComponent(id)}` : `${siteOrigin}/news`;
+  const articleDescription = article ? article.description || plainExcerpt(article.body) : '';
+  const rawCover = article?.coverUrl || '/school.JPG';
+  const absoluteCover = /^https?:\/\//i.test(rawCover)
+    ? rawCover
+    : `${siteOrigin}${rawCover.startsWith('/') ? '' : '/'}${rawCover}`;
+
   return (
     <Layout>
       {status === 'ready' && article && (
         <PageMetadata
           title={article.title}
-          description={article.description || plainExcerpt(article.body)}
+          description={articleDescription}
           image={article.coverUrl ?? '/school.JPG'}
+          url={articleUrl}
           type="article"
           publishedTime={article.createdAt}
           modifiedTime={article.updatedAt ?? article.createdAt}
@@ -130,17 +139,25 @@ export const NewsDetailPage = () => {
               '@context': 'https://schema.org',
               '@type': 'NewsArticle',
               headline: article.title,
-              description: article.description || plainExcerpt(article.body),
-              image: [article.coverUrl ?? `${typeof window !== 'undefined' ? window.location.origin : ''}/school.JPG`],
+              description: articleDescription,
+              image: [{ '@type': 'ImageObject', url: absoluteCover, caption: article.title }],
+              thumbnailUrl: absoluteCover,
               datePublished: article.createdAt,
               dateModified: article.updatedAt ?? article.createdAt,
-              author: [{ '@type': 'Organization', name: 'Learnwithuncletee', url: 'https://www.learnwithuncletee.org' }],
+              author: [{ '@type': 'Organization', name: 'Learnwithuncletee', url: siteOrigin }],
               publisher: {
                 '@type': 'Organization',
                 name: 'Learnwithuncletee',
-                logo: { '@type': 'ImageObject', url: 'https://www.learnwithuncletee.org/logo.png' },
+                url: siteOrigin,
+                logo: {
+                  '@type': 'ImageObject',
+                  url: `${siteOrigin}${siteLogoSrc()}`,
+                  width: 512,
+                  height: 512,
+                },
               },
-              url: typeof window !== 'undefined' ? window.location.href : '',
+              mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl },
+              url: articleUrl,
               articleSection: article.category,
               inLanguage: 'en-NG',
               isAccessibleForFree: true,
@@ -149,9 +166,9 @@ export const NewsDetailPage = () => {
               '@context': 'https://schema.org',
               '@type': 'BreadcrumbList',
               itemListElement: [
-                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.learnwithuncletee.org' },
-                { '@type': 'ListItem', position: 2, name: 'News', item: 'https://www.learnwithuncletee.org/news' },
-                { '@type': 'ListItem', position: 3, name: article.title, item: typeof window !== 'undefined' ? window.location.href : '' },
+                { '@type': 'ListItem', position: 1, name: 'Home', item: siteOrigin },
+                { '@type': 'ListItem', position: 2, name: 'News', item: `${siteOrigin}/news` },
+                { '@type': 'ListItem', position: 3, name: article.title, item: articleUrl },
               ],
             },
           ]}
@@ -204,14 +221,18 @@ export const NewsDetailPage = () => {
 
       {status === 'ready' && article && (
         <>
-          <section
-            className="relative isolate flex min-h-[320px] items-end overflow-hidden bg-brand-900 py-14 text-white sm:min-h-[400px]"
-            style={{
-              backgroundImage: `linear-gradient(90deg, rgba(4,58,33,.92), rgba(4,58,33,.52)), url(${article.coverUrl ?? '/school.JPG'})`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }}
-          >
+          <section className="relative isolate flex min-h-[320px] items-end overflow-hidden bg-brand-900 py-14 text-white sm:min-h-[400px]">
+            <img
+              src={article.coverUrl ?? '/school.JPG'}
+              alt={article.title}
+              loading="eager"
+              fetchPriority="high"
+              className="absolute inset-0 -z-10 h-full w-full object-cover"
+            />
+            <div
+              className="absolute inset-0 -z-10 bg-gradient-to-r from-brand-900/95 via-brand-900/75 to-brand-900/35"
+              aria-hidden="true"
+            />
             <Container className="relative">
               <nav aria-label="Breadcrumb" className="mb-6 text-sm text-white/70">
                 <Link to={ROUTES.home} className="hover:text-white">Home</Link>
@@ -240,9 +261,7 @@ export const NewsDetailPage = () => {
               <div className="mx-auto max-w-3xl">
 
                 <div className="mt-6">
-                  <Suspense fallback={<div className="h-40 animate-pulse bg-brand-50" aria-label="Loading content" />}>
-                    <NewsContent markdown={article.body} />
-                  </Suspense>
+                  <ArticleBody markdown={article.body} />
                 </div>
 
                 <div className="mt-10 flex flex-wrap items-center gap-2 border-t border-line pt-6" aria-label="React to this announcement">

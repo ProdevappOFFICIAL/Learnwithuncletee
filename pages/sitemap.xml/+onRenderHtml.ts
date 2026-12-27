@@ -37,9 +37,17 @@ const staticPaths = [
   { path: '/contact', key: 'contact', changefreq: 'yearly', priority: '0.6' },
   { path: '/news', key: 'news', changefreq: 'daily', priority: '0.8' },
   { path: '/uncle-teepedia', key: '', changefreq: 'weekly', priority: '0.6' },
+  { path: '/assistance', key: '', changefreq: 'monthly', priority: '0.6' },
 ];
 
-type Notice = { id: string; title?: string; coverUrl?: string | null; updatedAt?: string; createdAt?: string };
+type Notice = {
+  id: string;
+  title?: string;
+  description?: string | null;
+  coverUrl?: string | null;
+  updatedAt?: string;
+  createdAt?: string;
+};
 
 const absImage = (value?: string | null) => {
   const raw = String(value || '').trim();
@@ -111,11 +119,11 @@ export async function onRenderHtml(pageContext: PageContextServer) {
     newsItems(),
     Promise.all(staticPaths.map((item) => siteHeroImage(item.key))),
   ]);
-  const imageTag = (image: string, title?: string) =>
+  const imageTag = (image: string, title?: string, caption?: string | null) =>
     image
       ? `\n    <image:image>\n      <image:loc>${escapeXml(image)}</image:loc>${
           title ? `\n      <image:title>${escapeXml(title)}</image:title>` : ''
-        }\n    </image:image>`
+        }${caption ? `\n      <image:caption>${escapeXml(caption)}</image:caption>` : ''}\n    </image:image>`
       : '';
   const urls = [
     ...staticPaths.map(
@@ -131,7 +139,7 @@ export async function onRenderHtml(pageContext: PageContextServer) {
       return `  <url>
     <loc>${SITE_URL}/news/${encodeURIComponent(article.id)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}
     <changefreq>monthly</changefreq>
-    <priority>0.7</priority>${imageTag(image, article.title)}
+    <priority>0.7</priority>${imageTag(image, article.title, article.description)}
   </url>`;
     }),
   ];

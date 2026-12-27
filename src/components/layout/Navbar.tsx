@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { ROUTES } from '@/routes/paths';
 import { avatarOf, useAuth } from '@/context/AuthContext';
-import { useSiteGlobal, SiteImage, SiteText } from '@/site/SiteContent';
+import { useSiteGlobal, useSiteEdit, SiteImage, SiteText } from '@/site/SiteContent';
+import { siteLogoSrc } from '@/lib/branding';
 import { LayoutDashboard, LogOut, Menu, X } from 'lucide-react';
 
 const homeForRole = (role: string) =>
@@ -35,6 +36,8 @@ export const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false);
   const { user, logout } = useAuth();
   const site = useSiteGlobal();
+  const siteEdit = useSiteEdit();
+  const logoSrc = siteLogoSrc(site.logo, { preview: Boolean(siteEdit?.editMode) });
   const baseNavLinks = (site.nav ?? []) as Array<{ label: string; to: string }>;
   // Falls back gracefully when a school has already customised its nav array.
   const navLinks = baseNavLinks.some((link) => link.to === ROUTES.uncleTeepedia)
@@ -138,7 +141,7 @@ export const Navbar = () => {
       </div>
       <nav className="mx-auto flex min-h-[76px] items-center justify-between gap-4 px-5 sm:px-8">
         <Link to={ROUTES.home} className="flex shrink-0 items-center gap-2" aria-label={`${site.siteName ?? 'School'} home`}>
-          <SiteImage path="global.logo" src={site.logo} alt={site.siteName ?? 'School logo'} loading="eager" className="h-12 w-12 rounded-full border border-line object-cover" />
+          <SiteImage path="global.logo" src={logoSrc} alt={site.siteName ?? 'School logo'} loading="eager" className="h-12 w-12 rounded-full border border-line object-cover" />
           <span className="max-w-[145px] text-sm font-extrabold leading-tight text-ink sm:max-w-none sm:text-base">
             <SiteText path="global.siteName" value={site.siteName} />
             <span className="mt-0.5 hidden text-[10px] font-semibold uppercase tracking-widest text-brand-600">School</span>

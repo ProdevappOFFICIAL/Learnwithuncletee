@@ -4,6 +4,7 @@ import { PageMetadata } from '@/components/ui/PageMetadata';
 import { apiGet, apiPost } from '@/lib/api';
 import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
+import { siteLogoSrc } from '@/lib/branding';
 import { QuestionAttachment } from '@/components/exam/QuestionAttachment';
 import {
   AlertTriangle,
@@ -898,7 +899,7 @@ export const ExamRoomPage = () => {
           <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex min-w-0 items-center gap-3 sm:gap-4">
               <Link to={ROUTES.home} aria-label="Home" className="shrink-0">
-                <img src="/logo.png" alt={siteInfo.name} className="h-9 w-9 rounded-full border border-line object-cover" />
+                <img src={siteLogoSrc()} alt={siteInfo.name} className="h-9 w-9 rounded-full border border-line object-cover" />
               </Link>
               <div className="min-w-0">
                 <h1 className="truncate text-base font-semibold leading-tight text-ink">{exam.exam_name}</h1>

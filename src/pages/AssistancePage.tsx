@@ -8,6 +8,7 @@ import { ArrowUp, Bot, CheckCircle2, ExternalLink, Loader2, Phone, Sparkles, Use
 import { Layout } from '@/components/layout/Layout';
 import { Container } from '@/components/ui/Container';
 import { apiGetPublic, apiPostPublic } from '@/lib/api';
+import { ASK_PLACEHOLDERS, useTypewriter } from '@/lib/useTypewriter';
 import { ROUTES } from '@/routes/paths';
 import { useSiteGlobal } from '@/site/SiteContent';
 
@@ -224,6 +225,10 @@ export const AssistancePage = () => {
   const initialQuestion = useRef(searchParams.get('q')?.trim() ?? '');
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [input, setInput] = useState('');
+  const typedPlaceholder = useTypewriter(ASK_PLACEHOLDERS, {
+    enabled: input.length === 0,
+    holdMs: 2200,
+  });
   const [busy, setBusy] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>(FALLBACK_SUGGESTIONS);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -434,7 +439,7 @@ export const AssistancePage = () => {
                   }}
                   rows={1}
                   maxLength={1500}
-                  placeholder="Ask a question about Learnwithuncletee…"
+                  placeholder={typedPlaceholder || 'Ask a question about Learnwithuncletee…'}
                   className="max-h-32 min-h-12 flex-1 resize-y rounded-xl border border-line bg-white px-3.5 py-3 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
                 />
                 <button

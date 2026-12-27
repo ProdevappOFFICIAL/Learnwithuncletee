@@ -12,6 +12,7 @@ import { NewsPage } from '@/pages/NewsPage';
 import { NewsDetailPage } from '@/pages/NewsDetailPage';
 import { FormPage } from '@/pages/FormPage';
 import { UncleTeepediaPage } from '@/pages/UncleTeepediaPage';
+import { AssistancePage } from '@/pages/AssistancePage';
 
 /**
  * A public page linked to a private route (`/login`, `/dashboard`, ...).
@@ -43,6 +44,7 @@ export const PublicRoutes = () => (
     <Route path="/services" element={<ServicesPage />} />
     <Route path="/gallery" element={<GalleryPage />} />
     <Route path="/contact" element={<ContactPage />} />
+    <Route path="/assistance" element={<AssistancePage />} />
     <Route path="/news" element={<NewsPage />} />
     <Route path="/news/:id" element={<NewsDetailPage />} />
     <Route path="/form/:id" element={<FormPage />} />

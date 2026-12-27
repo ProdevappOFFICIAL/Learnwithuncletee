@@ -1,3 +1,5 @@
+import { siteLogoSrc } from '@/lib/branding';
+
 const escapeHtml = (value: unknown) =>
   String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -112,7 +114,7 @@ export const buildPaymentReceiptHtml = (payment: any, student?: any) => {
         ? 'reversed'
         : 'neutral';
 
-  const logoUrl = `${window.location.origin}/logo.png`;
+  const logoUrl = `${window.location.origin}${siteLogoSrc()}`;
   const receiptNo = String(payment?.receiptNo ?? '—');
   const dateLong = formatDate(payment?.paidAt);
   const dateTime = formatDateTime(payment?.paidAt);

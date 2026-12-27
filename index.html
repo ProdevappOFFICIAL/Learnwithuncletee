@@ -2,7 +2,19 @@
 <html lang="en" prefix="og: https://ogp.me/ns#">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/logo.png" />
+    <link id="site-favicon" rel="icon" type="image/png" href="/logo.png" />
+    <script>
+      // December seasonal favicon (school timezone: Africa/Lagos).
+      (function () {
+        try {
+          var month = new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Lagos', month: 'numeric' }).format(new Date());
+          if (month === '12') {
+            var icon = document.getElementById('site-favicon');
+            if (icon) icon.href = '/logo-christmas.png';
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <!-- ── Primary meta ──────────────────────────────────────────────────── -->
@@ -51,7 +63,7 @@
       "url": "https://learnwithuncletee.org",
       "logo": {
         "@type": "ImageObject",
-        "url": "https://learnwithuncletee.org/logo.png",
+        "url": "https://www.learnwithuncletee.org/logo.png",
         "width": 512,
         "height": 512
       },

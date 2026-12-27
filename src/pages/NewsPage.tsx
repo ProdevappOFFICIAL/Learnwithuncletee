@@ -5,6 +5,7 @@ import { Container } from '@/components/ui/Container';
 import { PageHero } from '@/components/ui/PageHero';
 import { PageMetadata } from '@/components/ui/PageMetadata';
 import { apiGetPublic } from '@/lib/api';
+import { siteLogoSrc } from '@/lib/branding';
 import { usePagedList } from '@/lib/pagedQuery';
 import type { NoticeData } from '@/data/dashboard';
 import { useSitePage } from '@/site/SiteContent';
@@ -65,6 +66,13 @@ export const NewsPage = () => {
     { initialLimit: 9 },
   );
   const articles = news.rows;
+  const siteOrigin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://www.learnwithuncletee.org';
+  const absoluteImage = (value?: string | null) => {
+    if (!value) return undefined;
+    if (/^https?:\/\//i.test(value)) return value;
+    return `${siteOrigin}${value.startsWith('/') ? '' : '/'}${value}`;
+  };
 
   const pickFilter = (f: string) => {
     setFilter(f);
@@ -86,11 +94,16 @@ export const NewsPage = () => {
             '@type': 'CollectionPage',
             name: 'News & Events — Learnwithuncletee',
             description: 'School updates, upcoming moments and stories from the Learnwithuncletee learning community.',
-            url: 'https://www.learnwithuncletee.org/news',
+            url: `${siteOrigin}/news`,
             publisher: {
               '@type': 'Organization',
               name: 'Learnwithuncletee',
-              logo: { '@type': 'ImageObject', url: 'https://www.learnwithuncletee.org/logo.png' },
+              logo: {
+                '@type': 'ImageObject',
+                url: `${siteOrigin}${siteLogoSrc()}`,
+                width: 512,
+                height: 512,
+              },
             },
             ...(articles && articles.length > 0
               ? {
@@ -99,9 +112,9 @@ export const NewsPage = () => {
                     itemListElement: articles.slice(0, 10).map((a, i) => ({
                       '@type': 'ListItem',
                       position: i + 1,
-                      url: `https://www.learnwithuncletee.org/news/${a.id}`,
+                      url: `${siteOrigin}/news/${a.id}`,
                       name: a.title,
-                      ...(a.coverUrl ? { image: a.coverUrl } : {}),
+                      ...(absoluteImage(a.coverUrl) ? { image: absoluteImage(a.coverUrl) } : {}),
                     })),
                   },
                 }
@@ -111,8 +124,8 @@ export const NewsPage = () => {
             '@context': 'https://schema.org',
             '@type': 'BreadcrumbList',
             itemListElement: [
-              { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.learnwithuncletee.org' },
-              { '@type': 'ListItem', position: 2, name: 'News & Events', item: 'https://www.learnwithuncletee.org/news' },
+              { '@type': 'ListItem', position: 1, name: 'Home', item: siteOrigin },
+              { '@type': 'ListItem', position: 2, name: 'News & Events', item: `${siteOrigin}/news` },
             ],
           },
         ]}

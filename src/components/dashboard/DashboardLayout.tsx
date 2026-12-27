@@ -23,6 +23,7 @@ import { AiChatDrawer, type AiChatMode } from './ai/AiChatDrawer';
 import { PageAccessDenied, PageLockGate } from './PageAccessGuards';
 import { pageKeyForPath } from '@/data/pageRegistry';
 import { ACCENT_HEX, DEFAULT_LAYOUT, SIDEBAR_BG, type LayoutConfig } from '@/lib/pageAccess';
+import { siteLogoSrc } from '@/lib/branding';
 
 interface Props {
   role: DashboardRole;
@@ -514,7 +515,7 @@ export const DashboardLayout = ({ role, nav }: Props) => {
         className={cx('flex items-center gap-3 px-5 pb-3 pt-5', isCollapsed && 'justify-center px-0')}
         title={isCollapsed ? layout.brandLabel || siteInfo.name : undefined}
       >
-        <img src="/logo.png" alt="Learnwithuncletee" className="h-8 w-8 shrink-0 rounded-full border border-white/20 object-cover" />
+        <img src={siteLogoSrc()} alt="Learnwithuncletee" className="h-8 w-8 shrink-0 rounded-full border border-white/20 object-cover" />
         {!isCollapsed && (
           <span className="font-display text-sm font-extrabold leading-tight">
             {layout.brandLabel || siteInfo.name}

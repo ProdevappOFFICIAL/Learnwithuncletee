@@ -1,9 +1,12 @@
 import { Link } from 'react-router-dom';
 import { ROUTES } from '@/routes/paths';
-import { SiteImage, SiteText, useSiteGlobal } from '@/site/SiteContent';
+import { SiteImage, SiteText, useSiteEdit, useSiteGlobal } from '@/site/SiteContent';
+import { siteLogoSrc } from '@/lib/branding';
 
 export const Footer = () => {
   const site = useSiteGlobal();
+  const siteEdit = useSiteEdit();
+  const logoSrc = siteLogoSrc(site.logo, { preview: Boolean(siteEdit?.editMode) });
   const navLinks = (site.nav ?? []) as Array<{ label: string; to: string }>;
   const secondary = [
     ...navLinks.slice(5),
@@ -17,7 +20,7 @@ export const Footer = () => {
       <div className="mx-auto grid max-w-7xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.5fr_1fr_1fr_1.2fr]">
         <div>
           <Link to={ROUTES.home} className="mb-4 flex items-center gap-3">
-            <SiteImage path="global.logo" src={site.logo} alt={`${site.siteName} logo`} className="h-12 w-12 rounded-full object-cover" />
+            <SiteImage path="global.logo" src={logoSrc} alt={`${site.siteName} logo`} className="h-12 w-12 rounded-full object-cover" />
             <SiteText path="global.siteName" value={site.siteName} className="text-lg font-extrabold" />
           </Link>
           <SiteText path="global.footerText" value={site.footerText} as="p" className="max-w-xs text-sm leading-relaxed text-white/70" multiline />

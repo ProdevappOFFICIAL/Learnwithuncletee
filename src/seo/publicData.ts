@@ -1,4 +1,5 @@
 import { siteDefaults, type SitePageKey } from '@/site/defaults';
+import { siteLogoSrc } from '@/lib/branding';
 
 export type PublicSeo = {
   title: string;
@@ -72,6 +73,7 @@ export const isPublicPath = (pathname: string) =>
   pathname === '/' ||
   Boolean(pageKeyByPath[pathname]) ||
   pathname === '/uncle-teepedia' ||
+  pathname === '/assistance' ||
   /^\/news\/[^/]+\/?$/.test(pathname) ||
   /^\/form\/[^/]+\/?$/.test(pathname);
 
@@ -79,7 +81,7 @@ async function getJson<T>(path: string): Promise<T | null> {
   try {
     const response = await fetch(`${API_URL}${path}`, {
       headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(6000),
     });
     if (!response.ok) return null;
     return (await response.json()) as T;
@@ -133,6 +135,17 @@ const titleWithSite = (title: string) => {
   return /learnwithuncletee/i.test(clean) ? clean : `${clean} | Learnwithuncletee`;
 };
 
+/** Plain-text excerpt from markdown body — used when an article has no description. */
+const excerptFromMarkdown = (value: unknown, max = 160) => {
+  const text = String(value ?? '')
+    .replace(/!\[[^\]]*]\([^)]*\)/g, ' ')
+    .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
+    .replace(/[#>*_`~]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+};
+
 const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
   const fallback = key ? (siteDefaults[key] as any) : null;
   return {
@@ -178,17 +191,42 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
     pageKeyByPath[pathname] ?? (pathname.startsWith('/news/') ? ('news' as SitePageKey) : undefined);
   const fallback = defaultSeoFor(key);
 
-  const [pageContent, globalContent, testimonials, gallery, leadership] = await Promise.all([
-    key ? getJson<{ content?: any }>(`/site-content/${key}`) : Promise.resolve(null),
-    getJson<{ content?: any }>('/site-content/global'),
-    getJson<any[]>('/site-content/testimonials'),
-    getJson<any[]>('/site-content/gallery'),
-    getJson<any[]>('/site-content/leadership'),
+  type SiteContentEnvelope = {
+    data?: { pageKey?: string; content?: any; publishedAt?: string | null };
+  };
+  type ListEnvelope = { data?: any[] };
+  const [
+    pagePayload,
+    globalPayload,
+    testimonialsPayload,
+    galleryPayload,
+    leadershipPayload,
+    studentUnionPayload,
+  ] = await Promise.all([
+    key ? getJson<SiteContentEnvelope>(`/site-content/${key}`) : Promise.resolve(null),
+    getJson<SiteContentEnvelope>('/site-content/global'),
+    getJson<ListEnvelope>('/site-content/testimonials'),
+    getJson<ListEnvelope>('/site-content/gallery'),
+    getJson<ListEnvelope>('/site-content/leadership'),
+    pathname === '/'
+      ? getJson<ListEnvelope>('/site-content/student-union')
+      : Promise.resolve(null),
   ]);
 
+  // The API wraps every response in `{ success, data }`. React Query hooks
+  // expect the unwrapped `data` payload (e.g. `{ pageKey, content }` for site
+  // pages, arrays for testimonials/gallery/leadership) — seed exactly that so
+  // SSR and the browser use published content instead of bundled defaults.
+  const pageData = pagePayload?.data ?? null;
+  const globalData = globalPayload?.data ?? null;
+  const testimonialsData = testimonialsPayload?.data;
+  const galleryData = galleryPayload?.data;
+  const leadershipData = leadershipPayload?.data;
+  const studentUnionData = studentUnionPayload?.data;
+
   const pageDefaults = key ? ({ ...(siteDefaults[key] as any) } as any) : {};
-  const merged = pageContent?.content ? { ...pageDefaults, ...(pageContent.content ?? {}) } : pageDefaults;
-  const pageHero = heroImageOf(key, pageContent?.content ?? pageDefaults);
+  const merged = pageData?.content ? { ...pageDefaults, ...(pageData.content ?? {}) } : pageDefaults;
+  const pageHero = heroImageOf(key, pageData?.content ?? pageDefaults);
 
   let seo: PublicSeo = {
     ...fallback,
@@ -208,11 +246,12 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
   };
 
   const seeds: PublicSeed[] = [];
-  if (key && pageContent) seeds.push({ key: ['site-content', key], value: pageContent });
-  if (globalContent) seeds.push({ key: ['site-content', 'global'], value: globalContent });
-  if (testimonials) seeds.push({ key: ['site-testimonials'], value: testimonials });
-  if (gallery) seeds.push({ key: ['site-gallery'], value: gallery });
-  if (leadership) seeds.push({ key: ['site-leadership'], value: leadership });
+  if (key && pageData) seeds.push({ key: ['site-content', key], value: pageData });
+  if (globalData) seeds.push({ key: ['site-content', 'global'], value: globalData });
+  if (Array.isArray(testimonialsData)) seeds.push({ key: ['site-testimonials'], value: testimonialsData });
+  if (Array.isArray(galleryData)) seeds.push({ key: ['site-gallery'], value: galleryData });
+  if (Array.isArray(leadershipData)) seeds.push({ key: ['site-leadership'], value: leadershipData });
+  if (Array.isArray(studentUnionData)) seeds.push({ key: ['site-student-union'], value: studentUnionData });
 
   if (pathname === '/') {
     const homeNews = await getJson<{ data?: any[] }>('/public-notices?limit=3');
@@ -222,10 +261,43 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
   if (pathname === '/news') {
     const news = await getJson<{ data?: any[]; meta?: any }>('/public-notices?page=1&limit=9');
     if (news) {
+      const items = news.data ?? [];
       seeds.push({
         key: ['public-news', 'All', '', 1, 9],
-        value: { data: news.data ?? [], meta: news.meta },
+        value: { data: items, meta: news.meta },
       });
+      seo = {
+        ...seo,
+        jsonLd: [
+          {
+            '@context': 'https://schema.org',
+            '@type': 'CollectionPage',
+            name: seo.title,
+            description: seo.description,
+            url: `${SITE_URL}/news`,
+            inLanguage: 'en-NG',
+            isPartOf: { '@type': 'WebSite', name: 'Learnwithuncletee', url: SITE_URL },
+            mainEntity: {
+              '@type': 'ItemList',
+              itemListElement: items.slice(0, 10).map((item: any, index: number) => ({
+                '@type': 'ListItem',
+                position: index + 1,
+                url: `${SITE_URL}/news/${encodeURIComponent(item.id)}`,
+                name: item.title,
+                ...(item.coverUrl ? { image: absoluteUrl(item.coverUrl) } : {}),
+              })),
+            },
+          },
+          {
+            '@context': 'https://schema.org',
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+              { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+              { '@type': 'ListItem', position: 2, name: 'News & Events', item: `${SITE_URL}/news` },
+            ],
+          },
+        ],
+      };
     }
   }
 
@@ -236,11 +308,15 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
     if (article?.data) {
       const item = article.data;
       const articleImage = item.coverUrl || pageHero;
+      const articleUrl = `${SITE_URL}${pathname}`;
+      const articleDescription =
+        item.description || excerptFromMarkdown(item.body) || fallback.description;
       seo = {
         ...seo,
         title: titleWithSite(item.title || 'News'),
-        description: item.description || fallback.description,
+        description: articleDescription,
         image: ogImage(articleImage),
+        url: articleUrl,
         type: 'article',
         publishedTime: item.createdAt,
         modifiedTime: item.updatedAt || item.createdAt,
@@ -250,17 +326,31 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
             '@context': 'https://schema.org',
             '@type': 'NewsArticle',
             headline: item.title,
-            description: item.description || fallback.description,
-            image: [absoluteUrl(articleImage)],
+            description: articleDescription,
+            image: [
+              {
+                '@type': 'ImageObject',
+                url: absoluteUrl(articleImage),
+                caption: item.title,
+              },
+            ],
+            thumbnailUrl: absoluteUrl(articleImage),
             datePublished: item.createdAt,
             dateModified: item.updatedAt || item.createdAt,
             author: [{ '@type': 'Organization', name: 'Learnwithuncletee', url: SITE_URL }],
             publisher: {
               '@type': 'Organization',
               name: 'Learnwithuncletee',
-              logo: { '@type': 'ImageObject', url: `${SITE_URL}/logo.png` },
+              url: SITE_URL,
+              logo: {
+                '@type': 'ImageObject',
+                url: `${SITE_URL}${siteLogoSrc()}`,
+                width: 512,
+                height: 512,
+              },
             },
-            url: `${SITE_URL}${pathname}`,
+            mainEntityOfPage: { '@type': 'WebPage', '@id': articleUrl },
+            url: articleUrl,
             articleSection: item.category,
             inLanguage: 'en-NG',
             isAccessibleForFree: true,
@@ -329,6 +419,16 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
       title: titleWithSite('UncleTeepedia Live Quiz Arena'),
       description:
         'Watch Learnwithuncletee quiz championships live, follow contestants and see the leaderboard update in real time.',
+    };
+  }
+
+  if (pathname === '/assistance') {
+    seo = {
+      ...seo,
+      title: titleWithSite('Learnwithuncletee Assistance — Ask anything about the school'),
+      description:
+        'Get answers about admissions, programmes, school contact details and more, or send an enquiry and book a callback with Learnwithuncletee.',
+      url: `${SITE_URL}/assistance`,
     };
   }
 
