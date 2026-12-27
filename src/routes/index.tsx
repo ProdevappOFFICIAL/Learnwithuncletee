@@ -107,6 +107,10 @@ import { FinanceExpendituresPage } from '@/pages/dashboard/admin/FinanceExpendit
 import { FinanceReportsPage } from '@/pages/dashboard/admin/FinanceReportsPage';
 import { FinanceSettingsPage } from '@/pages/dashboard/admin/FinanceSettingsPage';
 import { FeeNoticesPage } from '@/pages/dashboard/admin/FeeNoticesPage';
+import { AdminEnquiriesPage } from '@/pages/dashboard/admin/AdminEnquiriesPage';
+import { AdminResetPasswordPage } from '@/pages/dashboard/admin/AdminResetPasswordPage';
+import { StudentMaterialViewPage } from '@/pages/dashboard/student/StudentMaterialViewPage';
+import { AssistancePage } from '@/pages/AssistancePage';
 import { StudentUncleTeepediaPage } from '@/pages/dashboard/student/StudentUncleTeepediaPage';
 import { StudentUncleTeepediaPlayPage } from '@/pages/dashboard/student/StudentUncleTeepediaPlayPage';
 
@@ -121,6 +125,7 @@ const appRoutes = [
   { path: ROUTES.newsDetail, element: <NewsDetailPage /> },
   { path: ROUTES.gallery, element: <GalleryPage /> },
   { path: ROUTES.contact, element: <ContactPage /> },
+  { path: ROUTES.assistance, element: <AssistancePage /> },
   { path: ROUTES.uncleTeepedia, element: <UncleTeepediaPage /> },
   { path: ROUTES.uncleTeepediaWatch, element: <UncleTeepediaWatchPage /> },
   { path: ROUTES.login, element: <LoginPage /> },
@@ -190,6 +195,7 @@ const appRoutes = [
           { path: 'assignments', element: <StudentAssignmentsPage /> },
           { path: 'virtual-class', element: <StudentVirtualClassPage /> },
           { path: 'materials', element: <StudentMaterialsPage /> },
+          { path: 'materials/:id', element: <StudentMaterialViewPage /> },
           { path: 'conduct', element: <StudentConductPage /> },
           { path: 'transactions', element: <StudentTransactionsPage /> },
           { path: 'uncleteepedia', element: <StudentUncleTeepediaPage /> },
@@ -237,6 +243,7 @@ const appRoutes = [
           { index: true, element: <DashboardHomePage /> },
           { path: 'members', element: <AdminMembersPage /> },
           { path: 'members/list', element: <AdminMemberPage /> },
+          { path: 'members/reset-password', element: <AdminResetPasswordPage /> },
           { path: 'students', element: <AdminStudentsPage /> },
           { path: 'teachers', element: <AdminTeachersPage /> },
           { path: 'teachers/statuses', element: <AdminStatusPage /> },
@@ -267,6 +274,7 @@ const appRoutes = [
           { path: 'forms', element: <AdminFormsPage /> },
           { path: 'forms/preview', element: <AdminFormPreviewPage /> },
           { path: 'forms/responses', element: <FormResponsesPage /> },
+          { path: 'enquiries', element: <AdminEnquiriesPage /> },
           { path: 'exams', element: <ExamClassesPage /> },
           { path: 'exams/all', element: <AllExamsPage /> },
           { path: 'exams/subjects', element: <AllSubjectsPage /> },

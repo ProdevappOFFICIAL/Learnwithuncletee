@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BadgeCheck, IdCard, Plus, UserCog, Users, X } from 'lucide-react';
+import { BadgeCheck, IdCard, Pencil, Plus, UserCog, Users, X } from 'lucide-react';
 import {
   Card,
   CardHead,
   EmptyState,
   ErrorState,
   LoadingSkeleton,
+  Modal,
   PageHeader,
   Pill,
   TableWrap,
@@ -14,7 +15,7 @@ import {
   Th,
 } from '@/components/dashboard/DashboardUI';
 import { SearchSelect, type SearchOption } from '@/components/dashboard/SearchSelect';
-import { apiDelete, apiGet, apiPost } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import type { ClassItem, StatusAssignmentItem, StatusDefinitionItem, StatusScope } from '@/data/dashboard';
 
 interface StatusUserRow {
@@ -66,6 +67,8 @@ export const AdminStatusPage = () => {
   const [assignUserId, setAssignUserId] = useState('');
   const [assignStatusId, setAssignStatusId] = useState('');
   const [assignClassId, setAssignClassId] = useState('');
+  const [assignBio, setAssignBio] = useState('');
+  const [bioEdit, setBioEdit] = useState<{ assignment: StatusAssignmentItem; bio: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const definitions = useQuery({
@@ -92,6 +95,8 @@ export const AdminStatusPage = () => {
     setAssignUserId('');
     setAssignStatusId('');
     setAssignClassId('');
+    setAssignBio('');
+    setBioEdit(null);
   }, [scope]);
 
   const userOptions = useMemo<SearchOption[]>(
@@ -187,13 +192,34 @@ export const AdminStatusPage = () => {
         userId: assignUserId,
         statusId: assignStatusId,
         ...(scope === 'TEACHER' && assignClassId ? { classId: assignClassId } : {}),
+        ...(scope === 'STUDENT' && assignBio.trim() ? { bio: assignBio.trim() } : {}),
       });
       setAssignStatusId('');
       setAssignClassId('');
+      setAssignBio('');
       setNotice('Status assigned.');
       refresh();
     } catch (error: any) {
       setNotice(error?.message ?? 'Could not assign status');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveBio = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!bioEdit) return;
+    setBusy(`bio:${bioEdit.assignment.id}`);
+    setNotice(null);
+    try {
+      await apiPatch(`/statuses/assignments/${bioEdit.assignment.id}`, {
+        bio: bioEdit.bio.trim() || null,
+      });
+      setBioEdit(null);
+      setNotice('Bio updated.');
+      refresh();
+    } catch (error: any) {
+      setNotice(error?.message ?? 'Could not update bio');
     } finally {
       setBusy(null);
     }
@@ -364,6 +390,22 @@ export const AdminStatusPage = () => {
                 emptyText="No classes found."
               />
             )}
+            {scope === 'STUDENT' && (
+              <label className="block">
+                <span className="text-xs font-bold uppercase tracking-wide text-muted">
+                  Bio (optional — shown on the website Student Union section)
+                </span>
+                <textarea
+                  value={assignBio}
+                  onChange={(event) => setAssignBio(event.target.value)}
+                  maxLength={600}
+                  rows={3}
+                  placeholder="A short public bio for this student leader…"
+                  className="mt-1.5 min-h-20 w-full rounded border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand-500"
+                />
+                <span className="mt-1 block text-right text-[11px] text-muted">{assignBio.length}/600</span>
+              </label>
+            )}
             {statusOptions.length === 0 && (
               <p className="border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                 Create a status above before assigning it.
@@ -416,6 +458,7 @@ export const AdminStatusPage = () => {
                   <Th>Person</Th>
                   <Th>Status</Th>
                   <Th>Class</Th>
+                  {scope === 'STUDENT' && <Th>Bio</Th>}
                   <Th>Assigned</Th>
                   <Th>
                     <span className="sr-only">Actions</span>
@@ -433,18 +476,38 @@ export const AdminStatusPage = () => {
                       <Pill tone={scopeTone(assignment.status.scope)}>{assignment.status.name}</Pill>
                     </Td>
                     <Td className="text-muted">{assignment.class?.name ?? '-'}</Td>
+                    {scope === 'STUDENT' && (
+                      <Td className="max-w-[240px] text-xs text-muted">
+                        {assignment.bio ? (
+                          <span className="line-clamp-2" title={assignment.bio}>{assignment.bio}</span>
+                        ) : (
+                          <span className="italic">No bio yet</span>
+                        )}
+                      </Td>
+                    )}
                     <Td className="text-xs text-muted">
                       {new Date(assignment.createdAt).toLocaleDateString()}
                     </Td>
                     <Td>
-                      <button
-                        type="button"
-                        onClick={() => removeAssignment(assignment)}
-                        disabled={busy === `assignment:${assignment.id}`}
-                        className="rounded border border-line px-3 py-1.5 text-xs font-bold text-rose-700 hover:border-rose-300 disabled:opacity-50"
-                      >
-                        Remove
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {scope === 'STUDENT' && (
+                          <button
+                            type="button"
+                            onClick={() => setBioEdit({ assignment, bio: assignment.bio ?? '' })}
+                            className="inline-flex items-center rounded border border-brand-200 bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-800 hover:border-brand-500"
+                          >
+                            <Pencil size={12} className="mr-1" aria-hidden="true" /> Bio
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => removeAssignment(assignment)}
+                          disabled={busy === `assignment:${assignment.id}`}
+                          className="rounded border border-line px-3 py-1.5 text-xs font-bold text-rose-700 hover:border-rose-300 disabled:opacity-50"
+                        >
+                          Remove
+                        </button>
+                      </div>
                     </Td>
                   </tr>
                 ))}
@@ -453,6 +516,53 @@ export const AdminStatusPage = () => {
           </TableWrap>
         )}
       </Card>
+
+      <Modal
+        open={Boolean(bioEdit)}
+        onClose={() => setBioEdit(null)}
+        title={bioEdit ? `Edit bio — ${bioEdit.assignment.user.user_name}` : 'Edit bio'}
+      >
+        {bioEdit && (
+          <form onSubmit={saveBio} className="space-y-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wide text-brand-700">
+                {bioEdit.assignment.status.name}
+              </p>
+              <p className="mt-1 text-xs text-muted">
+                This bio appears on the public website Student Union section.
+              </p>
+            </div>
+            <label className="block">
+              <span className="text-xs font-bold uppercase tracking-wide text-muted">Bio</span>
+              <textarea
+                value={bioEdit.bio}
+                onChange={(event) => setBioEdit({ ...bioEdit, bio: event.target.value })}
+                maxLength={600}
+                rows={5}
+                placeholder="Write a short bio…"
+                className="mt-1.5 min-h-28 w-full rounded border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand-500"
+              />
+              <span className="mt-1 block text-right text-[11px] text-muted">{bioEdit.bio.length}/600</span>
+            </label>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBioEdit(null)}
+                className="min-h-10 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy === `bio:${bioEdit.assignment.id}`}
+                className="min-h-10 rounded bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                {busy === `bio:${bioEdit.assignment.id}` ? 'Saving…' : 'Save bio'}
+              </button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </div>
   );
 };

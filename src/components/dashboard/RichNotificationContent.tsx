@@ -20,6 +20,12 @@ export interface FeeNoticeDesign {
   buttonLink?: string | null;
   showIcon?: boolean;
   pinned?: boolean;
+  /** Show this fee notice every time a student signs in (once per login). */
+  showOnLogin?: boolean;
+  /** Show only once per login session. */
+  showOnce?: boolean;
+  /** Force the popup open over a blurred, locked dashboard until the student visits the fees page. */
+  forceOpen?: boolean;
 }
 
 export const DEFAULT_FEE_NOTICE_DESIGN: Required<FeeNoticeDesign> = {
@@ -39,6 +45,9 @@ export const DEFAULT_FEE_NOTICE_DESIGN: Required<FeeNoticeDesign> = {
   buttonLink: '/dashboard/student/transactions',
   showIcon: true,
   pinned: false,
+  showOnLogin: true,
+  showOnce: true,
+  forceOpen: false,
 };
 
 export const FEE_NOTICE_PRESETS: Array<{ id: string; label: string; design: Partial<FeeNoticeDesign> }> = [

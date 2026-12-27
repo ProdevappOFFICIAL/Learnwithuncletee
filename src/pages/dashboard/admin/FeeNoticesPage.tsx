@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Search,
   Send,
+  Settings,
   Sparkles,
   Trash2,
   Users,
@@ -19,6 +20,7 @@ import {
   EmptyState,
   ErrorState,
   LoadingSkeleton,
+  Modal,
   PageHeader,
   Pill,
 } from '@/components/dashboard/DashboardUI';
@@ -110,7 +112,17 @@ export const FeeNoticesPage = () => {
   const [notifyAgain, setNotifyAgain] = useState(false);
   const [publishDraft, setPublishDraft] = useState(false);
   const [correcting, setCorrecting] = useState<'title' | 'content' | null>(null);
-  const [aiUndo, setAiUndo] = useState<{ field: 'title' | 'content'; before: string } | null>(null);
+  const [aiUndo, setAiUndo] = useState<{ title: string; markdown: string } | null>(null);
+  const [settingsRow, setSettingsRow] = useState<FeeNoticeRow | null>(null);
+  const [settingsFlags, setSettingsFlags] = useState({
+    showOnLogin: true,
+    showOnce: true,
+    forceOpen: false,
+  });
+  const [settingsBusy, setSettingsBusy] = useState<'save' | 'resend' | null>(null);
+  const [generateOpen, setGenerateOpen] = useState(false);
+  const [generateInstruction, setGenerateInstruction] = useState('');
+  const [aiBusy, setAiBusy] = useState<'generate' | 'enhance' | null>(null);
 
   useEffect(() => {
     if (!session && academic.data?.data.session) setSession(academic.data.data.session);
@@ -274,12 +286,11 @@ export const FeeNoticesPage = () => {
       );
       const corrected = String(response.data?.corrected ?? '').trim();
       if (!corrected) throw new Error('AI returned empty corrected text');
+      setAiUndo({ title, markdown });
       if (field === 'title') {
-        setAiUndo({ field, before: title });
         setTitle(corrected.slice(0, 140));
         setNotice('AI corrected the title. Review it and undo if needed.');
       } else {
-        setAiUndo({ field, before: markdown });
         setMarkdown(corrected);
         setEditorKey((key) => key + 1);
         setNotice('AI corrected the fee notice text. Review it and undo if needed.');
@@ -293,14 +304,94 @@ export const FeeNoticesPage = () => {
 
   const undoAiChange = () => {
     if (!aiUndo) return;
-    if (aiUndo.field === 'title') {
-      setTitle(aiUndo.before);
-    } else {
-      setMarkdown(aiUndo.before);
-      setEditorKey((key) => key + 1);
-    }
+    setTitle(aiUndo.title);
+    setMarkdown(aiUndo.markdown);
+    setEditorKey((key) => key + 1);
     setAiUndo(null);
     setNotice('AI change undone.');
+  };
+
+  const runAiNotice = async (mode: 'generate' | 'enhance') => {
+    if (mode === 'enhance' && !title.trim() && !markdown.trim()) {
+      setError('Write or generate the fee notice first, then enhance it with AI.');
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setAiBusy(mode);
+    try {
+      const response = await apiPost<{ title: string; contentMarkdown: string }>(
+        '/finance/fee-notices/ai',
+        {
+          ...payload(),
+          mode,
+          instruction: mode === 'generate' ? generateInstruction.trim() : '',
+        },
+      );
+      const nextTitle = String(response.data?.title ?? '').trim().slice(0, 140);
+      const nextMarkdown = String(response.data?.contentMarkdown ?? '').trim();
+      if (!nextTitle && !nextMarkdown) throw new Error('AI returned empty notice content');
+      setAiUndo({ title, markdown });
+      if (nextTitle) setTitle(nextTitle);
+      if (nextMarkdown) setMarkdown(nextMarkdown);
+      setEditorKey((key) => key + 1);
+      setGenerateOpen(false);
+      setGenerateInstruction('');
+      setNotice(
+        mode === 'generate'
+          ? 'AI generated a draft fee notice. Review and edit it before sending.'
+          : 'AI enhanced the fee notice. Review it and undo if needed.',
+      );
+    } catch (err: any) {
+      setError(err?.message ?? 'AI fee notice request failed');
+    } finally {
+      setAiBusy(null);
+    }
+  };
+
+  const openSettings = (row: FeeNoticeRow) => {
+    const saved = { ...DEFAULT_FEE_NOTICE_DESIGN, ...((row.design as Partial<FeeNoticeDesign>) ?? {}) };
+    setSettingsRow(row);
+    setSettingsFlags({
+      showOnLogin: saved.showOnLogin !== false,
+      showOnce: saved.showOnce !== false,
+      forceOpen: saved.forceOpen === true,
+    });
+    setError(null);
+  };
+
+  const saveSettings = async () => {
+    if (!settingsRow) return;
+    setSettingsBusy('save');
+    setError(null);
+    try {
+      await apiPatch(`/finance/fee-notices/${settingsRow.id}/settings`, settingsFlags);
+      await qc.invalidateQueries({ queryKey: ['fee-notices'] });
+      setNotice(`Popup settings saved for "${settingsRow.title}".`);
+      setSettingsRow(null);
+    } catch (err: any) {
+      setError(err?.message ?? 'Could not save fee notice settings');
+    } finally {
+      setSettingsBusy(null);
+    }
+  };
+
+  const resendFromSettings = async () => {
+    if (!settingsRow) return;
+    setSettingsBusy('resend');
+    setError(null);
+    try {
+      const response = await apiPost<FeeNoticeRow>(`/finance/fee-notices/${settingsRow.id}/resend`, {});
+      await qc.invalidateQueries({ queryKey: ['fee-notices'] });
+      setNotice(
+        response.message ?? `Fee notice re-sent to ${response.data?.counts?.recipients ?? 0} student(s).`,
+      );
+      setSettingsRow(null);
+    } catch (err: any) {
+      setError(err?.message ?? 'Could not resend fee notice');
+    } finally {
+      setSettingsBusy(null);
+    }
   };
 
   const updateDesign = <K extends keyof FeeNoticeDesign>(key: K, value: FeeNoticeDesign[K]) => {
@@ -762,6 +853,28 @@ export const FeeNoticesPage = () => {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => {
+                  setError(null);
+                  setGenerateOpen(true);
+                }}
+                disabled={aiBusy !== null || correcting !== null}
+                className="inline-flex min-h-11 items-center rounded bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+              >
+                <Sparkles size={14} className="mr-2" aria-hidden="true" />
+                {aiBusy === 'generate' ? 'Generating…' : 'Generate with AI'}
+              </button>
+              <button
+                type="button"
+                onClick={() => void runAiNotice('enhance')}
+                disabled={aiBusy !== null || correcting !== null || (!title.trim() && !markdown.trim())}
+                title="Rewrite the current title and content to be clearer and more professional"
+                className="inline-flex min-h-11 items-center rounded border border-brand-300 bg-brand-50 px-4 text-sm font-bold text-brand-800 hover:border-brand-500 disabled:opacity-50"
+              >
+                <Sparkles size={14} className="mr-2" aria-hidden="true" />
+                {aiBusy === 'enhance' ? 'Enhancing…' : 'Enhance with AI'}
+              </button>
+              <button
+                type="button"
                 onClick={() => void correctWithAi('content')}
                 disabled={correcting !== null || !markdown.trim()}
                 className="inline-flex min-h-11 items-center rounded border border-brand-200 bg-brand-50 px-4 text-sm font-bold text-brand-800 hover:border-brand-500 disabled:opacity-50"
@@ -773,11 +886,11 @@ export const FeeNoticesPage = () => {
                 <button
                   type="button"
                   onClick={undoAiChange}
-                  disabled={correcting !== null}
+                  disabled={correcting !== null || aiBusy !== null}
                   className="inline-flex min-h-11 items-center rounded border border-line bg-white px-3 text-xs font-bold text-muted hover:border-amber-300 hover:text-amber-800 disabled:opacity-50"
                 >
                   <RotateCcw size={13} className="mr-1.5" aria-hidden="true" />
-                  Undo {aiUndo.field === 'title' ? 'title change' : 'text change'}
+                  Undo AI change
                 </button>
               )}
               <UploadButton
@@ -1137,6 +1250,13 @@ export const FeeNoticesPage = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => openSettings(row)}
+                    className="inline-flex min-h-9 items-center rounded border border-line bg-white px-3 text-xs font-bold text-brand-800 hover:border-brand-500"
+                  >
+                    <Settings size={13} className="mr-1" /> Settings
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => startEdit(row)}
                     className="inline-flex min-h-9 items-center rounded border border-brand-200 bg-brand-50 px-3 text-xs font-bold text-brand-800 hover:border-brand-500"
                   >
@@ -1164,6 +1284,166 @@ export const FeeNoticesPage = () => {
           </ul>
         )}
       </Card>
+
+      <Modal
+        open={generateOpen}
+        onClose={() => {
+          if (aiBusy !== 'generate') setGenerateOpen(false);
+        }}
+        title="Generate fee notice with AI"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            AI will draft a title and message using the current class/student selection,{' '}
+            {outstandingOnly ? 'outstanding balances only' : 'all balances'}, and the{' '}
+            {session || 'current'} · {term || 'current term'} period. Nothing is sent until you click
+            “Send fee notice”.
+          </p>
+          <label className="block">
+            <span className={labelClass}>Instructions for AI (optional)</span>
+            <textarea
+              value={generateInstruction}
+              onChange={(event) => setGenerateInstruction(event.target.value)}
+              maxLength={600}
+              rows={4}
+              placeholder="e.g. Friendly reminder about First Term fees with a gentle warning about the deadline…"
+              className={`${inputClass} min-h-28 py-2.5`}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setGenerateOpen(false)}
+              disabled={aiBusy === 'generate'}
+              className="min-h-10 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink disabled:opacity-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => void runAiNotice('generate')}
+              disabled={aiBusy === 'generate'}
+              className="inline-flex min-h-10 items-center rounded bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+            >
+              <Sparkles size={14} className="mr-2" aria-hidden="true" />
+              {aiBusy === 'generate' ? 'Generating draft…' : 'Generate draft'}
+            </button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(settingsRow)}
+        onClose={() => {
+          if (!settingsBusy) setSettingsRow(null);
+        }}
+        title={settingsRow ? `Settings — ${settingsRow.title}` : 'Fee notice settings'}
+      >
+        {settingsRow && (
+          <div className="space-y-4">
+            <div className="space-y-3">
+              <label className="flex items-start gap-3 rounded border border-line bg-cream p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={settingsFlags.showOnLogin}
+                  onChange={(event) =>
+                    setSettingsFlags((prev) => ({ ...prev, showOnLogin: event.target.checked }))
+                  }
+                  className="mt-0.5 h-4 w-4 accent-brand-700"
+                />
+                <span>
+                  <span className="block font-bold text-ink">Show on login</span>
+                  <span className="block text-xs leading-relaxed text-muted">
+                    Show this fee notice popup every time a student signs in, even if they read it before.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-3 rounded border border-line bg-cream p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={settingsFlags.showOnce}
+                  onChange={(event) =>
+                    setSettingsFlags((prev) => ({ ...prev, showOnce: event.target.checked }))
+                  }
+                  className="mt-0.5 h-4 w-4 accent-brand-700"
+                />
+                <span>
+                  <span className="block font-bold text-ink">Show once per login</span>
+                  <span className="block text-xs leading-relaxed text-muted">
+                    Show the popup only once per login session after the student closes or acts on it.
+                  </span>
+                </span>
+              </label>
+              <label className="flex items-start gap-3 rounded border border-amber-200 bg-amber-50 p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={settingsFlags.forceOpen}
+                  onChange={(event) =>
+                    setSettingsFlags((prev) => ({ ...prev, forceOpen: event.target.checked }))
+                  }
+                  className="mt-0.5 h-4 w-4 accent-brand-700"
+                />
+                <span>
+                  <span className="block font-bold text-ink">Force open (lock dashboard)</span>
+                  <span className="block text-xs leading-relaxed text-muted">
+                    Students cannot close the popup. The dashboard stays blurred and locked until they click the
+                    “View fees” button and open the transactions page. Only works while this notice is active.
+                  </span>
+                </span>
+              </label>
+            </div>
+
+            {!settingsRow.active && (
+              <p className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                This notice is currently inactive. Saving settings does not activate it; use Resend to push it
+                to students now.
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
+                {error}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+              <button
+                type="button"
+                onClick={() => void resendFromSettings()}
+                disabled={settingsBusy !== null}
+                className="inline-flex min-h-11 items-center rounded border border-brand-500 bg-brand-50 px-4 text-sm font-bold text-brand-800 hover:bg-brand-100 disabled:opacity-50"
+              >
+                <Send size={14} className="mr-2" aria-hidden="true" />
+                {settingsBusy === 'resend'
+                  ? 'Resending…'
+                  : `Resend to ${settingsRow.counts?.recipients ?? 0} student(s)`}
+              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSettingsRow(null)}
+                  disabled={settingsBusy !== null}
+                  className="min-h-10 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void saveSettings()}
+                  disabled={settingsBusy !== null}
+                  className="min-h-10 rounded bg-brand-500 px-4 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50"
+                >
+                  {settingsBusy === 'save' ? 'Saving…' : 'Save settings'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

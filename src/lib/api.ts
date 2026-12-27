@@ -403,6 +403,9 @@ export const apiGet = <T = any>(path: string, query?: RequestOptions['query'], o
 export const apiGetPublic = <T = any>(path: string, query?: RequestOptions['query']) =>
   api<T>(path, { query, auth: false });
 export const apiPost = <T = any>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body });
+/** Public POST (no auth header/refresh) — contact forms and the visitor assistant. */
+export const apiPostPublic = <T = any>(path: string, body?: unknown) =>
+  api<T>(path, { method: 'POST', body, auth: false });
 export const apiPatch = <T = any>(path: string, body?: unknown) => api<T>(path, { method: 'PATCH', body });
 export const apiPut = <T = any>(path: string, body?: unknown) => api<T>(path, { method: 'PUT', body });
 export const apiDelete = <T = any>(path: string) => api<T>(path, { method: 'DELETE' });

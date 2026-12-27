@@ -30,7 +30,9 @@ const ROLES: { value: RoleHint; label: string; placeholder: string; fieldLabel: 
 
 export const LoginPage = () => {
   const [searchParams] = useSearchParams();
-  const [mode, setMode] = useState<Mode>('login');
+  const [mode, setMode] = useState<Mode>(() =>
+    searchParams.get('mode') === 'signup' ? 'signup' : 'login',
+  );
   const [roleHint, setRoleHint] = useState<RoleHint>(() => parseLoginRole(searchParams.get('role')) ?? 'STUDENT');
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);

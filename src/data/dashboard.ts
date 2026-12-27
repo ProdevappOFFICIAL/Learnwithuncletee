@@ -11,7 +11,9 @@ import {
   FileText,
   GraduationCap,
   IdCard,
+  KeyRound,
   Layers,
+  Mail,
   LayoutDashboard,
   MapPin,
   MessageSquare,
@@ -248,6 +250,12 @@ export const adminNav: DashboardNavItem[] = [
         icon: IdCard,
         permission: "users.write",
       },
+      {
+        to: ROUTES.adminMembersResetPassword,
+        label: "Reset Password",
+        icon: KeyRound,
+        permission: "users.write",
+      },
       // The add-student form + approvals queue live on the Students page.
       //    { to: ROUTES.adminStudents, label: 'Add Member', icon: UserPlus, permission: 'students.write' },
     ],
@@ -302,6 +310,12 @@ export const adminNav: DashboardNavItem[] = [
     label: "Materials",
     icon: FileText,
     permission: "materials.read",
+  },
+  {
+    to: ROUTES.adminEnquiries,
+    label: "Enquiries",
+    icon: Mail,
+    permission: "enquiries.read",
   },
   {
     label: "Forms",
@@ -721,6 +735,7 @@ export interface StatusAssignmentItem {
   statusId: string;
   userId: string;
   classId?: string | null;
+  bio?: string | null;
   createdAt: string;
   status: { id: string; name: string; scope: StatusScope };
   user: {

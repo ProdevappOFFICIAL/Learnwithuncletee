@@ -24,6 +24,11 @@ const PUBLIC_PAGE_KEYS: Record<string, SitePageKey> = {
 };
 
 const EXPLICIT_PUBLIC_META: Record<string, { title: string; description: string }> = {
+  '/assistance': {
+    title: 'Learnwithuncletee Assistance — Ask anything about the school',
+    description:
+      'Get answers about admissions, programmes, school contact details and more, or send an enquiry and book a callback with Learnwithuncletee.',
+  },
   '/uncle-teepedia': {
     title: 'UncleTeepedia Live Quiz Arena',
     description:

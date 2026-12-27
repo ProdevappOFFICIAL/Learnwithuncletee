@@ -47,6 +47,18 @@ export const avatarOf = (
  * Role hint → role-scoped login route. The server enforces the scope, so a
  * student ID cannot sign in through the admin/member/teacher tabs.
  */
+/** Fee-notice popups marked "show on login" should reappear once on each new login. */
+function resetFeePopupSession() {
+  try {
+    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = sessionStorage.key(index);
+      if (key && key.startsWith('lwu_fee_popup_seen_')) sessionStorage.removeItem(key);
+    }
+  } catch {
+    /* storage unavailable */
+  }
+}
+
 const LOGIN_ENDPOINTS: Record<string, string> = {
   STUDENT: '/auth/login/student',
   PARENT: '/auth/login/student',
@@ -223,6 +235,7 @@ export const AuthProvider = ({
       data: { user?: any; accessToken: string; refreshToken?: string },
       persistent: boolean,
     ): Promise<SessionUser> => {
+      resetFeePopupSession();
       tokenStore.set(data.accessToken, persistent);
       // Stored refresh token keeps silent refresh working even where the
       // HttpOnly cookie is blocked (plain-http dev, 3P-cookie blocking).
@@ -346,6 +359,7 @@ export const AuthProvider = ({
     const account = accountStore.activate(accountId);
     if (!account) throw new Error('That account is no longer saved on this device.');
 
+    resetFeePopupSession();
     if (account.accessToken) tokenStore.set(account.accessToken, account.persistent);
     else tokenStore.clear();
     if (account.refreshToken) refreshTokenStore.set(account.refreshToken, account.persistent);

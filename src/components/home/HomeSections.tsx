@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRight } from 'lucide-react';
 import { Container } from '@/components/ui/Container';
-import { SiteIcon, SiteImage, SiteLink, SiteText, useSiteGallery, useSitePage, useSiteTestimonials } from '@/site/SiteContent';
+import { SiteIcon, SiteImage, SiteLink, SiteText, useSiteGallery, useSitePage, useSiteStudentUnion, useSiteTestimonials } from '@/site/SiteContent';
 import { ROUTES } from '@/routes/paths';
 import { apiGetPublic } from '@/lib/api';
 
@@ -203,6 +203,62 @@ export const StudentLifeSection = () => {
           <SiteLink path="home.studentLife.link" to={block.linkTo ?? ROUTES.studentLife} label={block.linkLabel ?? 'Explore student life'} className="inline-flex items-center gap-1 font-bold text-brand-700">
             {block.linkLabel ?? 'Explore student life'} <ChevronRight aria-hidden="true" size={16} />
           </SiteLink>
+        </div>
+      </Container>
+    </section>
+  );
+};
+
+const initialsOf = (name: string) =>
+  String(name || '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+
+/** Dynamic student union showcase driven by STUDENT-scope status assignments. */
+export const StudentUnionSection = () => {
+  const home = useSitePage<any>('home');
+  const block = home.studentUnion ?? {};
+  const members = useSiteStudentUnion();
+  if (block.enabled === false || !members.length) return null;
+  return (
+    <section className="bg-white py-20 sm:py-24">
+      <Container>
+        <SectionHead page={block} base="home.studentUnion" />
+        <div className="mt-10 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          {members.map((member) => (
+            <article
+              key={member.id}
+              className="group overflow-hidden rounded-2xl border border-line bg-cream shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <div className="relative aspect-[3/4] w-full overflow-hidden bg-brand-50">
+                {member.photoUrl ? (
+                  <img
+                    src={member.photoUrl}
+                    alt={`${member.name} — ${member.role}`}
+                    loading="lazy"
+                    className="h-full w-full object-cover object-top transition duration-500 group-hover:scale-[1.03]"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-brand-100 to-brand-50 font-display text-3xl font-extrabold text-brand-700">
+                    {initialsOf(member.name)}
+                  </div>
+                )}
+                <span className="absolute left-2 top-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-brand-900/85 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-lime-accent">
+                  {member.role}
+                </span>
+              </div>
+              <div className="p-3.5">
+                <h3 className="font-display text-sm font-extrabold leading-tight text-ink">{member.name}</h3>
+                <p className="mt-0.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">{member.role}</p>
+                {member.bio && (
+                  <p className="mt-2 text-xs leading-relaxed text-muted">{member.bio}</p>
+                )}
+              </div>
+            </article>
+          ))}
         </div>
       </Container>
     </section>

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { Lock, X } from 'lucide-react';
 import { apiPost } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
 import {
@@ -9,7 +9,11 @@ import {
   useNotificationFeed,
   type FeedItem,
 } from './NotificationDrawer';
-import { RichNotificationContent } from './RichNotificationContent';
+import {
+  DEFAULT_FEE_NOTICE_DESIGN,
+  RichNotificationContent,
+  type FeeNoticeDesign,
+} from './RichNotificationContent';
 
 const seenKey = (userId: string) => `lwu_fee_popup_seen_${userId}`;
 
@@ -34,88 +38,227 @@ const markSeen = (userId: string, id: string) => {
   }
 };
 
-/** Shows the latest unseen rich fee notice as a styled popup once per login. */
+const designOf = (item: FeedItem): Required<FeeNoticeDesign> => ({
+  ...DEFAULT_FEE_NOTICE_DESIGN,
+  ...((item.design as Partial<FeeNoticeDesign> | null | undefined) ?? {}),
+});
+
+const actionLinkOf = (item: FeedItem, design: Required<FeeNoticeDesign>) =>
+  design.buttonLink || item.to || '/dashboard/student/transactions';
+
+/** True when the current route is the fee/transaction page that forced notices allow through. */
+const isAllowedTargetPath = (item: FeedItem, design: Required<FeeNoticeDesign>, pathname: string) => {
+  const link = actionLinkOf(item, design);
+  if (!link.startsWith('/')) return false;
+  const target = link.split('?')[0].replace(/\/+$/, '') || '/';
+  return pathname === target || pathname.startsWith(`${target}/`);
+};
+
+/**
+ * Shows the latest fee notice as a rich popup once per login.
+ *
+ * With `forceOpen` the notice becomes a non-dismissible modal over a blurred,
+ * locked dashboard; only its primary button ("View fees") is active and takes
+ * the student to the transactions page. The overlay is suppressed there so the
+ * student can view/pay fees, and returns on other pages while still active.
+ */
 export const FeeNoticePopup = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const qc = useQueryClient();
   const feed = useNotificationFeed(user);
   const [active, setActive] = useState<FeedItem | null>(null);
 
+  const activeDesign = useMemo(() => (active ? designOf(active) : null), [active]);
+  const isForced = Boolean(active && activeDesign?.forceOpen);
+  const onAllowedTarget = Boolean(
+    active && activeDesign && isAllowedTargetPath(active, activeDesign, location.pathname),
+  );
+  const visible = Boolean(active && !(isForced && onAllowedTarget));
+
   useEffect(() => {
-    if (!user || active) return;
-    const items = feed.data ?? [];
-    const seen = new Set(readSeen(user.id));
-    const next = items.find(
-      (item) =>
-        item.persistent &&
-        item.notificationKind === 'FEE' &&
-        !item.read &&
-        item.notificationId &&
-        !seen.has(popupKey(item)),
+    if (!user) return;
+    const items = (feed.data ?? []).filter(
+      (item) => item.persistent && item.notificationKind === 'FEE' && item.notificationId,
     );
-    if (!next) return;
-    markSeen(user.id, popupKey(next));
-    setActive(next);
-  }, [user, feed.data, active]);
-
-  const markRead = async (item: FeedItem) => {
-    if (!item.notificationId) return;
-    try {
-      await apiPost(`/notifications/${item.notificationId}/read`, {});
-      qc.setQueryData<FeedItem[]>(notificationFeedKey(user?.id), (old) =>
-        old?.map((row) =>
-          row.notificationId === item.notificationId ? { ...row, read: true } : row,
-        ),
-      );
-    } catch {
-      /* popup still closes; notification stays in the drawer */
+    if (!items.length) {
+      if (active?.design && designOf(active).forceOpen) setActive(null);
+      return;
     }
-  };
 
-  if (!user || !active) return null;
-  const item = active;
-  const close = async () => {
+    // Keep an open popup in sync with refetched notices (e.g. admin changed
+    // settings or deactivated the notice while the popup was showing).
+    if (active) {
+      const latest = items.find((item) => item.notificationId === active.notificationId);
+      if (activeDesign?.forceOpen) {
+        if (!latest) {
+          setActive(null);
+          return;
+        }
+        if (latest.updatedAt !== active.updatedAt) {
+          setActive(latest);
+          return;
+        }
+        if (isForced && onAllowedTarget) return;
+        if (isForced) return;
+      } else {
+        return;
+      }
+    }
+
+    const forced = items.find((item) => {
+      const design = designOf(item);
+      if (!design.forceOpen) return false;
+      return !isAllowedTargetPath(item, design, location.pathname);
+    });
+    if (forced) {
+      if (active?.notificationId !== forced.notificationId) setActive(forced);
+      return;
+    }
+
+    if (active) return;
+    const seen = new Set(readSeen(user.id));
+    const latestId = items[0]?.notificationId;
+    const next = items.find((item) => {
+      const design = designOf(item);
+      if (design.forceOpen) return false;
+      // showOnce: once dismissed/acknowledged it stays hidden for this login.
+      // When unchecked, it keeps reappearing on reload until acted on.
+      if (design.showOnce !== false && seen.has(popupKey(item))) return false;
+      // Legacy mode: only unread notices appear.
+      if (design.showOnLogin === false) return !item.read;
+      // Show-on-login replay: only the newest active fee notice replays each
+      // login; older read notices must not queue up behind it.
+      if (!item.read) return true;
+      return item.notificationId === latestId;
+    });
+    if (!next) return;
+    const nextDesign = designOf(next);
+    if (nextDesign.showOnce !== false) markSeen(user.id, popupKey(next));
+    setActive(next);
+  }, [user, feed.data, active, activeDesign, isForced, onAllowedTarget, location.pathname]);
+
+  // Lock page scrolling while the popup is visible.
+  useEffect(() => {
+    if (!visible) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [visible]);
+
+  const markRead = useCallback(
+    async (item: FeedItem) => {
+      if (!item.notificationId) return;
+      try {
+        await apiPost(`/notifications/${item.notificationId}/read`, {});
+        qc.setQueryData<FeedItem[]>(notificationFeedKey(user?.id), (old) =>
+          old?.map((row) =>
+            row.notificationId === item.notificationId ? { ...row, read: true } : row,
+          ),
+        );
+      } catch {
+        /* popup still closes; notification stays in the drawer */
+      }
+    },
+    [qc, user?.id],
+  );
+
+  const close = useCallback(async () => {
+    if (!active || isForced) return;
+    if (user) markSeen(user.id, popupKey(active));
     setActive(null);
-    await markRead(item);
-  };
+    await markRead(active);
+  }, [active, isForced, markRead, user]);
+
+  // Escape closes regular popups only; forced notices require the primary button.
+  useEffect(() => {
+    if (!visible || isForced) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') void close();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [visible, isForced, close]);
+
+  if (!user || !active || !activeDesign || !visible) return null;
+  const item = active;
+  const design = activeDesign;
+
   const act = async () => {
-    const link = item.design?.buttonLink || item.to || '/dashboard/student/transactions';
+    const link = actionLinkOf(item, design);
+    markSeen(user.id, popupKey(item));
     setActive(null);
     await markRead(item);
     if (/^https?:\/\//i.test(link)) window.open(link, '_blank', 'noopener,noreferrer');
-    else navigate(link);
+    else navigate(link, { replace: isForced });
   };
 
   return (
     <div
-      className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-brand-900/60 p-4"
+      className={`fixed inset-0 z-[100] flex items-center justify-center overflow-hidden p-4 ${
+        isForced
+          ? 'bg-brand-900/70 backdrop-blur-md'
+          : 'overflow-y-auto bg-brand-900/60'
+      }`}
       role="dialog"
       aria-modal="true"
       aria-label={item.title}
     >
-      <button
-        type="button"
-        aria-label="Close fee notification"
-        onClick={() => void close()}
-        className="absolute inset-0"
-      />
-      <div className="relative z-10 w-full max-w-xl">
+      {isForced ? (
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 px-6 text-center text-white/80">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full border border-white/25 bg-white/10">
+            <Lock size={26} aria-hidden="true" />
+          </span>
+          <p className="max-w-md text-sm font-semibold leading-relaxed">
+            Your dashboard is locked until you view your fee notice and open the fees page.
+          </p>
+        </div>
+      ) : (
         <button
           type="button"
-          onClick={() => void close()}
           aria-label="Close fee notification"
-          className="absolute -right-2 -top-2 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-brand-800 shadow-lg hover:bg-brand-50"
-        >
-          <X size={18} aria-hidden="true" />
-        </button>
-        <RichNotificationContent
-          title={item.title}
-          markdown={item.contentMarkdown}
-          fallback={item.detail}
-          design={item.design}
-          onAction={act}
+          onClick={() => void close()}
+          className="absolute inset-0 cursor-default"
         />
+      )}
+
+      <div className="relative z-10 flex max-h-[90vh] w-full max-w-xl flex-col">
+        {isForced ? (
+          <div className="mb-2 flex items-center justify-center gap-2 text-white">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15">
+              <Lock size={16} aria-hidden="true" />
+            </span>
+            <span className="text-[11px] font-extrabold uppercase tracking-widest text-white/90">
+              Fee notice · Dashboard locked
+            </span>
+          </div>
+        ) : (
+          <div className="mb-2 flex justify-end">
+            <button
+              type="button"
+              onClick={() => void close()}
+              aria-label="Close fee notification"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-brand-800 shadow-lg hover:bg-brand-50"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-2xl">
+          <RichNotificationContent
+            title={item.title}
+            markdown={item.contentMarkdown}
+            fallback={item.detail}
+            design={{
+              ...design,
+              buttonLabel: design.buttonLabel || (isForced ? 'View fees' : null),
+            }}
+            onAction={act}
+          />
+        </div>
       </div>
     </div>
   );

@@ -135,6 +135,25 @@ export const useSiteLeadership = () => {
   return query.data ?? [];
 };
 
+export interface SiteStudentUnionMember {
+  id: string;
+  name: string;
+  role: string;
+  bio?: string | null;
+  photoUrl?: string | null;
+  className?: string | null;
+}
+
+export const useSiteStudentUnion = () => {
+  const query = useQuery({
+    queryKey: ['site-student-union'],
+    queryFn: async () =>
+      (await apiGetPublic<SiteStudentUnionMember[]>('/site-content/student-union')).data,
+    staleTime: 60_000,
+  });
+  return query.data ?? [];
+};
+
 export const useSitePageEdit = () => {
   const edit = useSiteEdit();
   return {

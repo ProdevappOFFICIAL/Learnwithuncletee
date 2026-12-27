@@ -290,6 +290,12 @@ export const siteDefaults: Record<SitePageKey, any> = {
       linkLabel: 'Explore student life',
       linkTo: ROUTES.studentLife,
     },
+    studentUnion: {
+      enabled: true,
+      eyebrow: 'Student Union',
+      title: 'Meet our student leaders',
+      text: 'The students serving the school community this session.',
+    },
     news: {
       eyebrow: 'From our community',
       title: 'Latest news & events',
