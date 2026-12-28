@@ -675,7 +675,7 @@ export const DashboardLayout = ({ role, nav }: Props) => {
       
       {/* Desktop sidebar */}
       <aside
-        className={`hidden h-full shrink-0 transition-[width] duration-200 lg:block ${
+        className={`relative hidden h-full shrink-0 transition-[width] duration-200 lg:block ${
           collapsed ? 'w-20' : 'w-72'
         }`}
       >
