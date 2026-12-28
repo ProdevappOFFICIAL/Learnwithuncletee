@@ -1191,7 +1191,7 @@ export const ChatDock = () => {
       {/* Chat panel (left of list panel) */}
       {activeId && (
         <section
-          className="fixed inset-y-0 right-12 z-50 flex min-h-0 w-[min(100vw-3rem,410px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[390px] lg:shadow-none"
+          className="fixed inset-y-0 right-12 z-50 flex min-h-0 w-[min(100vw-3rem,520px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[clamp(430px,38vw,620px)] lg:shrink-0 lg:shadow-none"
           aria-label="Chat conversation"
         >
           <header className="flex items-center justify-between gap-2 border-b border-line bg-brand-900 px-3 py-3 text-white">
@@ -1246,7 +1246,7 @@ export const ChatDock = () => {
             </div>
           </header>
 
-          <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-cream/60 px-3 py-4">
+          <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-cream/60 px-3 py-4 sm:px-4">
             {messagesQuery.isPending ? (
               <div className="space-y-3">
                 {[0, 1, 2].map((index) => (
@@ -1307,7 +1307,7 @@ export const ChatDock = () => {
                       className={`group flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}
                     >
                       {!mine && <MessageAvatar name={message.sender.name} img={message.sender.img} size={7} />}
-                      <div className={`max-w-[86%] ${mine ? 'items-end' : 'items-start'} flex flex-col`}>
+                      <div className={`max-w-[90%] ${mine ? 'items-end' : 'items-start'} flex flex-col`}>
                         {!mine && currentConversation?.type !== 'DM' && (
                           <span className="mb-1 text-[10px] font-bold text-muted">
                             {message.sender.name}
@@ -1406,7 +1406,7 @@ export const ChatDock = () => {
                                       <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
                                       <Eye size={12} className="shrink-0" aria-hidden="true" />
                                     </button>
-                                    <audio controls preload="metadata" src={attachment.url} className="mt-1.5 w-full max-w-[240px]" />
+                                    <audio controls preload="metadata" src={attachment.url} className="mt-1.5 w-full max-w-[320px]" />
                                   </div>
                                 ) : (
                                   <button
@@ -1509,7 +1509,7 @@ export const ChatDock = () => {
 
                         {!deleted && (
                           <div
-                            className={`mt-1 hidden items-center gap-1 group-hover:flex ${
+                            className={`mt-1 hidden flex-wrap items-center gap-1 group-hover:flex ${
                               mine ? 'justify-end' : 'justify-start'
                             }`}
                           >
@@ -1830,8 +1830,8 @@ export const ChatDock = () => {
       {/* Chat list / member list panel */}
       {panelVisible && (
         <section
-          className={`fixed inset-y-0 right-12 z-40 flex min-h-0 w-[min(100vw-3rem,350px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[330px] lg:shadow-none ${
-            activeId ? 'hidden lg:flex' : 'flex'
+          className={`fixed inset-y-0 right-12 z-40 flex min-h-0 w-[min(100vw-3rem,420px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[340px] 2xl:w-[300px] lg:shrink-0 lg:shadow-none ${
+            activeId ? 'hidden 2xl:flex' : 'flex'
           }`}
           aria-label="Chats and members"
         >

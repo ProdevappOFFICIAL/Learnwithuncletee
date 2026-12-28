@@ -98,7 +98,7 @@ export function ChatPollCard({ pollId }: { pollId: string }) {
   };
 
   return (
-    <div className="mt-1 w-[270px] max-w-full rounded-xl border border-line bg-white p-3 text-left text-ink shadow-sm sm:w-[340px]">
+    <div className="mt-1 w-[270px] max-w-full rounded-xl border border-line bg-white p-3 text-left text-ink shadow-sm sm:w-[380px]">
       <div className="flex items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-brand-700">
           <ClipboardList size={12} aria-hidden="true" /> Poll
