@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Mail, Phone, RefreshCw, Trash2 } from 'lucide-react';
 import {
@@ -50,6 +51,8 @@ const selectClass =
 
 export const AdminEnquiriesPage = () => {
   const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusId = searchParams.get('focus') ?? '';
   const [kind, setKind] = useState('');
   const [status, setStatus] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -76,6 +79,23 @@ export const AdminEnquiriesPage = () => {
   const total = list.data?.meta?.total ?? 0;
   const limit = list.data?.meta?.limit ?? 25;
   const rows = list.data?.rows ?? [];
+
+  useEffect(() => {
+    if (!focusId || !list.data) return;
+    const target = document.querySelector<HTMLElement>(`[data-enquiry-id="${focusId}"]`);
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [focusId, list.data]);
+
+  const clearFocus = () => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('focus');
+        return next;
+      },
+      { replace: true },
+    );
+  };
 
   const setEnquiryStatus = async (row: EnquiryRow, next: EnquiryStatus) => {
     setBusy(`status:${row.id}`);
@@ -120,6 +140,15 @@ export const AdminEnquiriesPage = () => {
           </button>
         }
       />
+
+      {focusId && (
+        <p className="flex flex-wrap items-center justify-between gap-2 rounded border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800">
+          <span>Opened an enquiry from your notifications.</span>
+          <button type="button" onClick={clearFocus} className="text-xs font-bold text-brand-700 underline">
+            Show all enquiries
+          </button>
+        </p>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-4">
         <StatTile label="New" value={String(counts.NEW ?? 0)} hint="Awaiting follow-up" />
@@ -210,7 +239,13 @@ export const AdminEnquiriesPage = () => {
         ) : (
           <ul className="divide-y divide-line">
             {rows.map((row) => (
-              <li key={row.id} className="px-5 py-4">
+              <li
+                key={row.id}
+                data-enquiry-id={row.id}
+                className={`px-5 py-4 ${
+                  focusId === row.id ? 'bg-brand-50 ring-2 ring-inset ring-brand-300' : ''
+                }`}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pagination, Pill } from '@/components/dashboard/DashboardUI';
 import { useResource } from '@/context/AuthContext';
 import { apiGet } from '@/lib/api';
@@ -31,6 +31,8 @@ const TYPE_OPTIONS = [
 ];
 
 export const AllQuestionsPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusId = searchParams.get('focus') ?? '';
   const [examFilter, setExamFilter] = useState('');
   const [subjectFilter, setSubjectFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -42,13 +44,14 @@ export const AllQuestionsPage = () => {
   const currentSession = academic.data?.data.session ?? '';
   const currentTerm = academic.data?.data.term ?? '';
   const questions = usePagedList<QuestionRow>(
-    ['all-questions', examFilter, subjectFilter, typeFilter, query, currentSession, currentTerm],
+    ['all-questions', examFilter, subjectFilter, typeFilter, query, currentSession, currentTerm, focusId],
     (page, limit) =>
       apiGet<QuestionRow[]>('/questions', {
         examId: examFilter || undefined,
         subjectId: subjectFilter || undefined,
         type: typeFilter || undefined,
         searchTerm: query || undefined,
+        focusId: focusId || undefined,
         session: currentSession || undefined,
         term: currentTerm || undefined,
         page,
@@ -56,7 +59,31 @@ export const AllQuestionsPage = () => {
       }),
   );
 
-  const applyFilterReset = () => questions.resetPage();
+  useEffect(() => {
+    if (!focusId || questions.isPending || questions.isFetching) return;
+    const timer = window.setTimeout(() => {
+      document
+        .querySelector<HTMLElement>(`[data-question-id="${focusId}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [focusId, questions.isPending, questions.isFetching, questions.rows.length]);
+
+  const clearFocus = () => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('focus');
+        return next;
+      },
+      { replace: true },
+    );
+  };
+
+  const applyFilterReset = () => {
+    questions.resetPage();
+    if (focusId) clearFocus();
+  };
 
   return (
     <div className="space-y-6">
@@ -83,7 +110,7 @@ export const AllQuestionsPage = () => {
           onSubmit={(e) => {
             e.preventDefault();
             setQuery(search);
-            questions.resetPage();
+            applyFilterReset();
           }}
         >
           <select value={examFilter} onChange={(e) => { setExamFilter(e.target.value); applyFilterReset(); }} aria-label="Filter by exam" className="min-h-11 rounded border border-line bg-white px-3 text-sm font-semibold">
@@ -103,11 +130,25 @@ export const AllQuestionsPage = () => {
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search question text…" className="min-h-11 w-full max-w-xs rounded border border-line px-3 text-sm outline-none focus:border-brand-500" />
           <button type="submit" className="min-h-11 rounded bg-brand-900 px-4 text-sm font-bold text-white hover:bg-brand-700">Search</button>
           {(search || examFilter || subjectFilter || typeFilter) && (
-            <button type="button" onClick={() => { setSearch(''); setQuery(''); setExamFilter(''); setSubjectFilter(''); setTypeFilter(''); questions.resetPage(); }} className="min-h-11 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink">
+            <button type="button" onClick={() => { setSearch(''); setQuery(''); setExamFilter(''); setSubjectFilter(''); setTypeFilter(''); applyFilterReset(); }} className="min-h-11 rounded border border-line px-4 text-sm font-bold text-muted hover:text-ink">
               Reset
             </button>
           )}
         </form>
+        {focusId && (
+          <p className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-200 bg-brand-50 px-5 py-3 text-xs font-semibold text-brand-800">
+            <span>
+              {questions.isPending || questions.isFetching
+                ? 'Loading the question from your notification…'
+                : questions.rows.some((row) => row.id === focusId)
+                  ? 'Showing the question opened from your notifications.'
+                  : 'The question from your notification could not be found.'}
+            </span>
+            <button type="button" onClick={clearFocus} className="font-bold text-brand-700 underline">
+              Show all questions
+            </button>
+          </p>
+        )}
         {questions.isPending ? (
           <div className="px-5 py-5"><LoadingSkeleton rows={5} /></div>
         ) : questions.isError ? (
@@ -118,7 +159,13 @@ export const AllQuestionsPage = () => {
           <>
             <ul className={`divide-y divide-line transition-opacity ${questions.isFetching ? 'opacity-60' : ''}`}>
               {questions.rows.map((q, i) => (
-                <li key={q.id} className="flex items-start gap-3 px-5 py-4">
+                <li
+                  key={q.id}
+                  data-question-id={q.id}
+                  className={`flex items-start gap-3 px-5 py-4 ${
+                    focusId === q.id ? 'bg-brand-50 ring-2 ring-inset ring-brand-300' : ''
+                  }`}
+                >
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700">
                     <HelpCircle size={16} aria-hidden="true" />
                   </span>

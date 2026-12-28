@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, ChevronDown, ChevronRight, Download, Pencil, Plus, Printer, ReceiptText, RotateCcw, Sparkles, Trash2 } from 'lucide-react';
 import {
@@ -119,6 +119,8 @@ const emptyForm = {
 
 export const FinancePaymentsPage = () => {
   const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusPaymentId = searchParams.get('focus') ?? '';
   const { user } = useAuth();
   const canApprove = user?.role === 'ADMIN' || user?.role === 'OWNER';
   const academic = useAcademicSettings();
@@ -169,18 +171,57 @@ export const FinancePaymentsPage = () => {
   });
 
   const ledger = useQuery({
-    queryKey: ['finance-ledger', session, term, classId, query, page],
+    queryKey: ['finance-ledger', session, term, classId, query, page, focusPaymentId],
     queryFn: async () =>
       (await apiGet<LedgerResponse>('/finance/ledger', {
         session,
         term,
         classId: classId || undefined,
         search: query || undefined,
+        focusPaymentId: focusPaymentId || undefined,
         page,
         limit: 20,
       })).data,
     enabled: Boolean(session && term),
   });
+
+  useEffect(() => {
+    if (!focusPaymentId || !paymentRequests.data) return;
+    const pending = (paymentRequests.data.pending ?? []).find((request) => request.id === focusPaymentId);
+    if (!pending) return;
+    const timer = window.setTimeout(() => {
+      document
+        .querySelector<HTMLElement>(`[data-pending-payment-id="${focusPaymentId}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [focusPaymentId, paymentRequests.data]);
+
+  useEffect(() => {
+    if (!focusPaymentId || !ledger.data) return;
+    const row = ledger.data.rows.find((item) =>
+      item.payments.some((payment) => payment.id === focusPaymentId),
+    );
+    if (!row) return;
+    setExpanded(row.id);
+    const timer = window.setTimeout(() => {
+      document
+        .querySelector<HTMLElement>(`[data-payment-id="${focusPaymentId}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [focusPaymentId, ledger.data]);
+
+  const clearFocus = () => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('focus');
+        return next;
+      },
+      { replace: true },
+    );
+  };
 
   const students = useQuery({
     queryKey: ['finance-student-options', studentClassId],
@@ -422,6 +463,15 @@ export const FinancePaymentsPage = () => {
     <div className="space-y-5">
       {notice && <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">{notice}</p>}
 
+      {focusPaymentId && (
+        <p className="flex flex-wrap items-center justify-between gap-2 rounded border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800">
+          <span>Opened a payment from your notifications.</span>
+          <button type="button" onClick={clearFocus} className="text-xs font-bold text-brand-700 underline">
+            Show all students
+          </button>
+        </p>
+      )}
+
       {canApprove && (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatTile label="Expected" value={money(summary.data?.chargedKobo ?? 0)} hint="Published term charges" />
@@ -439,7 +489,13 @@ export const FinancePaymentsPage = () => {
           />
           <div className="divide-y divide-line">
             {(paymentRequests.data?.pending ?? []).map((request) => (
-              <div key={request.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <div
+                key={request.id}
+                data-pending-payment-id={request.id}
+                className={`flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
+                  focusPaymentId === request.id ? 'bg-amber-50 ring-2 ring-inset ring-amber-300' : ''
+                }`}
+              >
                 <div className="min-w-0">
                   <p className="text-sm font-bold">
                     {request.student?.user_name ?? 'Student'} · {money(request.amountKobo)}
@@ -622,9 +678,18 @@ export const FinancePaymentsPage = () => {
                 <tbody>
                   {ledger.data.rows.map((row, index) => {
                     const isOpen = expanded === row.id;
+                    const rowHasFocus = Boolean(
+                      focusPaymentId && row.payments.some((payment) => payment.id === focusPaymentId),
+                    );
                     return (
                       <Fragment key={row.id}>
-                        <tr className="cursor-pointer hover:bg-brand-50/40" onClick={() => setExpanded(isOpen ? null : row.id)}>
+                        <tr
+                          data-ledger-row={row.id}
+                          className={`cursor-pointer hover:bg-brand-50/40 ${
+                            rowHasFocus ? 'bg-brand-50 ring-2 ring-inset ring-brand-300' : ''
+                          }`}
+                          onClick={() => setExpanded(isOpen ? null : row.id)}
+                        >
                           <Td>{(ledger.data!.meta.page - 1) * 20 + index + 1}.</Td>
                           <Td className="font-bold">{row.admissionNumber || '—'}</Td>
                           <Td>{row.name}<span className="block text-xs text-muted">{row.payments.length} payment(s)</span></Td>
@@ -673,7 +738,11 @@ export const FinancePaymentsPage = () => {
                                     {row.payments.length === 0 ? (
                                       <tr><td colSpan={8} className="border-b border-line px-5 py-3.5 text-muted">No payments recorded for this student in this term.</td></tr>
                                     ) : row.payments.map((payment) => (
-                                      <tr key={payment.id}>
+                                      <tr
+                                        key={payment.id}
+                                        data-payment-id={payment.id}
+                                        className={focusPaymentId === payment.id ? 'bg-brand-50' : ''}
+                                      >
                                         <Td>{payment.category.replaceAll('_', ' ')}</Td>
                                         <Td className={payment.amountKobo < 0 ? 'font-bold text-rose-700' : 'font-bold'}>{money(payment.amountKobo)}</Td>
                                         <Td>{payment.method}</Td>

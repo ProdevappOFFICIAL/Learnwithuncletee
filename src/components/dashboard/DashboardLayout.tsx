@@ -435,11 +435,12 @@ export const DashboardLayout = ({ role, nav }: Props) => {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [, setNotifTick] = useState(0);
   const feedQuery = useNotificationFeed(user);
-  const feedItems = feedQuery.data ?? [];
+  const feedItems = feedQuery.data?.items ?? [];
   const seenFeedIds = new Set(user ? readSeen(user.id) : []);
   const unread = user
-    ? feedItems.filter((item) =>
-        item.persistent ? !item.read : !seenFeedIds.has(item.id) && item.kind !== 'info',
+    ? (feedQuery.data?.unreadCount ?? 0) +
+      feedItems.filter(
+        (item) => !item.persistent && !seenFeedIds.has(item.id) && item.kind !== 'info',
       ).length
     : 0;
   const [aiMode, setAiMode] = useState<AiChatMode>(() => {

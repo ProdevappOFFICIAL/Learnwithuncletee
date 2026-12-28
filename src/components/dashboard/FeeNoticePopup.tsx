@@ -8,7 +8,11 @@ import {
   notificationFeedKey,
   useNotificationFeed,
   type FeedItem,
+  type NotificationFeedFilters,
+  type NotificationFeedResponse,
 } from './NotificationDrawer';
+
+const FEE_NOTICE_FEED_FILTERS: NotificationFeedFilters = { category: 'FEE', limit: 20 };
 import {
   DEFAULT_FEE_NOTICE_DESIGN,
   RichNotificationContent,
@@ -67,7 +71,7 @@ export const FeeNoticePopup = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const qc = useQueryClient();
-  const feed = useNotificationFeed(user);
+  const feed = useNotificationFeed(user, FEE_NOTICE_FEED_FILTERS);
   const [active, setActive] = useState<FeedItem | null>(null);
 
   const activeDesign = useMemo(() => (active ? designOf(active) : null), [active]);
@@ -79,7 +83,7 @@ export const FeeNoticePopup = () => {
 
   useEffect(() => {
     if (!user) return;
-    const items = (feed.data ?? []).filter(
+    const items = (feed.data?.items ?? []).filter(
       (item) => item.persistent && item.notificationKind === 'FEE' && item.notificationId,
     );
     if (!items.length) {
@@ -154,10 +158,18 @@ export const FeeNoticePopup = () => {
       if (!item.notificationId) return;
       try {
         await apiPost(`/notifications/${item.notificationId}/read`, {});
-        qc.setQueryData<FeedItem[]>(notificationFeedKey(user?.id), (old) =>
-          old?.map((row) =>
-            row.notificationId === item.notificationId ? { ...row, read: true } : row,
-          ),
+        qc.setQueryData<NotificationFeedResponse>(
+          notificationFeedKey(user?.id, FEE_NOTICE_FEED_FILTERS),
+          (old) =>
+            old
+              ? {
+                  ...old,
+                  unreadCount: Math.max(0, old.unreadCount - (item.read ? 0 : 1)),
+                  items: old.items.map((row) =>
+                    row.notificationId === item.notificationId ? { ...row, read: true } : row,
+                  ),
+                }
+              : old,
         );
       } catch {
         /* popup still closes; notification stays in the drawer */

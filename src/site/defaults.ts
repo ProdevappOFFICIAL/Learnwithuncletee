@@ -560,7 +560,7 @@ export const siteDefaults: Record<SitePageKey, any> = {
       text: 'Choose a topic and share how we can help.',
       submitLabel: 'Send enquiry',
       topics: ['Admissions', 'Catering', 'Coaching', 'Accommodation', 'Portal support', 'General enquiry', 'Other'],
-      sentText: 'Demo only: this form is not connected to a message service, so nothing was sent.',
+      sentText: 'Thank you — your message has been sent to the school. We will get back to you shortly.',
     },
   },
 };

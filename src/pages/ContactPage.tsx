@@ -87,7 +87,14 @@ export const ContactPage = () => {
                 <button type="submit" disabled={busy} className="min-h-12 rounded bg-brand-500 px-6 py-3 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-60">
                   {busy ? 'Sending…' : (page.form?.submitLabel ?? 'Send enquiry')}
                 </button>
-                {sent && <p role="status" className="mt-3 text-sm font-semibold text-brand-700">{page.form?.sentText ?? 'Thank you — your enquiry has been received.'}</p>}
+                {sent && (
+                  <p role="status" className="mt-3 text-sm font-semibold text-brand-700">
+                    {page.form?.sentText &&
+                    !/demo only|not connected to a message service/i.test(String(page.form.sentText))
+                      ? page.form.sentText
+                      : 'Thank you — your message has been sent to the school. We will get back to you shortly.'}
+                  </p>
+                )}
                 {error && <p role="alert" className="mt-3 text-sm font-semibold text-rose-700">{error}</p>}
               </div>
             </form>

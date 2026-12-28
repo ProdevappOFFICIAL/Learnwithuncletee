@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pagination, Pill, TableWrap, Td, Th } from '@/components/dashboard/DashboardUI';
 import { useResource } from '@/context/AuthContext';
 import { apiDelete, apiDownload, apiGet, apiPatch } from '@/lib/api';
@@ -31,6 +32,8 @@ export const ExamTestResultsPage = ({ origin }: { origin: 'ONLINE' | 'OFFLINE' }
   // Separate routes per origin (/results vs /results/offline) so the sidebar
   // active indicator isolates exactly one child.
   const mode = origin;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const focusId = searchParams.get('focus') ?? '';
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [classFilter, setClassFilter] = useState('');
@@ -67,6 +70,29 @@ export const ExamTestResultsPage = ({ origin }: { origin: 'ONLINE' | 'OFFLINE' }
     setSelected(new Set());
     setExpanded(null);
   }, [mode]);
+
+  useEffect(() => {
+    if (!focusId || results.isPending || results.isFetching) return;
+    if (!results.rows.some((row) => row.id === focusId)) return;
+    setExpanded(focusId);
+    const timer = window.setTimeout(() => {
+      document
+        .querySelector<HTMLElement>(`[data-result-id="${focusId}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, [focusId, results.isPending, results.isFetching, results.rows]);
+
+  const clearFocus = () => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('focus');
+        return next;
+      },
+      { replace: true },
+    );
+  };
 
   const pageIds = results.rows.map((row) => row.id);
   const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selected.has(id));
@@ -258,6 +284,19 @@ export const ExamTestResultsPage = ({ origin }: { origin: 'ONLINE' | 'OFFLINE' }
           </div>
         </div>
 
+        {focusId && (
+          <p className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-200 bg-brand-50 px-5 py-3 text-xs font-semibold text-brand-800">
+            <span>
+              Opened a result from your notifications.
+              {!results.isPending && !results.isFetching && !results.rows.some((row) => row.id === focusId)
+                ? ' It is not on the current page/filter — clear filters or adjust the period to find it.'
+                : ''}
+            </span>
+            <button type="button" onClick={clearFocus} className="font-bold text-brand-700 underline">
+              Dismiss
+            </button>
+          </p>
+        )}
         {results.isPending ? (
           <div className="px-5 py-5"><LoadingSkeleton rows={5} /></div>
         ) : results.isError ? (
@@ -298,7 +337,10 @@ export const ExamTestResultsPage = ({ origin }: { origin: 'ONLINE' | 'OFFLINE' }
                     const parts = breakdownOf(r);
                     return (
                       <Fragment key={r.id}>
-                        <tr>
+                        <tr
+                          data-result-id={r.id}
+                          className={focusId === r.id ? 'bg-brand-50 ring-2 ring-inset ring-brand-300' : ''}
+                        >
                           <Td>
                             <input
                               type="checkbox"
