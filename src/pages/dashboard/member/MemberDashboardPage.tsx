@@ -197,12 +197,7 @@ export const MemberDashboardPage = () => {
                 </Link>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <StatTile
-                  label="Collected this term"
-                  value={formatNaira(finance.collectedKobo)}
-                  hint={`${finance.session} · ${finance.term}`}
-                />
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <StatTile
                   label="Payments recorded by me"
                   value={String(finance.myPaymentsCount)}

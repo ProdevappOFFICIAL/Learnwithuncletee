@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BadgeCheck, MessageSquareText, Search } from 'lucide-react';
 import {
@@ -63,12 +64,17 @@ const CONFIG = {
 const CommentReviewPage = ({ kind }: { kind: CommentKind }) => {
   const config = CONFIG[kind];
   const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const initialStudentId = searchParams.get('studentId') ?? '';
+  const openedDeepLinkRef = useRef<string | null>(null);
   const academic = useAcademicSettings();
-  // Start on the current period from Settings, but keep the controls so a
-  // principal can review another term without leaving the page.
-  const [session, setSession] = useState('');
-  const [term, setTerm] = useState('');
-  const [classFilter, setClassFilter] = useState('');
+  // Start on the current period from Settings (or the deep-link query), but
+  // keep the controls so a principal can review another term without leaving.
+  const [session, setSession] = useState(searchParams.get('session') ?? '');
+  const [term, setTerm] = useState(searchParams.get('term') ?? '');
+  const [classFilter, setClassFilter] = useState(
+    kind === 'principal' ? searchParams.get('classId') ?? '' : '',
+  );
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<PrincipalStudentRow | null>(null);
@@ -123,6 +129,17 @@ const CommentReviewPage = ({ kind }: { kind: CommentKind }) => {
     setComment(commentOf(row));
     setNotice(null);
   };
+
+  // Deep link from chat action tags (class teacher remarks / principal comments).
+  useEffect(() => {
+    if (!initialStudentId || !listQuery.data || editing) return;
+    if (openedDeepLinkRef.current === initialStudentId) return;
+    const row = rows.find((item) => item.studentId === initialStudentId);
+    if (!row) return;
+    openedDeepLinkRef.current = initialStudentId;
+    openEditor(row);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialStudentId, listQuery.data]);
 
   const saveComment = async () => {
     if (!editing) return;

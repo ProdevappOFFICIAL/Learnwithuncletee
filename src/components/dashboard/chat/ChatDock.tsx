@@ -1,33 +1,51 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  AtSign,
+  Check,
   ChevronLeft,
   ChevronRight,
-  Download,
+  ClipboardList,
+  Copy,
   Edit3,
+  Eye,
   FileText,
-  Image as ImageIcon,
   MessageCircle,
+  Mic,
   Paperclip,
   Plus,
   Reply,
   Search,
   Send,
   Smile,
-  Sticker,
+  Square,
   Trash2,
+  Trophy,
   Users,
   X,
 } from 'lucide-react';
-import { apiDelete, apiGet, apiPatch, apiPost, tokenStore } from '@/lib/api';
+import { apiDelete, apiGet, apiPatch, apiPost } from '@/lib/api';
 import { useAuth } from '@/context/AuthContext';
-import { useAppUploadThing } from '@/lib/uploadthing';
+import { UploadButton } from '@/lib/uploadthing';
 import {
   disconnectChatSocket,
   ensureChatSocket,
   subscribeChatEvent,
 } from '@/lib/chatSocket';
 import { notificationFeedKey } from '../NotificationDrawer';
+import { TwemojiChar, TwemojiText } from './Twemoji';
+import {
+  AttachmentPreviewDialog,
+  attachmentKind,
+  type PreviewAttachment,
+} from './AttachmentPreviewDialog';
+import { UploadJobTile, type PendingUploadJob } from './UploadJobTile';
+import { ChatPollCard } from './ChatPollCard';
+import { ChatQuizCard } from './ChatQuizCard';
+import { ChatPollBuilderDialog, type PollDraft } from './ChatPollBuilderDialog';
+import { ChatQuizBuilderDialog, type QuizDraft } from './ChatQuizBuilderDialog';
+import { ChatTagComposerDialog } from './ChatTagComposerDialog';
 
 interface ChatUserLite {
   id: string;
@@ -64,6 +82,8 @@ interface ChatConversation {
   type: string;
   title?: string | null;
   description?: string | null;
+  avatarUrl?: string | null;
+  createdById?: string | null;
   classId?: string | null;
   class?: { id: string; name: string } | null;
   readOnlyForMembers: boolean;
@@ -73,6 +93,26 @@ interface ChatConversation {
   participants: ChatParticipant[];
   myRole: string;
   unreadCount: number;
+}
+
+interface ChatTag {
+  id: string;
+  raw: string;
+  action: string;
+  targetUserId: string;
+  targetName: string;
+  studentId?: string | null;
+  studentName?: string | null;
+  subjectId?: string | null;
+  subjectName?: string | null;
+  classId?: string | null;
+  examId?: string | null;
+  questionNo?: number | null;
+  href: string;
+  startIndex: number;
+  endIndex: number;
+  openedAt?: string | null;
+  openedById?: string | null;
 }
 
 interface ChatAttachment {
@@ -103,6 +143,7 @@ interface ChatMessage {
   attachments: ChatAttachment[];
   reactions: Array<{ emoji: string; userId: string; userName: string }>;
   mentions: Array<{ userId: string; name: string }>;
+  tags?: ChatTag[];
   editedAt?: string | null;
   deletedAt?: string | null;
   createdAt: string;
@@ -112,20 +153,14 @@ const EMOJIS = [
   '😀','😁','😂','🤣','😊','😍','🤩','😎','🤔','🙏','👍','👏','🎉','🔥','💯','❤️','💚','💙','💰','📚','📝','🎓','🏫','📣','✅','⏰','😅','😢','😡','🤝','👌','💪','✨','🌟','🎯','📌','📎','🖼️','🎵','⚽',
 ];
 
-const STICKERS = [
-  { id: 'graduate', emoji: '🎓', label: 'Congratulations!' },
-  { id: 'books', emoji: '📚', label: 'Study time' },
-  { id: 'note', emoji: '📝', label: 'Noted' },
-  { id: 'fees', emoji: '💰', label: 'Fee reminder' },
-  { id: 'done', emoji: '✅', label: 'Done' },
-  { id: 'reminder', emoji: '⏰', label: 'Don’t forget' },
-  { id: 'thanks', emoji: '🙏', label: 'Thank you' },
-  { id: 'celebrate', emoji: '🎉', label: 'Well done!' },
-  { id: 'school', emoji: '🏫', label: 'School news' },
-  { id: 'announce', emoji: '📣', label: 'Announcement' },
-];
-
 const QUICK_REACTIONS = ['👍', '❤️', '😂', '🎉', '🙏', '👏'];
+
+const TAG_ACTION_LABELS: Record<string, string> = {
+  RESULT_NOTIFICATION: 'Result notification',
+  ASSIGN_COURSES: 'Assign courses',
+  CLASS_TEACHER_REMARKS: 'Class teacher remarks',
+  PRINCIPAL_COMMENTS: 'Principal comments',
+};
 
 const initialsOf = (name: string) =>
   name
@@ -167,7 +202,79 @@ const conversationAvatar = (conv: ChatConversation, userId?: string) => {
     const other = conv.participants.find((participant) => participant.userId !== userId);
     return { name: other?.user.name ?? 'DM', img: other?.user.img ?? null };
   }
-  return { name: conv.title || conv.class?.name || 'Group', img: null };
+  return { name: conv.title || conv.class?.name || 'Group', img: conv.avatarUrl ?? null };
+};
+
+const MentionText = ({ text, mine }: { text: string; mine: boolean }) => {
+  if (!text) return null;
+  const parts = text.split(/(@[A-Za-z0-9._-]+)/g);
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.startsWith('@') ? (
+          <span
+            key={index}
+            className={mine ? 'font-extrabold text-lime-accent' : 'font-extrabold text-brand-700'}
+          >
+            <TwemojiText text={part} />
+          </span>
+        ) : (
+          <TwemojiText key={index} text={part} />
+        ),
+      )}
+    </>
+  );
+};
+
+const ChatMessageBody = ({ message, mine }: { message: ChatMessage; mine: boolean }) => {
+  const body = message.body ?? '';
+  const tags = [...(message.tags ?? [])].sort((a, b) => a.startIndex - b.startIndex);
+  if (!tags.length) {
+    return (
+      <div className="whitespace-pre-wrap break-words leading-relaxed">
+        <MentionText text={body} mine={mine} />
+      </div>
+    );
+  }
+  const nodes: React.ReactNode[] = [];
+  let cursor = 0;
+  tags.forEach((tag, index) => {
+    const start = Math.max(cursor, Math.min(tag.startIndex, body.length));
+    const end = Math.max(start, Math.min(tag.endIndex, body.length));
+    if (start > cursor) {
+      nodes.push(<MentionText key={`text-${index}`} text={body.slice(cursor, start)} mine={mine} />);
+    }
+    const targetLabel =
+      tag.action === 'ASSIGN_COURSES'
+        ? `${tag.subjectName ?? 'Course'} #${tag.questionNo ?? ''}`
+        : tag.studentName ?? '';
+    nodes.push(
+      <span
+        key={`tag-${tag.id}`}
+        title={tag.raw}
+        className={`inline-flex flex-wrap items-center gap-1 rounded-lg border px-1.5 py-0.5 align-middle text-[11px] font-bold ${
+          mine
+            ? 'border-white/20 bg-white/10 text-white'
+            : 'border-brand-200 bg-brand-50 text-brand-900'
+        }`}
+      >
+        <span>{tag.targetName}</span>
+        <span className="opacity-55">→</span>
+        <span>{TAG_ACTION_LABELS[tag.action] ?? tag.action}</span>
+        {targetLabel && (
+          <>
+            <span className="opacity-55">→</span>
+            <span>{targetLabel}</span>
+          </>
+        )}
+      </span>,
+    );
+    cursor = end;
+  });
+  if (cursor < body.length) {
+    nodes.push(<MentionText key="text-end" text={body.slice(cursor)} mine={mine} />);
+  }
+  return <div className="whitespace-pre-wrap break-words leading-relaxed">{nodes}</div>;
 };
 
 const MessageAvatar = ({ name, img, size = 8 }: { name: string; img?: string | null; size?: number }) =>
@@ -190,6 +297,7 @@ const MessageAvatar = ({ name, img, size = 8 }: { name: string; img?: string | n
 export const ChatDock = () => {
   const { user } = useAuth();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [tab, setTab] = useState<'chats' | 'members'>('chats');
@@ -204,13 +312,15 @@ export const ChatDock = () => {
 
   // composer state
   const [input, setInput] = useState('');
-  const [pendingAttachments, setPendingAttachments] = useState<ChatAttachment[]>([]);
+  const [uploadJobs, setUploadJobs] = useState<PendingUploadJob[]>([]);
+  const [previewAttachment, setPreviewAttachment] = useState<PreviewAttachment | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [mentionIds, setMentionIds] = useState<string[]>([]);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const [stickerOpen, setStickerOpen] = useState(false);
   const [sending, setSending] = useState(false);
-  const [uploading, setUploading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState('');
   const [olderBusy, setOlderBusy] = useState(false);
@@ -219,12 +329,18 @@ export const ChatDock = () => {
   const [groupType, setGroupType] = useState('GROUP');
   const [groupClassId, setGroupClassId] = useState('');
   const [groupDescription, setGroupDescription] = useState('');
+  const [groupAvatarUrl, setGroupAvatarUrl] = useState('');
   const [groupMemberIds, setGroupMemberIds] = useState<string[]>([]);
   const [groupMemberSearch, setGroupMemberSearch] = useState('');
   const [groupBusy, setGroupBusy] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [manageSearch, setManageSearch] = useState('');
   const [manageBusy, setManageBusy] = useState<string | null>(null);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [builderBusy, setBuilderBusy] = useState(false);
+  const [builderError, setBuilderError] = useState<string | null>(null);
+  const [tagOpen, setTagOpen] = useState(false);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -232,7 +348,17 @@ export const ChatDock = () => {
   const activeIdRef = useRef<string | null>(null);
   const typingRef = useRef(false);
   const typingTimerRef = useRef<number | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const recordChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+  const discardRecordingRef = useRef(false);
   activeIdRef.current = activeId;
+
+  const uploading = uploadJobs.some((job) => job.status === 'uploading');
+  const readyAttachments = uploadJobs
+    .filter((job) => job.status === 'done' && job.attachment)
+    .map((job) => job.attachment!) as ChatAttachment[];
 
   const conversations = useQuery({
     queryKey: ['chat-conversations', user?.id],
@@ -421,6 +547,15 @@ export const ChatDock = () => {
         qc.invalidateQueries({ queryKey: notificationFeedKey(user.id) });
         qc.invalidateQueries({ queryKey: ['dashboard-notifications', user.id] });
       }),
+      subscribeChatEvent('poll:updated', (payload: any) => {
+        if (payload?.pollId) qc.invalidateQueries({ queryKey: ['chat-poll', String(payload.pollId)] });
+      }),
+      subscribeChatEvent('quiz:updated', (payload: any) => {
+        if (payload?.quizId) {
+          qc.invalidateQueries({ queryKey: ['chat-quiz', String(payload.quizId)] });
+          qc.invalidateQueries({ queryKey: ['chat-quiz-responses', String(payload.quizId)] });
+        }
+      }),
     ];
     return () => {
       for (const unsub of unsubs) unsub();
@@ -428,6 +563,22 @@ export const ChatDock = () => {
   }, [user?.id, qc, scrollToBottom, markConversationRead]);
 
   useEffect(() => () => disconnectChatSocket(), []);
+
+  useEffect(
+    () => () => {
+      stopMediaTracks();
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          discardRecordingRef.current = true;
+          mediaRecorderRef.current.stop();
+        }
+      } catch {
+        /* ignore */
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
 
   useEffect(() => {
     setActiveId(null);
@@ -457,18 +608,6 @@ export const ChatDock = () => {
     };
   }, [activeId]);
 
-  const {
-    startUpload,
-    isUploading,
-  } = useAppUploadThing('chatUploader' as any, {
-    headers: () => {
-      const token = tokenStore.get();
-      return token ? { Authorization: `Bearer ${token}` } : {};
-    },
-    onUploadError: (uploadError: any) =>
-      setError(uploadError?.message ?? 'File upload failed'),
-  } as any);
-
   const filteredMembers = useMemo(() => {
     const q = memberSearch.trim().toLowerCase();
     return (members.data ?? []).filter((member) => {
@@ -493,6 +632,7 @@ export const ChatDock = () => {
   }, [members.data, groupMemberSearch, user?.id]);
 
   const openConversation = (conversation: ChatConversation) => {
+    if (recording) stopRecording(true);
     setActiveId(conversation.id);
     setActiveConversation(conversation);
     setOpen(true);
@@ -501,10 +641,9 @@ export const ChatDock = () => {
     setManageOpen(false);
     setEditingId(null);
     setReplyingTo(null);
-    setPendingAttachments([]);
+    clearUploadJobs();
     setInput('');
     setEmojiOpen(false);
-    setStickerOpen(false);
     setError(null);
     qc.setQueryData<ChatConversation[]>(['chat-conversations', user?.id], (old) =>
       old?.map((conv) => (conv.id === conversation.id ? { ...conv, unreadCount: 0 } : conv)),
@@ -541,6 +680,7 @@ export const ChatDock = () => {
         type: groupType,
         title: groupTitle.trim(),
         description: groupDescription.trim() || undefined,
+        avatarUrl: groupAvatarUrl || undefined,
         classId: groupType === 'CLASS' && groupClassId ? groupClassId : undefined,
         memberIds: groupMemberIds,
       });
@@ -549,6 +689,7 @@ export const ChatDock = () => {
       setGroupType('GROUP');
       setGroupClassId('');
       setGroupDescription('');
+      setGroupAvatarUrl('');
       setGroupMemberIds([]);
       setGroupMemberSearch('');
       qc.invalidateQueries({ queryKey: ['chat-conversations', user?.id] });
@@ -601,69 +742,174 @@ export const ChatDock = () => {
     }
   };
 
-  const uploadChatFiles = async (files: File[]) => {
-    const chosen = files.slice(0, Math.max(0, 8 - pendingAttachments.length));
-    if (!chosen.length) return;
+  const updateUploadJob = (id: string, updater: (job: PendingUploadJob) => PendingUploadJob) => {
+    setUploadJobs((prev) => prev.map((job) => (job.id === id ? updater(job) : job)));
+  };
+
+  const removeUploadJob = (id: string) => {
+    setUploadJobs((prev) => {
+      const job = prev.find((item) => item.id === id);
+      if (job?.previewUrl) URL.revokeObjectURL(job.previewUrl);
+      return prev.filter((item) => item.id !== id);
+    });
+  };
+
+  const clearUploadJobs = () => {
+    setUploadJobs((prev) => {
+      for (const job of prev) {
+        if (job.previewUrl) URL.revokeObjectURL(job.previewUrl);
+      }
+      return [];
+    });
+  };
+
+  const addUploadFiles = (files: File[]) => {
+    if (!files.length) return;
     setError(null);
-    setUploading(true);
-    try {
-      const uploaded = await startUpload(chosen);
-      const mapped = (uploaded ?? [])
-        .map((file: any, index: number) => ({
-          url: file?.ufsUrl ?? file?.url ?? '',
-          name: chosen[index]?.name ?? file?.name ?? 'Attachment',
-          mimeType: chosen[index]?.type ?? file?.type ?? '',
-          sizeBytes: chosen[index]?.size ?? file?.size ?? null,
-        }))
-        .filter((item: ChatAttachment) => /^https?:\/\//i.test(item.url));
-      setPendingAttachments((prev) => [...prev, ...mapped]);
-    } catch (err: any) {
-      setError(err?.message ?? 'File upload failed');
-    } finally {
-      setUploading(false);
+    setUploadJobs((prev) => {
+      const activeCount = prev.filter((job) => job.status !== 'error').length;
+      const room = Math.max(0, 8 - activeCount);
+      const chosen = files.slice(0, room);
+      if (!chosen.length) {
+        setError('You can attach up to 8 files at once.');
+        return prev;
+      }
+      const nextJobs: PendingUploadJob[] = chosen.map((file) => ({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        file,
+        previewUrl: file.type.startsWith('image/') ? URL.createObjectURL(file) : '',
+        name: file.name || 'Attachment',
+        size: file.size,
+        mimeType: file.type || '',
+        status: 'uploading',
+        progress: 0,
+      }));
+      return [...prev, ...nextJobs];
+    });
+  };
+
+  const stopMediaTracks = () => {
+    mediaStreamRef.current?.getTracks().forEach((track) => track.stop());
+    mediaStreamRef.current = null;
+    if (recordTimerRef.current) {
+      window.clearInterval(recordTimerRef.current);
+      recordTimerRef.current = null;
     }
   };
 
-  const sendMessage = async (opts?: {
-    sticker?: (typeof STICKERS)[number];
-    body?: string;
-    kind?: string;
-  }) => {
+  const startRecording = async () => {
+    setError(null);
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === 'undefined'
+    ) {
+      setError('Voice recording is not supported on this device.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      const mimeCandidates = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus'];
+      const mimeType = mimeCandidates.find((candidate) => MediaRecorder.isTypeSupported?.(candidate));
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+      recordChunksRef.current = [];
+      discardRecordingRef.current = false;
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) recordChunksRef.current.push(event.data);
+      };
+      recorder.onstop = () => {
+        const mime = recorder.mimeType || mimeType || 'audio/webm';
+        const chunks = recordChunksRef.current;
+        recordChunksRef.current = [];
+        const discard = discardRecordingRef.current;
+        discardRecordingRef.current = false;
+        stopMediaTracks();
+        setRecording(false);
+        setRecordSeconds(0);
+        if (discard || !chunks.length) return;
+        const ext = mime.includes('mp4') ? 'm4a' : mime.includes('ogg') ? 'ogg' : 'webm';
+        const blob = new Blob(chunks, { type: mime });
+        const file = new File([blob], `voice-note-${Date.now()}.${ext}`, { type: mime });
+        addUploadFiles([file]);
+      };
+      recorder.start();
+      setRecording(true);
+      setRecordSeconds(0);
+      recordTimerRef.current = window.setInterval(() => setRecordSeconds((seconds) => seconds + 1), 1000);
+    } catch (err: any) {
+      stopMediaTracks();
+      setError(
+        err?.name === 'NotAllowedError'
+          ? 'Microphone permission was denied.'
+          : err?.message ?? 'Could not start recording.',
+      );
+    }
+  };
+
+  const stopRecording = (discard = false) => {
+    discardRecordingRef.current = discard;
+    const recorder = mediaRecorderRef.current;
+    if (recorder && recorder.state !== 'inactive') {
+      try {
+        recorder.stop();
+      } catch {
+        stopMediaTracks();
+        setRecording(false);
+      }
+    } else {
+      stopMediaTracks();
+      setRecording(false);
+    }
+  };
+
+  const appendMessageToCache = (message: ChatMessage) => {
+    if (!activeId) return;
+    qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(
+      ['chat-messages', activeId],
+      (old) => {
+        if (!old) return { messages: [message], nextCursor: null };
+        if (old.messages.some((row) => row.id === message.id)) return old;
+        return { ...old, messages: [...old.messages, message] };
+      },
+    );
+    qc.invalidateQueries({ queryKey: ['chat-conversations', user?.id] });
+    scrollToBottom();
+  };
+
+  const sendMessage = async (opts?: { body?: string }) => {
     if (!activeId || sending) return;
-    const kind = opts?.kind ?? (opts?.sticker ? 'STICKER' : 'TEXT');
+    if (uploadJobs.some((job) => job.status === 'uploading')) {
+      setError('Wait for uploads to finish or cancel them before sending.');
+      return;
+    }
     const body = (opts?.body ?? input).trim();
-    if (!body && !pendingAttachments.length) return;
-    if (kind === 'STICKER' && !body) return;
+    const failed = uploadJobs.filter((job) => job.status === 'error');
+    if (failed.length) {
+      setError('Remove failed uploads before sending.');
+      return;
+    }
+    const attachments = readyAttachments;
+    if (!body && !attachments.length) return;
+    const hasAudio = attachments.some((attachment) => attachmentKind(attachment) === 'audio');
     setSending(true);
     setError(null);
     try {
       const response = await apiPost<ChatMessage>(`/chat/conversations/${activeId}/messages`, {
-        body: body || '📎 Attachment',
-        kind,
-        metadata: opts?.sticker
-          ? { stickerId: opts.sticker.id, emoji: opts.sticker.emoji }
-          : undefined,
+        body: body || (hasAudio ? '🎤 Voice note' : '📎 Attachment'),
+        kind: 'TEXT',
         replyToId: replyingTo?.id ?? undefined,
-        attachments: pendingAttachments,
+        attachments,
         mentionIds,
       });
-      qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(
-        ['chat-messages', activeId],
-        (old) => {
-          if (!old) return { messages: [response.data], nextCursor: null };
-          if (old.messages.some((message) => message.id === response.data.id)) return old;
-          return { ...old, messages: [...old.messages, response.data] };
-        },
-      );
-      qc.invalidateQueries({ queryKey: ['chat-conversations', user?.id] });
+      appendMessageToCache(response.data);
       setInput('');
-      setPendingAttachments([]);
+      clearUploadJobs();
       setReplyingTo(null);
       setMentionIds([]);
       setEmojiOpen(false);
-      setStickerOpen(false);
       emitTyping(false);
-      scrollToBottom();
       inputRef.current?.focus();
     } catch (err: any) {
       setError(err?.message ?? 'Could not send message');
@@ -773,10 +1019,111 @@ export const ChatDock = () => {
     }
   };
 
-  const mentionMatch = input.match(/@([^\s@]*)$/);
+  const copyMessage = async (message: ChatMessage) => {
+    try {
+      await navigator.clipboard.writeText(message.body);
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = message.body;
+      document.body.append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    setCopiedId(message.id);
+    window.setTimeout(() => setCopiedId((id) => (id === message.id ? null : id)), 1500);
+  };
+
+  const openTag = async (tag: ChatTag, messageId: string) => {
+    if (!activeId) return;
+    setError(null);
+    try {
+      const response = await apiPost<{ href: string }>(`/chat/tags/${tag.id}/open`, {});
+      qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(
+        ['chat-messages', activeId],
+        (old) =>
+          old
+            ? {
+                ...old,
+                messages: old.messages.map((message) =>
+                  message.id === messageId
+                    ? {
+                        ...message,
+                        tags: (message.tags ?? []).map((item) =>
+                          item.id === tag.id
+                            ? {
+                                ...item,
+                                openedAt: new Date().toISOString(),
+                                openedById: user?.id ?? null,
+                              }
+                            : item,
+                        ),
+                      }
+                    : message,
+                ),
+              }
+            : old,
+      );
+      navigate(response.data.href);
+    } catch (err: any) {
+      setError(err?.message ?? 'Could not open tag');
+    }
+  };
+
+  const saveGroupAvatar = async (url: string | null) => {
+    if (!activeId) return;
+    setManageBusy('avatar');
+    setError(null);
+    try {
+      await apiPatch(`/chat/conversations/${activeId}`, { avatarUrl: url ?? '' });
+      await qc.invalidateQueries({ queryKey: ['chat-conversations', user?.id] });
+    } catch (err: any) {
+      setError(err?.message ?? 'Could not update group photo');
+    } finally {
+      setManageBusy(null);
+    }
+  };
+
+  const createPoll = async (draft: PollDraft) => {
+    if (!activeId) return;
+    setBuilderBusy(true);
+    setBuilderError(null);
+    try {
+      const response = await apiPost<{ message: ChatMessage }>(
+        `/chat/conversations/${activeId}/polls`,
+        draft,
+      );
+      appendMessageToCache(response.data.message);
+      setPollOpen(false);
+    } catch (err: any) {
+      setBuilderError(err?.message ?? 'Could not create poll');
+    } finally {
+      setBuilderBusy(false);
+    }
+  };
+
+  const createQuiz = async (draft: QuizDraft) => {
+    if (!activeId) return;
+    setBuilderBusy(true);
+    setBuilderError(null);
+    try {
+      const response = await apiPost<{ message: ChatMessage }>(
+        `/chat/conversations/${activeId}/quizzes`,
+        draft,
+      );
+      appendMessageToCache(response.data.message);
+      setQuizOpen(false);
+    } catch (err: any) {
+      setBuilderError(err?.message ?? 'Could not create quiz');
+    } finally {
+      setBuilderBusy(false);
+    }
+  };
+
+  const mentionMatch = input.match(/(^|\s)@([^\s@]*)$/);
   const mentionCandidates = useMemo(() => {
     if (!mentionMatch) return [];
-    const q = mentionMatch[1].toLowerCase();
+    const q = mentionMatch[2].toLowerCase();
     return (currentConversation?.participants ?? [])
       .filter(
         (participant) =>
@@ -787,7 +1134,9 @@ export const ChatDock = () => {
   }, [mentionMatch, currentConversation?.participants, user?.id]);
 
   const applyMention = (participant: ChatParticipant) => {
-    setInput((prev) => prev.replace(/@([^\s@]*)$/, `@${participant.user.name} `));
+    setInput((prev) =>
+      prev.replace(/(^|\s)@([^\s@]*)$/, (_match, lead: string) => `${lead}@${participant.user.name} `),
+    );
     setMentionIds((prev) => [...new Set([...prev, participant.userId])]);
     inputRef.current?.focus();
   };
@@ -806,6 +1155,18 @@ export const ChatDock = () => {
     !currentConversation?.readOnlyForMembers ||
     ['ADMIN', 'OWNER'].includes(String(user?.role ?? '')) ||
     currentConversation?.myRole === 'ADMIN';
+  const canManageCurrent = Boolean(
+    currentConversation &&
+      currentConversation.type !== 'DM' &&
+      (['ADMIN', 'OWNER'].includes(String(user?.role ?? '')) ||
+        currentConversation.myRole === 'ADMIN' ||
+        currentConversation.createdById === user?.id),
+  );
+  const canTagActions = Boolean(
+    currentConversation &&
+      currentConversation.type !== 'DM' &&
+      ['ADMIN', 'OWNER', 'TEACHER', 'MEMBER'].includes(String(user?.role ?? '')),
+  );
 
   const otherParticipants = (currentConversation?.participants ?? []).filter(
     (participant) => participant.userId !== user?.id,
@@ -830,7 +1191,7 @@ export const ChatDock = () => {
       {/* Chat panel (left of list panel) */}
       {activeId && (
         <section
-          className="fixed inset-y-0 right-12 z-50 flex w-[min(100vw-3rem,410px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-screen lg:w-[390px] lg:shadow-none"
+          className="fixed inset-y-0 right-12 z-50 flex min-h-0 w-[min(100vw-3rem,410px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[390px] lg:shadow-none"
           aria-label="Chat conversation"
         >
           <header className="flex items-center justify-between gap-2 border-b border-line bg-brand-900 px-3 py-3 text-white">
@@ -885,7 +1246,7 @@ export const ChatDock = () => {
             </div>
           </header>
 
-          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-cream/60 px-3 py-4">
+          <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain bg-cream/60 px-3 py-4">
             {messagesQuery.isPending ? (
               <div className="space-y-3">
                 {[0, 1, 2].map((index) => (
@@ -993,70 +1354,86 @@ export const ChatDock = () => {
                                 </button>
                               </div>
                             </div>
+                          ) : message.kind === 'POLL' && !deleted && message.metadata?.pollId ? (
+                            <ChatPollCard pollId={String(message.metadata.pollId)} />
+                          ) : message.kind === 'QUIZ' && !deleted && message.metadata?.quizId ? (
+                            <ChatQuizCard quizId={String(message.metadata.quizId)} />
                           ) : message.kind === 'STICKER' ? (
-                            <div className="text-center">
-                              <div className="text-4xl leading-none">
-                                {message.metadata?.emoji ?? '🎓'}
-                              </div>
-                              <div
-                                className={`mt-1 text-xs font-bold ${mine ? 'text-white' : 'text-brand-800'}`}
-                              >
-                                {message.body}
-                              </div>
+                            <div className="text-center text-2xl leading-none">
+                              <TwemojiText text={message.body} />
                             </div>
                           ) : (
-                            <div className="whitespace-pre-wrap break-words leading-relaxed">
-                              {message.body.split(/(@[A-Za-z0-9._-]+)/g).map((part, index) =>
-                                part.startsWith('@') ? (
-                                  <span
-                                    key={`${part}-${index}`}
-                                    className={mine ? 'font-extrabold text-lime-accent' : 'font-extrabold text-brand-700'}
-                                  >
-                                    {part}
-                                  </span>
-                                ) : (
-                                  <span key={`${part}-${index}`}>{part}</span>
-                                ),
-                              )}
-                            </div>
+                            <ChatMessageBody message={message} mine={mine} />
                           )}
 
                           {!deleted && message.attachments.length > 0 && (
                             <div className="mt-2 space-y-2">
                               {message.attachments.map((attachment) => {
-                                const isImage =
-                                  String(attachment.mimeType ?? '').startsWith('image/') ||
-                                  /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/i.test(attachment.url);
-                                return isImage ? (
-                                  <a
+                                const kind = attachmentKind(attachment);
+                                return kind === 'image' ? (
+                                  <button
                                     key={attachment.id ?? attachment.url}
-                                    href={attachment.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="block"
+                                    type="button"
+                                    onClick={() => setPreviewAttachment(attachment)}
+                                    className="group/att relative block overflow-hidden rounded-lg border border-white/20"
+                                    title="Open image preview"
                                   >
                                     <img
                                       src={attachment.url}
                                       alt={attachment.name}
-                                      className="max-h-60 max-w-full rounded-lg border border-white/20 object-cover"
+                                      loading="lazy"
+                                      className="max-h-60 max-w-full object-cover"
                                     />
-                                  </a>
-                                ) : (
-                                  <a
+                                    <span className="absolute bottom-1.5 right-1.5 inline-flex items-center gap-1 rounded-full bg-brand-900/80 px-2 py-1 text-[10px] font-bold text-white opacity-90">
+                                      <Eye size={11} aria-hidden="true" /> Preview
+                                    </span>
+                                  </button>
+                                ) : kind === 'audio' ? (
+                                  <div
                                     key={attachment.id ?? attachment.url}
-                                    href={attachment.url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className={`flex items-center gap-2 rounded border px-2.5 py-2 text-xs font-semibold ${
+                                    className={`rounded-lg border px-2.5 py-2 text-xs ${
                                       mine
                                         ? 'border-white/20 bg-white/10 text-white'
                                         : 'border-line bg-cream text-brand-800'
                                     }`}
                                   >
-                                    <FileText size={14} className="shrink-0" />
-                                    <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
-                                    <Download size={13} className="shrink-0" />
-                                  </a>
+                                    <button
+                                      type="button"
+                                      onClick={() => setPreviewAttachment(attachment)}
+                                      className="flex w-full items-center gap-2 text-left font-semibold"
+                                    >
+                                      <Mic size={14} className="shrink-0" aria-hidden="true" />
+                                      <span className="min-w-0 flex-1 truncate">{attachment.name}</span>
+                                      <Eye size={12} className="shrink-0" aria-hidden="true" />
+                                    </button>
+                                    <audio controls preload="metadata" src={attachment.url} className="mt-1.5 w-full max-w-[240px]" />
+                                  </div>
+                                ) : (
+                                  <button
+                                    key={attachment.id ?? attachment.url}
+                                    type="button"
+                                    onClick={() => setPreviewAttachment(attachment)}
+                                    className={`flex w-full items-center gap-2 rounded border px-2.5 py-2 text-left text-xs font-semibold ${
+                                      mine
+                                        ? 'border-white/20 bg-white/10 text-white'
+                                        : 'border-line bg-cream text-brand-800'
+                                    }`}
+                                  >
+                                    <span
+                                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded ${
+                                        mine ? 'bg-white/10' : 'bg-white'
+                                      }`}
+                                    >
+                                      <FileText size={15} aria-hidden="true" />
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block truncate">{attachment.name}</span>
+                                      <span className={`block text-[10px] ${mine ? 'text-white/60' : 'text-muted'}`}>
+                                        Click to preview
+                                      </span>
+                                    </span>
+                                    <Eye size={13} className="shrink-0" aria-hidden="true" />
+                                  </button>
                                 );
                               })}
                             </div>
@@ -1073,7 +1450,7 @@ export const ChatDock = () => {
                                     mine ? 'bg-white/15 text-white' : 'border border-line bg-cream text-ink'
                                   }`}
                                 >
-                                  {emoji}{' '}
+                                  <TwemojiChar emoji={emoji} />{' '}
                                   {message.reactions.filter((reaction) => reaction.emoji === emoji).length}
                                 </button>
                               ))}
@@ -1091,6 +1468,45 @@ export const ChatDock = () => {
                           </div>
                         </div>
 
+                        {!deleted && (message.tags?.length ?? 0) > 0 && (
+                          <div
+                            className={`mt-1 flex flex-wrap items-center gap-1.5 ${
+                              mine ? 'justify-end' : 'justify-start'
+                            }`}
+                          >
+                            {(message.tags ?? []).map((tag) => {
+                              const isTarget = tag.targetUserId === user?.id;
+                              if (tag.openedAt) {
+                                return (
+                                  <span
+                                    key={tag.id}
+                                    className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800"
+                                  >
+                                    <Check size={11} aria-hidden="true" /> Opened {timeOf(tag.openedAt)}
+                                  </span>
+                                );
+                              }
+                              return isTarget ? (
+                                <button
+                                  key={tag.id}
+                                  type="button"
+                                  onClick={() => void openTag(tag, message.id)}
+                                  className="inline-flex items-center gap-1 rounded-full bg-brand-500 px-2.5 py-1 text-[10px] font-extrabold text-white hover:bg-brand-700"
+                                >
+                                  <Eye size={11} aria-hidden="true" /> Open
+                                </button>
+                              ) : (
+                                <span
+                                  key={tag.id}
+                                  className="inline-flex items-center rounded-full border border-line bg-white px-2 py-0.5 text-[10px] font-semibold text-muted"
+                                >
+                                  Waiting for {tag.targetName}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         {!deleted && (
                           <div
                             className={`mt-1 hidden items-center gap-1 group-hover:flex ${
@@ -1105,7 +1521,7 @@ export const ChatDock = () => {
                                 title={`React ${emoji}`}
                                 className="rounded-full border border-line bg-white px-1.5 py-0.5 text-[11px] hover:border-brand-500"
                               >
-                                {emoji}
+                                <TwemojiChar emoji={emoji} />
                               </button>
                             ))}
                             <button
@@ -1118,6 +1534,14 @@ export const ChatDock = () => {
                               className="rounded-full border border-line bg-white p-1 text-muted hover:border-brand-500 hover:text-brand-700"
                             >
                               <Reply size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => void copyMessage(message)}
+                              title={copiedId === message.id ? 'Copied!' : 'Copy message'}
+                              className="rounded-full border border-line bg-white p-1 text-muted hover:border-brand-500 hover:text-brand-700"
+                            >
+                              {copiedId === message.id ? <Check size={11} /> : <Copy size={11} />}
                             </button>
                             {mine && message.kind === 'TEXT' && (
                               <button
@@ -1172,9 +1596,9 @@ export const ChatDock = () => {
               onDragOver={(event) => event.preventDefault()}
               onDrop={(event) => {
                 event.preventDefault();
-                void uploadChatFiles(Array.from(event.dataTransfer.files ?? []));
+                addUploadFiles(Array.from(event.dataTransfer.files ?? []));
               }}
-              className="relative border-t border-line bg-white p-2.5"
+              className="relative shrink-0 border-t border-line bg-white p-2.5"
             >
               {replyingTo && (
                 <div className="mb-2 flex items-start justify-between gap-2 rounded border-l-2 border-brand-500 bg-cream px-2.5 py-2 text-xs">
@@ -1193,30 +1617,59 @@ export const ChatDock = () => {
                 </div>
               )}
 
-              {pendingAttachments.length > 0 && (
-                <div className="mb-2 flex flex-wrap gap-1.5">
-                  {pendingAttachments.map((attachment, index) => (
-                    <span
-                      key={`${attachment.url}-${index}`}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-cream px-2.5 py-1 text-[11px] font-bold text-brand-800"
+              {recording && (
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900">
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-rose-600" aria-hidden="true" />
+                    Recording voice note · {Math.floor(recordSeconds / 60)}:
+                    {String(recordSeconds % 60).padStart(2, '0')}
+                  </span>
+                  <span className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => stopRecording(true)}
+                      className="rounded border border-rose-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-rose-700"
                     >
-                      {String(attachment.mimeType ?? '').startsWith('image/') ? (
-                        <ImageIcon size={12} />
-                      ) : (
-                        <FileText size={12} />
-                      )}
-                      <span className="max-w-[130px] truncate">{attachment.name}</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setPendingAttachments((prev) => prev.filter((_, idx) => idx !== index))
-                        }
-                        aria-label={`Remove ${attachment.name}`}
-                        className="text-muted hover:text-rose-700"
-                      >
-                        <X size={12} />
-                      </button>
-                    </span>
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => stopRecording(false)}
+                      className="inline-flex items-center gap-1 rounded bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white"
+                    >
+                      <Square size={11} aria-hidden="true" /> Stop &amp; attach
+                    </button>
+                  </span>
+                </div>
+              )}
+
+              {uploadJobs.length > 0 && (
+                <div className="mb-2 flex flex-wrap items-start gap-2">
+                  {uploadJobs.map((job) => (
+                    <UploadJobTile
+                      key={job.id}
+                      job={job}
+                      onProgress={(id, progress) =>
+                        updateUploadJob(id, (current) => ({ ...current, progress }))
+                      }
+                      onComplete={(id, attachment) =>
+                        updateUploadJob(id, (current) => ({
+                          ...current,
+                          status: 'done',
+                          progress: 100,
+                          attachment,
+                        }))
+                      }
+                      onError={(id, message) => {
+                        updateUploadJob(id, (current) => ({
+                          ...current,
+                          status: 'error',
+                          error: message,
+                        }));
+                        setError(message);
+                      }}
+                      onRemove={removeUploadJob}
+                    />
                   ))}
                 </div>
               )}
@@ -1250,81 +1703,95 @@ export const ChatDock = () => {
                       }}
                       className="flex h-8 items-center justify-center rounded text-lg hover:bg-brand-50"
                     >
-                      {emoji}
+                      <TwemojiChar emoji={emoji} />
                     </button>
                   ))}
                 </div>
               )}
 
-              {stickerOpen && (
-                <div className="absolute bottom-full left-2 right-2 z-20 mb-1 grid grid-cols-2 gap-2 rounded border border-line bg-white p-2 shadow-lg sm:grid-cols-3">
-                  {STICKERS.map((sticker) => (
-                    <button
-                      key={sticker.id}
-                      type="button"
-                      onClick={() =>
-                        void sendMessage({
-                          sticker,
-                          kind: 'STICKER',
-                          body: `${sticker.emoji} ${sticker.label}`,
-                        })
-                      }
-                      className="rounded border border-line bg-cream px-2 py-2 text-center hover:border-brand-500"
-                    >
-                      <span className="block text-2xl">{sticker.emoji}</span>
-                      <span className="mt-1 block text-[10px] font-bold text-ink">{sticker.label}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                accept="image/*,application/pdf,audio/*"
+                className="hidden"
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  event.target.value = '';
+                  addUploadFiles(files);
+                }}
+              />
 
-              <div className="flex items-end gap-1.5">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(event) => {
-                    const files = Array.from(event.target.files ?? []);
-                    event.target.value = '';
-                    void uploadChatFiles(files);
-                  }}
-                />
+              <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  title="Attach files"
-                  disabled={uploading || isUploading}
+                  title="Attach files (images, PDF, audio)"
+                  disabled={uploading}
                   onClick={() => fileRef.current?.click()}
-                  className="flex h-10 w-9 shrink-0 items-center justify-center rounded border border-line text-muted hover:border-brand-500 hover:text-brand-700 disabled:opacity-50"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-muted hover:border-brand-500 hover:text-brand-700 disabled:opacity-50"
                 >
-                  <Paperclip size={16} />
+                  <Paperclip size={15} />
+                </button>
+                <button
+                  type="button"
+                  title={recording ? 'Recording in progress…' : 'Record voice note'}
+                  disabled={recording}
+                  onClick={() => void startRecording()}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded border ${
+                    recording ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-line text-muted hover:border-brand-500 hover:text-brand-700'
+                  } disabled:opacity-60`}
+                >
+                  <Mic size={15} />
                 </button>
                 <button
                   type="button"
                   title="Emoji"
-                  onClick={() => {
-                    setEmojiOpen((value) => !value);
-                    setStickerOpen(false);
-                  }}
-                  className={`flex h-10 w-9 shrink-0 items-center justify-center rounded border ${
+                  onClick={() => setEmojiOpen((value) => !value)}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded border ${
                     emojiOpen ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-line text-muted hover:text-brand-700'
                   }`}
                 >
-                  <Smile size={16} />
+                  <Smile size={15} />
                 </button>
-                <button
-                  type="button"
-                  title="Stickers"
-                  onClick={() => {
-                    setStickerOpen((value) => !value);
-                    setEmojiOpen(false);
-                  }}
-                  className={`flex h-10 w-9 shrink-0 items-center justify-center rounded border ${
-                    stickerOpen ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-line text-muted hover:text-brand-700'
-                  }`}
-                >
-                  <Sticker size={16} />
-                </button>
+                {canTagActions && (
+                  <button
+                    type="button"
+                    title="Tag a teacher to an action"
+                    onClick={() => setTagOpen(true)}
+                    className="flex h-9 items-center justify-center gap-1 rounded border border-line px-2 text-[11px] font-bold text-muted hover:border-brand-500 hover:text-brand-700"
+                  >
+                    <AtSign size={14} aria-hidden="true" /> Action tag
+                  </button>
+                )}
+                {canManageCurrent && (
+                  <>
+                    <button
+                      type="button"
+                      title="Create a poll"
+                      onClick={() => {
+                        setBuilderError(null);
+                        setPollOpen(true);
+                      }}
+                      className="flex h-9 items-center justify-center gap-1 rounded border border-line px-2 text-[11px] font-bold text-muted hover:border-brand-500 hover:text-brand-700"
+                    >
+                      <ClipboardList size={14} aria-hidden="true" /> Poll
+                    </button>
+                    <button
+                      type="button"
+                      title="Create a quick quiz"
+                      onClick={() => {
+                        setBuilderError(null);
+                        setQuizOpen(true);
+                      }}
+                      className="flex h-9 items-center justify-center gap-1 rounded border border-line px-2 text-[11px] font-bold text-muted hover:border-brand-500 hover:text-brand-700"
+                    >
+                      <Trophy size={14} aria-hidden="true" /> Quiz
+                    </button>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-end gap-1.5">
                 <textarea
                   ref={inputRef}
                   value={input}
@@ -1336,12 +1803,12 @@ export const ChatDock = () => {
                     }
                   }}
                   rows={1}
-                  placeholder="Type a message… use @ to mention"
+                  placeholder="Type a message… use @ to mention or add an action tag"
                   className="max-h-28 min-h-10 min-w-0 flex-1 resize-y rounded border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand-500"
                 />
                 <button
                   type="submit"
-                  disabled={sending || uploading || (!input.trim() && !pendingAttachments.length)}
+                  disabled={sending || uploading || (!input.trim() && !readyAttachments.length)}
                   aria-label="Send message"
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-500 text-white hover:bg-brand-700 disabled:opacity-50"
                 >
@@ -1349,7 +1816,7 @@ export const ChatDock = () => {
                 </button>
               </div>
               <p className="mt-1 px-1 text-[10px] text-muted">
-                Enter sends · Shift+Enter new line · drag files or images to attach
+                Enter sends · Shift+Enter new line · drag files/images to attach · mic records a voice note
               </p>
             </form>
           ) : (
@@ -1363,7 +1830,7 @@ export const ChatDock = () => {
       {/* Chat list / member list panel */}
       {panelVisible && (
         <section
-          className={`fixed inset-y-0 right-12 z-40 flex w-[min(100vw-3rem,350px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-screen lg:w-[330px] lg:shadow-none ${
+          className={`fixed inset-y-0 right-12 z-40 flex min-h-0 w-[min(100vw-3rem,350px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[330px] lg:shadow-none ${
             activeId ? 'hidden lg:flex' : 'flex'
           }`}
           aria-label="Chats and members"
@@ -1596,7 +2063,7 @@ export const ChatDock = () => {
 
       {/* Right utility rail */}
       <aside
-        className={`sticky top-0 z-50 flex h-screen w-12 shrink-0 flex-col items-center gap-2 border-l border-white/10 bg-brand-900 py-4 text-white lg:z-30 lg:w-14 ${
+        className={`z-50 flex h-full w-12 shrink-0 flex-col items-center gap-2 border-l border-white/10 bg-brand-900 py-4 text-white lg:z-30 lg:w-14 ${
           !panelVisible && activeId ? 'lg:border-l' : ''
         }`}
         aria-label="School chat and members"
@@ -1689,6 +2156,37 @@ export const ChatDock = () => {
                 <p role="alert" className="rounded border-l-2 border-rose-400 bg-rose-50 px-3 py-2 text-xs text-rose-800">
                   {error}
                 </p>
+              )}
+              {canManageCurrent && (
+                <section>
+                  <p className="text-xs font-extrabold uppercase tracking-wide text-brand-700">Group photo</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-3 rounded border border-line bg-cream p-3">
+                    <MessageAvatar name={listTitle} img={listAvatar?.img} size={11} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <UploadButton
+                        endpoint="avatarUploader"
+                        label={currentConversation.avatarUrl ? 'Change group photo' : 'Upload group photo'}
+                        accept="image/*"
+                        onClientUploadComplete={(res) => {
+                          const url = res?.[0]?.ufsUrl;
+                          if (url) void saveGroupAvatar(url);
+                        }}
+                        onUploadError={(err) => setError(err?.message ?? 'Could not upload group photo')}
+                      />
+                      {currentConversation.avatarUrl && (
+                        <button
+                          type="button"
+                          disabled={manageBusy === 'avatar'}
+                          onClick={() => void saveGroupAvatar(null)}
+                          className="text-xs font-bold text-rose-700 hover:underline disabled:opacity-50"
+                        >
+                          Remove photo
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-1 text-[11px] text-muted">Only group admins can change the group photo.</p>
+                </section>
               )}
               <section>
                 <p className="text-xs font-extrabold uppercase tracking-wide text-brand-700">
@@ -1847,6 +2345,31 @@ export const ChatDock = () => {
                 />
               </label>
               <div>
+                <span className="block text-sm font-semibold">Group photo (optional)</span>
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <MessageAvatar name={groupTitle || 'Group'} img={groupAvatarUrl || null} size={11} />
+                  <UploadButton
+                    endpoint="avatarUploader"
+                    label={groupAvatarUrl ? 'Change group photo' : 'Upload group photo'}
+                    accept="image/*"
+                    onClientUploadComplete={(res) => {
+                      const url = res?.[0]?.ufsUrl;
+                      if (url) setGroupAvatarUrl(url);
+                    }}
+                    onUploadError={(err) => setError(err?.message ?? 'Group photo upload failed')}
+                  />
+                  {groupAvatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setGroupAvatarUrl('')}
+                      className="text-xs font-bold text-rose-700 hover:underline"
+                    >
+                      Remove photo
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-semibold">Add members ({groupMemberIds.length} selected)</span>
                   {groupMemberIds.length > 0 && (
@@ -1930,6 +2453,53 @@ export const ChatDock = () => {
           </form>
         </div>
       )}
+
+      <ChatPollBuilderDialog
+        open={pollOpen}
+        busy={builderBusy}
+        error={builderError}
+        onClose={() => {
+          if (!builderBusy) setPollOpen(false);
+        }}
+        onSubmit={(draft) => void createPoll(draft)}
+      />
+      <ChatQuizBuilderDialog
+        open={quizOpen}
+        busy={builderBusy}
+        error={builderError}
+        onClose={() => {
+          if (!builderBusy) setQuizOpen(false);
+        }}
+        onSubmit={(draft) => void createQuiz(draft)}
+      />
+      <ChatTagComposerDialog
+        open={tagOpen}
+        teachers={(currentConversation?.participants ?? [])
+          .filter(
+            (participant) =>
+              participant.userId !== user?.id &&
+              String(participant.user.role).toUpperCase() === 'TEACHER',
+          )
+          .map((participant) => ({
+            id: participant.userId,
+            name: participant.user.name,
+            role: participant.user.role,
+          }))}
+        students={(members.data ?? []).map((member) => ({
+          id: member.id,
+          name: member.name,
+          role: member.role,
+        }))}
+        onClose={() => setTagOpen(false)}
+        onInsert={(tagText) => {
+          setInput((prev) => `${prev}${prev && !/\s$/.test(prev) ? ' ' : ''}${tagText} `);
+          window.setTimeout(() => inputRef.current?.focus(), 0);
+        }}
+      />
+      <AttachmentPreviewDialog
+        attachment={previewAttachment}
+        onClose={() => setPreviewAttachment(null)}
+      />
     </>
   );
 };

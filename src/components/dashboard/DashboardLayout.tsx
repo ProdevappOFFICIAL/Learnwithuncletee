@@ -669,13 +669,13 @@ export const DashboardLayout = ({ role, nav }: Props) => {
 
   return (
     <div
-      className="lwu-portal-shell flex min-h-screen bg-cream font-sans text-ink"
+      className="lwu-portal-shell flex bg-cream font-sans text-ink"
       style={{ '--lwu-accent': ACCENT_HEX[layout.accent] ?? ACCENT_HEX.lime } as React.CSSProperties}
     >
       
       {/* Desktop sidebar */}
       <aside
-        className={`sticky top-0 hidden h-screen shrink-0 transition-[width] duration-200 lg:block ${
+        className={`hidden h-full shrink-0 transition-[width] duration-200 lg:block ${
           collapsed ? 'w-20' : 'w-72'
         }`}
       >
@@ -712,9 +712,9 @@ export const DashboardLayout = ({ role, nav }: Props) => {
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
+        <header className="z-40 shrink-0 border-b border-line bg-white/95 backdrop-blur">
           <div className="flex min-h-[68px] items-center gap-3 px-4 sm:px-6">
             <button
               type="button"
@@ -787,8 +787,8 @@ export const DashboardLayout = ({ role, nav }: Props) => {
           )}
         </header>
 
-        <main className="flex-1 px-4  sm:px-6 sm:py-8">
-          <div className="mx-auto w-full ">
+        <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-8 pt-4 sm:px-6 sm:py-8">
+          <div className="mx-auto w-full">
             {layout.bannerText && (
               <div className="mb-4 rounded border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-800">
                 {layout.bannerText}

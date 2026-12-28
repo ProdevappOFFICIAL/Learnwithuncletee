@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pagination, Pill } from '@/components/dashboard/DashboardUI';
 import { useAuth } from '@/context/AuthContext';
@@ -56,6 +56,9 @@ export const TeacherCourseQuestionsPage = () => {
   const subjectId = params.get('subjectId') ?? '';
   const classId = params.get('classId') ?? '';
   const examId = params.get('examId') ?? '';
+  const questionNoRaw = Number(params.get('questionNo') ?? '0');
+  const highlightQuestionNo =
+    Number.isInteger(questionNoRaw) && questionNoRaw > 0 ? questionNoRaw : null;
   const { user } = useAuth();
   const academic = useAcademicSettings();
   const currentSession = academic.data?.data.session ?? '';
@@ -85,6 +88,39 @@ export const TeacherCourseQuestionsPage = () => {
   const [editorKey, setEditorKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const deepLinkPageRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!highlightQuestionNo || !questions.total || questions.isPlaceholderData) return;
+    const targetPage = Math.min(
+      questions.pageCount,
+      Math.max(1, Math.ceil(highlightQuestionNo / questions.limit)),
+    );
+    if (targetPage === questions.page || deepLinkPageRef.current === targetPage) return;
+    deepLinkPageRef.current = targetPage;
+    questions.setPage(targetPage);
+  }, [
+    highlightQuestionNo,
+    questions.total,
+    questions.isPlaceholderData,
+    questions.page,
+    questions.pageCount,
+    questions.limit,
+  ]);
+
+  useEffect(() => {
+    if (!highlightQuestionNo || questions.isPending || questions.isPlaceholderData) return;
+    const target = document.querySelector<HTMLElement>(
+      `[data-question-number="${highlightQuestionNo}"]`,
+    );
+    target?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [
+    highlightQuestionNo,
+    questions.isPending,
+    questions.isPlaceholderData,
+    questions.page,
+    questions.rows.length,
+  ]);
 
   const set = (patch: Partial<typeof EMPTY_FORM>) => setForm((f) => ({ ...f, ...patch }));
   const editing = form.editingId !== null;
@@ -207,6 +243,11 @@ export const TeacherCourseQuestionsPage = () => {
         <span className="text-ink" aria-current="page">Questions</span>
       </nav>
       {notice && <p role="status" className="border-l-2 border-lime-accent bg-brand-50 px-4 py-3 text-sm text-brand-800">{notice}</p>}
+      {highlightQuestionNo && (
+        <p role="status" className="border-l-2 border-brand-500 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800">
+          Opened from chat: question #{highlightQuestionNo}.
+        </p>
+      )}
 
       <div className="grid gap-4 sm:gap-5 lg:grid-cols-[.9fr_1.1fr]">
         <Card className="min-w-0 p-4 sm:p-5">
@@ -405,8 +446,17 @@ export const TeacherCourseQuestionsPage = () => {
           ) : (
             <>
               <ul className={`divide-y divide-line transition-opacity ${questions.isFetching ? 'opacity-60' : ''}`}>
-                {questions.rows.map((q, i) => (
-                  <li key={q.id} className="px-4 py-4 sm:px-5">
+                {questions.rows.map((q, i) => {
+                  const questionNumber = (questions.page - 1) * questions.limit + i + 1;
+                  const highlighted = highlightQuestionNo === questionNumber;
+                  return (
+                  <li
+                    key={q.id}
+                    data-question-number={questionNumber}
+                    className={`px-4 py-4 sm:px-5 ${
+                      highlighted ? 'bg-brand-50 ring-2 ring-inset ring-brand-300' : ''
+                    }`}
+                  >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 flex-1 items-start gap-3">
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 sm:h-9 sm:w-9">
@@ -445,7 +495,8 @@ export const TeacherCourseQuestionsPage = () => {
                       </div>
                     </div>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
               <Pagination
                 total={questions.total}

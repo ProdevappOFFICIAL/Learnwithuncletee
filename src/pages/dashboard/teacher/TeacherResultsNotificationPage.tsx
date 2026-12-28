@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ChevronRight,
@@ -197,6 +198,8 @@ const buildRowAccess = (
 
 export const TeacherResultsNotificationPage = () => {
   const toast = useToast();
+  const [searchParams] = useSearchParams();
+  const deepLinkPupilRef = useRef<string | null>(null);
   const academic = useAcademicSettings();
   const session = academic.data?.data.session ?? '';
   const term = academic.data?.data.term ?? '';
@@ -475,6 +478,17 @@ export const TeacherResultsNotificationPage = () => {
       setNotice({ text: error?.message ?? 'Could not load this pupil.', tone: 'error' });
     }
   };
+
+  // Deep link from chat action tags: /dashboard/teacher/results-notification?studentId=...
+  useEffect(() => {
+    const studentId = searchParams.get('studentId');
+    if (!studentId || !context || !session || !term || deepLinkPupilRef.current === studentId) return;
+    const pupil = context.pupils.find((row) => row.id === studentId);
+    if (!pupil) return;
+    deepLinkPupilRef.current = studentId;
+    void loadPupil(pupil as StudentRow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams, context, session, term]);
 
   const commitTeacherField = async (field: string, value: string) => {
     if (!draft || !canEditField(field)) {
