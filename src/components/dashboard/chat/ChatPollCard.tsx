@@ -110,7 +110,7 @@ export function ChatPollCard({ pollId }: { pollId: string }) {
   };
 
   return (
-    <div className="mt-1 w-[270px] max-w-full rounded-xl border border-line bg-white p-3 text-left text-ink shadow-sm sm:w-[380px]">
+    <div className="mt-1 w-[270px] max-w-full rounded-xl border border-line bg-white p-3 text-left text-ink sm:w-[380px]">
       <div className="flex items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-brand-700">
           <ClipboardList size={12} aria-hidden="true" /> Poll
@@ -221,7 +221,7 @@ export function ChatPollCard({ pollId }: { pollId: string }) {
             onClick={() => setVotersOpen(false)}
             className="absolute inset-0 bg-brand-900/75"
           />
-          <div className="relative z-10 flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl">
+          <div className="relative z-10 flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-white">
             <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">Poll voters</p>

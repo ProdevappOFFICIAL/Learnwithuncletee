@@ -1,4 +1,6 @@
-import { Bot, CheckCircle2, Circle } from 'lucide-react';
+import { useState } from 'react';
+import { motion } from 'motion/react';
+import { Bot, Check, CheckCircle2, Circle, Copy } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
@@ -43,6 +45,22 @@ export const ChatAiMessage = ({
   const progress = Array.isArray(ai.progress) ? ai.progress : [];
   const stats = Array.isArray(ai.stats) ? ai.stats : [];
   const items = Array.isArray(ai.items) ? ai.items : [];
+  const [copied, setCopied] = useState(false);
+
+  const copyReply = async () => {
+    try {
+      await navigator.clipboard.writeText(body ?? '');
+    } catch {
+      const area = document.createElement('textarea');
+      area.value = body ?? '';
+      document.body.append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  };
 
   return (
     <div className="w-[300px] max-w-full space-y-2.5 text-left text-ink sm:w-[350px]">
@@ -56,6 +74,15 @@ export const ChatAiMessage = ({
           </p>
           {ai.subtitle && <p className="text-[10px] text-muted">{ai.subtitle}</p>}
         </div>
+        <button
+          type="button"
+          onClick={() => void copyReply()}
+          title={copied ? 'Copied!' : 'Copy AI reply'}
+          aria-label="Copy AI reply"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line text-muted hover:border-brand-400 hover:text-brand-700"
+        >
+          {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+        </button>
       </div>
 
       {stats.length > 0 && (
@@ -95,11 +122,13 @@ export const ChatAiMessage = ({
                   </span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-white">
-                  <div
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: `${pct}%` }}
+                    transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
                     className={`h-full rounded-full ${
                       pct >= 100 ? 'bg-emerald-500' : pct > 0 ? 'bg-brand-500' : 'bg-slate-300'
                     }`}
-                    style={{ width: `${pct}%` }}
                   />
                 </div>
                 {row.hint && <p className="truncate text-[9px] text-muted">{row.hint}</p>}
@@ -141,9 +170,11 @@ export const ChatAiMessage = ({
                 {item.subtitle && <p className="mt-0.5 text-[10px] text-muted">{item.subtitle}</p>}
                 {typeof item.percent === 'number' && (
                   <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white">
-                    <div
+                    <motion.div
+                      initial={{ width: 0 }}
+                      animate={{ width: `${Math.max(0, Math.min(100, item.percent))}%` }}
+                      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
                       className="h-full rounded-full bg-brand-500"
-                      style={{ width: `${Math.max(0, Math.min(100, item.percent))}%` }}
                     />
                   </div>
                 )}

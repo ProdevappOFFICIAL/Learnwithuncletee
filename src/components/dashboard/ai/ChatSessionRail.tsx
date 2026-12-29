@@ -107,7 +107,7 @@ export const ChatSessionRail = ({
         {loading && !sessions.length ? (
           <div className="space-y-2 px-2 py-3">
             {[0, 1, 2, 3].map((row) => (
-              <div key={row} className="h-12 animate-pulse rounded bg-white/10" />
+              <div key={row} className="lw-shimmer-dark h-12 rounded" />
             ))}
           </div>
         ) : error ? (

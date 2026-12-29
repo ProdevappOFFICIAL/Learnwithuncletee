@@ -481,10 +481,10 @@ export const ExaminationPage = () => {
                 <>
                   <p className="mt-6 text-xs font-bold uppercase tracking-widest text-brand-700">Please wait</p>
                   <h2 className="mt-3 text-3xl font-extrabold">Loading examination…</h2>
-                  <div className="mt-8 animate-pulse space-y-5" aria-label="Loading">
-                    <div className="h-12 rounded bg-brand-50" />
-                    <div className="h-12 rounded bg-brand-50" />
-                    <div className="h-12 rounded bg-brand-500/40" />
+                  <div className="mt-8 space-y-5" aria-label="Loading">
+                    <div className="lw-shimmer h-12 rounded-xl" />
+                    <div className="lw-shimmer h-12 rounded-xl" />
+                    <div className="lw-shimmer h-12 rounded-xl opacity-70" />
                   </div>
                 </>
               )}

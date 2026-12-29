@@ -298,17 +298,17 @@ export const LoginPage = () => {
 
             {/* ── Session loading skeleton ── */}
             {sessionLoading ? (
-              <div className="mt-8 animate-pulse space-y-5" aria-label="Checking session">
-                <div className="h-12 rounded bg-brand-50" />
-                <div className="h-12 rounded bg-brand-50" />
-                <div className="h-12 rounded bg-brand-500/40" />
+              <div className="mt-8 space-y-5" aria-label="Checking session">
+                <div className="lw-shimmer h-12 rounded-xl" />
+                <div className="lw-shimmer h-12 rounded-xl" />
+                <div className="lw-shimmer h-12 rounded-xl opacity-70" />
               </div>
 
             ) : user && mode === 'login' ? (
               /* ── Session already active: the effect above is redirecting ── */
-              <div className="mt-8 animate-pulse space-y-5" aria-label="Redirecting to your dashboard">
-                <div className="h-12 rounded bg-brand-50" />
-                <div className="h-12 rounded bg-brand-50" />
+              <div className="mt-8 space-y-5" aria-label="Redirecting to your dashboard">
+                <div className="lw-shimmer h-12 rounded-xl" />
+                <div className="lw-shimmer h-12 rounded-xl" />
                 <p className="text-sm font-semibold text-muted">Taking you to your dashboard…</p>
               </div>
 

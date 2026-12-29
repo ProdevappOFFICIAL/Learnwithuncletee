@@ -90,7 +90,7 @@ export const TeacherPupilsPanel = ({
         {loading ? (
           <div className="space-y-2 p-3">
             {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="h-14 animate-pulse rounded bg-cream" />
+              <div key={item} className="lw-shimmer h-14 rounded" />
             ))}
           </div>
         ) : pupils.length === 0 ? (

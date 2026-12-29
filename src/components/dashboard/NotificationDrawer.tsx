@@ -831,7 +831,7 @@ export const NotificationDrawer = ({
           ) : feed.isPending && !feed.data ? (
             <div className="space-y-3 px-5 py-5" aria-label="Loading notifications">
               {[0, 1, 2, 3].map((index) => (
-                <div key={index} className="h-16 animate-pulse rounded bg-brand-50" />
+                <div key={index} className="lw-shimmer h-16 rounded-xl" />
               ))}
             </div>
           ) : items.length === 0 ? (

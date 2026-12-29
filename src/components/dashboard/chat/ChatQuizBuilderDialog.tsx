@@ -80,7 +80,7 @@ export function ChatQuizBuilderDialog({
       <button type="button" aria-label="Close quiz dialog" onClick={onClose} className="absolute inset-0 bg-brand-900/70" />
       <form
         onSubmit={validateBeforeSubmit}
-        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl"
+        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-white"
       >
         <header className="flex items-center justify-between border-b border-line px-4 py-3">
           <div className="flex items-center gap-2">

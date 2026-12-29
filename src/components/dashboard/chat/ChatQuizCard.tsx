@@ -138,7 +138,7 @@ export function ChatQuizCard({ quizId }: { quizId: string }) {
 
   return (
     <>
-      <div className="mt-1 w-[280px] max-w-full rounded-xl border border-line bg-white p-3 text-left text-ink shadow-sm sm:w-[400px]">
+      <div className="mt-1 w-[280px] max-w-full rounded-xl border border-line bg-white p-3 text-left text-ink sm:w-[400px]">
         <div className="flex items-center justify-between gap-2">
           <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-brand-700">
             <ClipboardList size={12} aria-hidden="true" /> Quick quiz
@@ -220,7 +220,7 @@ export function ChatQuizCard({ quizId }: { quizId: string }) {
             onClick={() => setModalOpen(false)}
             className="absolute inset-0 bg-brand-900/70"
           />
-          <div className="relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl">
+          <div className="relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-line bg-white">
             <header className="flex items-center justify-between border-b border-line px-4 py-3">
               <div>
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">Quick quiz</p>
@@ -321,7 +321,7 @@ export function ChatQuizCard({ quizId }: { quizId: string }) {
             onClick={() => setResponsesOpen(false)}
             className="absolute inset-0 bg-brand-900/70"
           />
-          <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl">
+          <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-line bg-white">
             <header className="flex items-center justify-between border-b border-line px-4 py-3">
               <div>
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">Quiz responses</p>

@@ -360,7 +360,7 @@ export const TeacherAssignmentDialog = ({
                       Create an exam with “Examination” in the name before assigning subjects here.
                     </p>
                   ) : !setup ? (
-                    <div className="mt-3 h-16 animate-pulse rounded bg-brand-50" />
+                    <div className="lw-shimmer mt-3 h-16 rounded" />
                   ) : setup.subjects.length === 0 ? (
                     <p className="mt-2 text-[11px] text-muted">This class has no subjects.</p>
                   ) : (

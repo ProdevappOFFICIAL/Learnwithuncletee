@@ -118,7 +118,7 @@ export function AttachmentPreviewDialog({
         onClick={onClose}
         className="absolute inset-0 bg-brand-900/80 backdrop-blur-sm"
       />
-      <div className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-white shadow-2xl">
+      <div className="relative z-10 flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-white/15 bg-white">
         <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
             <p className="truncate text-sm font-extrabold text-ink">{attachment.name}</p>

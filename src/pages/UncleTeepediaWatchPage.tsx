@@ -109,8 +109,8 @@ export const UncleTeepediaWatchPage = () => {
       <Layout>
         <Container className="py-20">
           <div className="mx-auto max-w-3xl space-y-4">
-            <div className="h-40 animate-pulse rounded bg-brand-50" />
-            <div className="h-64 animate-pulse rounded bg-brand-50" />
+            <div className="lw-shimmer h-40 rounded-xl" />
+            <div className="lw-shimmer h-64 rounded-xl" />
           </div>
         </Container>
       </Layout>

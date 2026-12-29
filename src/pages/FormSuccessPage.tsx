@@ -68,10 +68,10 @@ export const FormSuccessPage = () => {
         <Container>
           <div className="mx-auto w-full max-w-xl border border-line bg-white p-6 text-center sm:p-10">
             {loading ? (
-              <div className="animate-pulse space-y-4" aria-label="Verifying payment">
-                <div className="mx-auto h-14 w-14 rounded-full bg-brand-50" />
-                <div className="h-6 rounded bg-brand-50" />
-                <div className="h-12 rounded bg-brand-50" />
+              <div className="space-y-4" aria-label="Verifying payment">
+                <div className="lw-shimmer mx-auto h-14 w-14 rounded-full" />
+                <div className="lw-shimmer h-6 rounded-lg" />
+                <div className="lw-shimmer h-12 rounded-xl" />
               </div>
             ) : error || !receipt ? (
               <>

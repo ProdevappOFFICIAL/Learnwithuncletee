@@ -95,10 +95,10 @@ const Avatar = ({ name, img }: { name: string; img?: string | null }) =>
     <img
       src={img}
       alt=""
-      className="h-6 w-6 shrink-0 rounded-full border border-white object-cover shadow-sm"
+      className="h-6 w-6 shrink-0 rounded-full border border-white object-cover"
     />
   ) : (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-900 text-[9px] font-extrabold text-lime-accent shadow-sm">
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-900 text-[9px] font-extrabold text-lime-accent">
       {initials(name)}
     </span>
   );
@@ -139,11 +139,11 @@ export const ChatActionTagCard = ({
   const ActionIcon = meta.Icon;
 
   return (
-    <div className="w-[300px] max-w-full overflow-hidden rounded-xl border border-line bg-white text-left text-ink shadow-sm sm:w-[350px]">
+    <div className="w-[300px] max-w-full overflow-hidden rounded-xl border border-line bg-white text-left text-ink sm:w-[350px]">
       {/* Top visual: what is being done / target preview */}
       <div className="flex items-center gap-3 border-b border-line bg-cream/70 p-2.5">
         <div
-          className={`relative flex h-12 w-14 shrink-0 flex-col justify-between overflow-hidden rounded-md bg-gradient-to-br ${meta.thumbTone} p-1.5 text-white shadow-sm`}
+          className={`relative flex h-12 w-14 shrink-0 flex-col justify-between overflow-hidden rounded-md bg-gradient-to-br ${meta.thumbTone} p-1.5 text-white`}
         >
           <span className="text-[5px] font-extrabold uppercase tracking-wider opacity-80">
             {meta.thumbTitle}

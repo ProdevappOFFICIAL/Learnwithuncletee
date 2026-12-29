@@ -162,9 +162,9 @@ export const FormPage = () => {
 
       {loading ? (
         <Container>
-          <div className="animate-pulse py-14" aria-label="Loading">
-            <div className="h-8 w-2/3 bg-brand-50" />
-            <div className="mt-4 h-64 bg-brand-50" />
+          <div className="py-14" aria-label="Loading">
+            <div className="lw-shimmer h-8 w-2/3 rounded-lg" />
+            <div className="lw-shimmer mt-4 h-64 rounded-2xl" />
           </div>
         </Container>
       ) : error || !form ? (

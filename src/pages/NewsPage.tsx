@@ -172,7 +172,7 @@ export const NewsPage = () => {
             <p role="alert" className="mt-9 border-l-2 border-rose-400 bg-rose-50 px-4 py-3 text-sm text-rose-800">Could not load news. Is the API running? <button type="button" onClick={() => news.refetch()} className="font-bold underline">Retry</button></p>
           ) : news.isPending ? (
             <div className="mt-9 grid gap-7 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading">
-              {[0, 1, 2].map((i) => <div key={i} className="h-64 animate-pulse bg-brand-50" />)}
+              {[0, 1, 2].map((i) => <div key={i} className="lw-shimmer h-64 rounded-xl" />)}
             </div>
           ) : (
             <>

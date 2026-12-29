@@ -177,13 +177,13 @@ export const NewsDetailPage = () => {
 
       {status === 'loading' && (
         <Container>
-          <div className="animate-pulse py-14" aria-label="Loading">
-            <div className="h-6 w-64 bg-brand-50" />
-            <div className="mt-4 h-72 bg-brand-50" />
+          <div className="py-14" aria-label="Loading">
+            <div className="lw-shimmer h-6 w-64 rounded-full" />
+            <div className="lw-shimmer mt-4 h-72 rounded-2xl" />
             <div className="mx-auto mt-8 max-w-3xl space-y-3">
-              <div className="h-8 w-3/4 bg-brand-50" />
-              <div className="h-4 w-full bg-brand-50" />
-              <div className="h-4 w-5/6 bg-brand-50" />
+              <div className="lw-shimmer h-8 w-3/4 rounded-lg" />
+              <div className="lw-shimmer h-4 w-full rounded-full" />
+              <div className="lw-shimmer h-4 w-5/6 rounded-full" />
             </div>
           </div>
         </Container>

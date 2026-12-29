@@ -295,7 +295,7 @@ export const AccountDialog = ({ open, onClose }: { open: boolean; onClose: () =>
                     <p role="alert" className="border-l-2 border-rose-400 bg-rose-50 px-4 py-3 text-sm text-rose-800">{sessionsError}</p>
                   ) : !sessions ? (
                     <div className="space-y-3" aria-label="Loading">
-                      {[0, 1].map((i) => <div key={i} className="h-14 animate-pulse rounded bg-brand-50" />)}
+                      {[0, 1, 2].map((i) => <div key={i} className="lw-shimmer h-14 rounded-xl" />)}
                     </div>
                   ) : sessions.length === 0 ? (
                     <p className="text-sm text-muted">No active sessions.</p>

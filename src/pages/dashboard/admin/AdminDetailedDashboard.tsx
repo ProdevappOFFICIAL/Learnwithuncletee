@@ -253,8 +253,8 @@ export const AdminDetailedDashboard = () => {
       <div className="space-y-4">
         <LoadingSkeleton rows={4} />
         <div className="grid gap-4 lg:grid-cols-2">
-          <div className="h-64 animate-pulse rounded-xl bg-white" />
-          <div className="h-64 animate-pulse rounded-xl bg-white" />
+          <div className="lw-shimmer h-64 rounded-xl" />
+          <div className="lw-shimmer h-64 rounded-xl" />
         </div>
         <LoadingSkeleton rows={8} />
       </div>

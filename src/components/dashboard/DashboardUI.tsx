@@ -120,7 +120,7 @@ export const Td = ({ children, className = '' }: { children: ReactNode; classNam
 export const LoadingSkeleton = ({ rows = 4 }: { rows?: number }) => (
   <div className="space-y-3" role="status" aria-label="Loading">
     {Array.from({ length: rows }).map((_, i) => (
-      <div key={i} className="h-12 animate-pulse rounded bg-brand-50" />
+      <div key={i} className="lw-shimmer h-12 rounded" />
     ))}
     <span className="sr-only">Loading…</span>
   </div>

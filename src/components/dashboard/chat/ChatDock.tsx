@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
+  ArrowDown,
   AtSign,
   Bot,
   Check,
@@ -26,6 +28,7 @@ import {
   Search,
   Send,
   Smile,
+  Sparkles,
   Square,
   Trash2,
   Trophy,
@@ -63,6 +66,7 @@ interface ChatUserLite {
   img?: string | null;
   role: string;
   isAiAssistant?: boolean;
+  statusLabel?: string | null;
 }
 
 interface ChatMember {
@@ -70,6 +74,7 @@ interface ChatMember {
   name: string;
   email: string;
   role: string;
+  statusLabel?: string | null;
   img?: string | null;
   classId?: string | null;
   className?: string | null;
@@ -154,8 +159,10 @@ interface ChatMessage {
     id: string;
     body: string;
     kind: string;
-    sender: { id: string; name: string };
+    sender: { id: string; name: string; img?: string | null; statusLabel?: string | null };
   } | null;
+  localStatus?: 'sending' | 'failed';
+  clientNonce?: string;
   attachments: ChatAttachment[];
   reactions: Array<{ emoji: string; userId: string; userName: string }>;
   mentions: Array<{ userId: string; name: string }>;
@@ -196,6 +203,13 @@ const timeOf = (iso?: string | null) => {
   return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 };
 
+const memberLabelOf = (user: {
+  role?: string | null;
+  statusLabel?: string | null;
+  isAiAssistant?: boolean;
+}) =>
+  user.isAiAssistant ? 'AI Assistant' : user.role === 'OWNER' ? 'Owner' : user.statusLabel || '';
+
 const roleTone = (role: string) =>
   role === 'ADMIN' || role === 'OWNER'
     ? 'bg-brand-900 text-lime-accent'
@@ -206,6 +220,54 @@ const roleTone = (role: string) =>
         : role === 'STUDENT'
           ? 'bg-emerald-100 text-emerald-800'
           : 'bg-cream text-muted';
+
+const TypingDots = ({ className = '' }: { className?: string }) => (
+  <span className={`inline-flex items-center gap-0.5 ${className}`} aria-hidden="true">
+    {[0, 1, 2].map((index) => (
+      <motion.span
+        key={index}
+        className="inline-block h-1.5 w-1.5 rounded-full bg-current"
+        animate={{ opacity: [0.25, 1, 0.25], y: [0, -2, 0] }}
+        transition={{ duration: 0.9, repeat: Infinity, delay: index * 0.15, ease: 'easeInOut' }}
+      />
+    ))}
+  </span>
+);
+
+const typingLabelFor = (names: string[]) => {
+  const clean = [...new Set(names.filter(Boolean))];
+  if (!clean.length) return '';
+  if (clean.length === 1) {
+    if (clean[0] === 'LearnwithuncleteeAI') return 'LearnwithuncleteeAI is thinking';
+    return `${clean[0]} is typing`;
+  }
+  if (clean.length === 2) return `${clean[0]} and ${clean[1]} are typing`;
+  return 'Several people are typing';
+};
+
+const dayKeyOf = (iso?: string | null) => {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+
+const dayLabelOf = (iso?: string | null) => {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  const now = new Date();
+  const key = dayKeyOf(iso);
+  if (key === dayKeyOf(now.toISOString())) return 'Today';
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (key === dayKeyOf(yesterday.toISOString())) return 'Yesterday';
+  return date.toLocaleDateString([], {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  });
+};
 
 const conversationTitle = (conv: ChatConversation, userId?: string) => {
   if (conv.type === 'DM') {
@@ -318,7 +380,6 @@ export const ChatDock = () => {
   const [replyingTo, setReplyingTo] = useState<ChatMessage | null>(null);
   const [mentionIds, setMentionIds] = useState<string[]>([]);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const [sending, setSending] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editBody, setEditBody] = useState('');
   const [olderBusy, setOlderBusy] = useState(false);
@@ -348,11 +409,25 @@ export const ChatDock = () => {
   const [forwardSource, setForwardSource] = useState<ChatMessage | null>(null);
   const [forwardTargetId, setForwardTargetId] = useState('');
   const [forwardBusy, setForwardBusy] = useState(false);
+  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [focusedMessageId, setFocusedMessageId] = useState<string | null>(null);
+  const [showScrollPill, setShowScrollPill] = useState(false);
+  const [newBelowCount, setNewBelowCount] = useState(0);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [jumpNotice, setJumpNotice] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const activeIdRef = useRef<string | null>(null);
+  const nearBottomRef = useRef(true);
+  const longPressTimerRef = useRef<number | null>(null);
+  const pressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pressMovedRef = useRef(false);
+  const longPressFiredRef = useRef(false);
+  const lastTapRef = useRef<{ id: string; at: number } | null>(null);
+  const typingTimersRef = useRef<Record<string, number>>({});
   const typingRef = useRef(false);
   const typingTimerRef = useRef<number | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -420,6 +495,9 @@ export const ChatDock = () => {
   const totalUnread = (conversations.data ?? []).reduce((sum, conv) => sum + (conv.unreadCount ?? 0), 0);
 
   const scrollToBottom = useCallback(() => {
+    nearBottomRef.current = true;
+    setShowScrollPill(false);
+    setNewBelowCount(0);
     window.setTimeout(() => {
       const node = scrollRef.current;
       if (node) node.scrollTop = node.scrollHeight;
@@ -466,6 +544,7 @@ export const ChatDock = () => {
         const incoming = payload?.message as ChatMessage | undefined;
         const conversationId = String(payload?.conversationId ?? incoming?.conversationId ?? '');
         if (!incoming || !conversationId) return;
+        const incomingNonce = String(incoming.metadata?.clientNonce ?? '');
         qc.invalidateQueries({ queryKey: ['chat-conversations', user.id] });
         if (activeIdRef.current === conversationId) {
           qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(
@@ -473,10 +552,27 @@ export const ChatDock = () => {
             (old) => {
               if (!old) return old;
               if (old.messages.some((message) => message.id === incoming.id)) return old;
+              const optimisticIndex = incomingNonce
+                ? old.messages.findIndex(
+                    (message) =>
+                      message.clientNonce === incomingNonce ||
+                      String(message.metadata?.clientNonce ?? '') === incomingNonce,
+                  )
+                : -1;
+              if (optimisticIndex >= 0) {
+                const next = [...old.messages];
+                next[optimisticIndex] = incoming;
+                return { ...old, messages: next };
+              }
               return { ...old, messages: [...old.messages, incoming] };
             },
           );
-          scrollToBottom();
+          if (incoming.senderId !== user.id && !nearBottomRef.current) {
+            setShowScrollPill(true);
+            setNewBelowCount((count) => count + 1);
+          } else {
+            scrollToBottom();
+          }
           if (incoming.senderId !== user.id) {
             void markConversationRead(conversationId, incoming.id);
           }
@@ -485,6 +581,7 @@ export const ChatDock = () => {
       subscribeChatEvent('message:updated', (payload: any) => {
         const updated = payload?.message as ChatMessage | undefined;
         if (!updated) return;
+        const updatedNonce = String(updated.metadata?.clientNonce ?? '');
         qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(
           ['chat-messages', updated.conversationId],
           (old) =>
@@ -492,7 +589,12 @@ export const ChatDock = () => {
               ? {
                   ...old,
                   messages: old.messages.map((message) =>
-                    message.id === updated.id ? updated : message,
+                    message.id === updated.id ||
+                    (updatedNonce &&
+                      (message.clientNonce === updatedNonce ||
+                        String(message.metadata?.clientNonce ?? '') === updatedNonce))
+                      ? updated
+                      : message,
                   ),
                 }
               : old,
@@ -532,13 +634,32 @@ export const ChatDock = () => {
       subscribeChatEvent('typing:update', (payload: any) => {
         const conversationId = String(payload?.conversationId ?? '');
         const userId = String(payload?.userId ?? '');
-        if (!conversationId || !userId) return;
+        if (!conversationId || !userId || userId === user.id) return;
+        const timerKey = `${conversationId}:${userId}`;
+        if (typingTimersRef.current[timerKey]) {
+          window.clearTimeout(typingTimersRef.current[timerKey]);
+          delete typingTimersRef.current[timerKey];
+        }
         setTypingByConversation((prev) => {
           const current = { ...(prev[conversationId] ?? {}) };
           if (payload.typing) current[userId] = String(payload.name || 'Someone');
           else delete current[userId];
           return { ...prev, [conversationId]: current };
         });
+        if (payload.typing) {
+          const isAiThinking = String(payload.name || '') === 'LearnwithuncleteeAI';
+          typingTimersRef.current[timerKey] = window.setTimeout(
+            () => {
+              delete typingTimersRef.current[timerKey];
+              setTypingByConversation((prev) => {
+                const current = { ...(prev[conversationId] ?? {}) };
+                delete current[userId];
+                return { ...prev, [conversationId]: current };
+              });
+            },
+            isAiThinking ? 60_000 : 4_500,
+          );
+        }
       }),
       subscribeChatEvent('mention:new', (payload: any) => {
         setMentionNotice(
@@ -614,8 +735,15 @@ export const ChatDock = () => {
   }, [activeId, messagesQuery.data, markConversationRead]);
 
   useEffect(() => {
-    scrollToBottom();
+    if (!activeId) return;
+    if (nearBottomRef.current) scrollToBottom();
   }, [activeId, messages.length, scrollToBottom]);
+
+  useEffect(() => {
+    if (!jumpNotice) return;
+    const timer = window.setTimeout(() => setJumpNotice(null), 2400);
+    return () => window.clearTimeout(timer);
+  }, [jumpNotice]);
 
   useEffect(() => {
     if (!activeId) return;
@@ -662,10 +790,24 @@ export const ChatDock = () => {
     setReplyingTo(null);
     setMenuState(null);
     setForwardSource(null);
+    setSelectedMessageId(null);
+    setFocusedMessageId(null);
+    setSearchOpen(false);
+    setSearchQuery('');
     clearUploadJobs();
-    setInput('');
+    let draft = '';
+    try {
+      draft = localStorage.getItem(`lwu_chat_draft_${user?.id ?? 'u'}_${conversation.id}`) ?? '';
+    } catch {
+      draft = '';
+    }
+    setInput(draft);
+    nearBottomRef.current = true;
+    setShowScrollPill(false);
+    setNewBelowCount(0);
     setEmojiOpen(false);
     setError(null);
+    window.setTimeout(() => scrollToBottom(), 40);
     qc.setQueryData<ChatConversation[]>(['chat-conversations', user?.id], (old) =>
       old?.map((conv) => (conv.id === conversation.id ? { ...conv, unreadCount: 0 } : conv)),
     );
@@ -754,6 +896,13 @@ export const ChatDock = () => {
   const onInputChange = (value: string) => {
     setInput(value);
     if (!activeId) return;
+    try {
+      const key = `lwu_chat_draft_${user?.id ?? 'u'}_${activeId}`;
+      if (value.trim()) localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
+    } catch {
+      /* ignore */
+    }
     if (value.trim()) {
       emitTyping(true);
       if (typingTimerRef.current) window.clearTimeout(typingTimerRef.current);
@@ -899,8 +1048,50 @@ export const ChatDock = () => {
     scrollToBottom();
   };
 
+  const replaceOutgoingMessage = (nonce: string, replacement: ChatMessage) => {
+    if (!activeId) return;
+    qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(
+      ['chat-messages', activeId],
+      (old) => {
+        if (!old) return { messages: [replacement], nextCursor: null };
+        const matchesRow = (row: ChatMessage) =>
+          row.id === replacement.id ||
+          Boolean(nonce) &&
+            (row.clientNonce === nonce || String(row.metadata?.clientNonce ?? '') === nonce);
+        let insertAt = -1;
+        const next: ChatMessage[] = [];
+        for (const row of old.messages) {
+          if (matchesRow(row)) {
+            if (insertAt === -1) insertAt = next.length;
+            continue;
+          }
+          next.push(row);
+        }
+        if (insertAt === -1) next.push(replacement);
+        else next.splice(insertAt, 0, replacement);
+        return { ...old, messages: next };
+      },
+    );
+  };
+
+  const deliverMessage = async (outgoing: ChatMessage, payload: Record<string, any>) => {
+    const nonce = outgoing.clientNonce ?? '';
+    try {
+      const response = await apiPost<ChatMessage>(
+        `/chat/conversations/${outgoing.conversationId}/messages`,
+        { ...payload, metadata: { ...(payload.metadata ?? {}), clientNonce: nonce } },
+      );
+      const delivered: ChatMessage = { ...response.data, clientNonce: nonce };
+      replaceOutgoingMessage(nonce, delivered);
+      qc.invalidateQueries({ queryKey: ['chat-conversations', user?.id] });
+    } catch (err: any) {
+      replaceOutgoingMessage(nonce, { ...outgoing, localStatus: 'failed' });
+      setError(err?.message ?? 'Could not send message');
+    }
+  };
+
   const sendMessage = async (opts?: { body?: string }) => {
-    if (!activeId || sending) return;
+    if (!activeId || !user) return;
     if (uploadJobs.some((job) => job.status === 'uploading')) {
       setError('Wait for uploads to finish or cancel them before sending.');
       return;
@@ -914,28 +1105,214 @@ export const ChatDock = () => {
     const attachments = readyAttachments;
     if (!body && !attachments.length) return;
     const hasAudio = attachments.some((attachment) => attachmentKind(attachment) === 'audio');
-    setSending(true);
+    const finalBody = body || (hasAudio ? '🎤 Voice note' : '📎 Attachment');
+    const nonce = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const replySource = replyingTo;
+    const mentionSnapshot = mentionIds;
+    const senderImg =
+      (user as any).img ??
+      (user as any).student?.photoUrl ??
+      (user as any).teacher?.photoUrl ??
+      (user as any).admin?.photoUrl ??
+      null;
+    const optimistic: ChatMessage = {
+      id: `temp-${nonce}`,
+      conversationId: activeId,
+      senderId: user.id,
+      sender: {
+        id: user.id,
+        name: user.user_name,
+        img: senderImg,
+        role: user.role ?? 'MEMBER',
+        isAiAssistant: false,
+        statusLabel: user.role === 'OWNER' ? 'Owner' : '',
+      },
+      kind: 'TEXT',
+      body: finalBody,
+      metadata: { clientNonce: nonce },
+      replyTo: replySource
+        ? {
+            id: replySource.id,
+            body: replySource.body,
+            kind: replySource.kind,
+            sender: {
+              id: replySource.sender.id,
+              name: replySource.sender.name,
+              img: replySource.sender.img ?? null,
+              statusLabel: replySource.sender.statusLabel ?? '',
+            },
+          }
+        : null,
+      attachments,
+      reactions: [],
+      mentions: [],
+      tags: [],
+      localStatus: 'sending',
+      clientNonce: nonce,
+      editedAt: null,
+      deletedAt: null,
+      createdAt: new Date().toISOString(),
+    };
     setError(null);
+    replaceOutgoingMessage(nonce, optimistic);
     try {
-      const response = await apiPost<ChatMessage>(`/chat/conversations/${activeId}/messages`, {
-        body: body || (hasAudio ? '🎤 Voice note' : '📎 Attachment'),
-        kind: 'TEXT',
-        replyToId: replyingTo?.id ?? undefined,
-        attachments,
-        mentionIds,
-      });
-      appendMessageToCache(response.data);
-      setInput('');
-      clearUploadJobs();
-      setReplyingTo(null);
-      setMentionIds([]);
-      setEmojiOpen(false);
-      emitTyping(false);
+      localStorage.removeItem(`lwu_chat_draft_${user.id}_${activeId}`);
+    } catch {
+      /* ignore */
+    }
+    setInput('');
+    clearUploadJobs();
+    setReplyingTo(null);
+    setMentionIds([]);
+    setEmojiOpen(false);
+    emitTyping(false);
+    scrollToBottom();
+    inputRef.current?.focus();
+    void deliverMessage(optimistic, {
+      body: finalBody,
+      kind: 'TEXT',
+      replyToId: replySource?.id ?? undefined,
+      attachments,
+      mentionIds: mentionSnapshot,
+    });
+  };
+
+  const retryMessage = (message: ChatMessage) => {
+    if (!message.clientNonce || message.localStatus !== 'failed') return;
+    const retrying: ChatMessage = { ...message, localStatus: 'sending' };
+    replaceOutgoingMessage(message.clientNonce, retrying);
+    void deliverMessage(retrying, {
+      body: message.body,
+      kind: 'TEXT',
+      replyToId: message.replyTo?.id ?? undefined,
+      attachments: message.attachments,
+      mentionIds: [],
+    });
+  };
+
+  const jumpToMessage = async (messageId: string) => {
+    if (!activeId) return;
+    const cacheKey = ['chat-messages', activeId] as const;
+    let cached = qc.getQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(cacheKey);
+    let found = Boolean(cached?.messages.some((row) => row.id === messageId));
+    let cursor = cached?.nextCursor ?? null;
+    let attempts = 0;
+    while (!found && cursor && attempts < 6) {
+      attempts += 1;
+      try {
+        const response = await apiGet<{ messages: ChatMessage[]; nextCursor: string | null }>(
+          `/chat/conversations/${activeId}/messages`,
+          { limit: 40, cursor },
+        );
+        qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(cacheKey, (old) => ({
+          messages: [...response.data.messages, ...(old?.messages ?? [])],
+          nextCursor: response.data.nextCursor,
+        }));
+        cached = {
+          messages: [...response.data.messages, ...(cached?.messages ?? [])],
+          nextCursor: response.data.nextCursor,
+        };
+        cursor = response.data.nextCursor;
+        found = response.data.messages.some((row) => row.id === messageId);
+      } catch {
+        break;
+      }
+    }
+    if (!found) {
+      setJumpNotice('That replied message is not available in loaded history.');
+      return;
+    }
+    setSearchOpen(false);
+    setSearchQuery('');
+    setSelectedMessageId(null);
+    setFocusedMessageId(messageId);
+    window.setTimeout(() => {
+      document
+        .querySelector<HTMLElement>(`[data-message-id="${messageId}"]`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 90);
+    window.setTimeout(() => {
+      setFocusedMessageId((current) => (current === messageId ? null : current));
+    }, 2400);
+  };
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    pressStartRef.current = null;
+  };
+
+  const startLongPress = (message: ChatMessage, x: number, y: number) => {
+    if (message.deletedAt) return;
+    clearLongPress();
+    pressStartRef.current = { x, y };
+    pressMovedRef.current = false;
+    longPressFiredRef.current = false;
+    longPressTimerRef.current = window.setTimeout(() => {
+      if (pressMovedRef.current) return;
+      longPressFiredRef.current = true;
+      setSelectedMessageId(message.id);
+      setMenuState(null);
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate?.(10);
+    }, 480);
+  };
+
+  const moveLongPress = (x: number, y: number) => {
+    const start = pressStartRef.current;
+    if (!start) return;
+    if (Math.abs(x - start.x) > 10 || Math.abs(y - start.y) > 10) {
+      pressMovedRef.current = true;
+      clearLongPress();
+    }
+  };
+
+  const slashCommands = useMemo(() => {
+    const match = /^\/([a-z]*)$/i.exec(input.trim());
+    if (!match) return [];
+    const query = match[1].toLowerCase();
+    const all = [
+      { command: '/poll', label: 'Create a poll', adminOnly: true },
+      { command: '/quiz', label: 'Create a quick quiz', adminOnly: true },
+      { command: '/tag', label: 'Tag a teacher to an action', adminOnly: false },
+      { command: '/summary', label: 'Ask LearnwithuncleteeAI to summarize this chat', adminOnly: false },
+      { command: '/fillme', label: 'Ask LearnwithuncleteeAI to fill me in (chat summary)', adminOnly: false },
+    ];
+    const canManageNow = Boolean(
+      currentConversation &&
+        currentConversation.type !== 'DM' &&
+        (['ADMIN', 'OWNER'].includes(String(user?.role ?? '')) ||
+          currentConversation.myRole === 'ADMIN' ||
+          currentConversation.createdById === user?.id),
+    );
+    return all.filter(
+      (item) => (!item.adminOnly || canManageNow) && item.command.slice(1).startsWith(query),
+    );
+  }, [input, currentConversation, user?.role, user?.id]);
+
+  const runSlashCommand = (command: string) => {
+    if (!activeId || !user) return;
+    try {
+      localStorage.removeItem(`lwu_chat_draft_${user.id}_${activeId}`);
+    } catch {
+      /* ignore */
+    }
+    setInput('');
+    if (command === '/poll') {
+      setBuilderError(null);
+      setPollOpen(true);
+    } else if (command === '/quiz') {
+      setBuilderError(null);
+      setQuizOpen(true);
+    } else if (command === '/tag') {
+      setTagOpen(true);
+    } else if (command === '/summary') {
+      setInput('@LearnwithuncleteeAI summarize this ');
       inputRef.current?.focus();
-    } catch (err: any) {
-      setError(err?.message ?? 'Could not send message');
-    } finally {
-      setSending(false);
+    } else if (command === '/fillme') {
+      setInput('@LearnwithuncleteeAI fill me in ');
+      inputRef.current?.focus();
     }
   };
 
@@ -1309,27 +1686,47 @@ export const ChatDock = () => {
   const otherHumanParticipants = otherParticipants.filter(
     (participant) => !participant.user.isAiAssistant,
   );
+  const hasAiAssistant = otherParticipants.some((participant) => participant.user.isAiAssistant);
+  const pinnedMessage =
+    [...messages].reverse().find((message) => message.pinnedAt && !message.deletedAt) ?? null;
+  const typingText = typingLabelFor(typingNames);
+  const searchTerm = searchQuery.trim().toLowerCase();
+  const searchResults = searchTerm
+    ? [...messages]
+        .filter((message) => !message.deletedAt && message.body.toLowerCase().includes(searchTerm))
+        .reverse()
+        .slice(0, 12)
+    : [];
 
   return (
-    <>
-      {mentionNotice && (
-        <div className="fixed bottom-5 left-1/2 z-[70] -translate-x-1/2 rounded border border-brand-300 bg-brand-900 px-4 py-2.5 text-sm font-bold text-white shadow-xl">
-          {mentionNotice}
-          <button
-            type="button"
-            onClick={() => setMentionNotice(null)}
-            className="ml-3 text-white/70 hover:text-white"
-            aria-label="Dismiss mention notice"
+    <MotionConfig reducedMotion="user">
+      <AnimatePresence>
+        {(mentionNotice || jumpNotice) && (
+          <motion.div
+            initial={{ opacity: 0, y: 10, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.97 }}
+            className="fixed bottom-5 left-1/2 z-[70] flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/15 bg-brand-900 px-4 py-2.5 text-sm font-bold text-white"
           >
-            ×
-          </button>
-        </div>
-      )}
+            {mentionNotice || jumpNotice}
+            {mentionNotice && (
+              <button
+                type="button"
+                onClick={() => setMentionNotice(null)}
+                className="text-white/70 hover:text-white"
+                aria-label="Dismiss mention notice"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Chat panel (left of list panel) */}
       {activeId && (
         <section
-          className="fixed inset-y-0 right-12 z-50 flex min-h-0 w-[min(100vw-3rem,520px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[clamp(430px,38vw,620px)] lg:shrink-0 lg:shadow-none"
+          className="fixed inset-y-0 right-12 z-50 flex min-h-0 w-[min(100vw-3rem,520px)] flex-col border-l border-line bg-white lg:relative lg:z-auto lg:h-full lg:w-[clamp(430px,38vw,620px)] lg:shrink-0"
           aria-label="Chat conversation"
         >
           <header className="flex items-center justify-between gap-2 border-b border-line bg-brand-900 px-3 py-3 text-white">
@@ -1337,11 +1734,18 @@ export const ChatDock = () => {
               <MessageAvatar name={listAvatar?.name ?? 'Chat'} img={listAvatar?.img} size={8} />
               <div className="min-w-0">
                 <p className="truncate text-sm font-extrabold">{listTitle}</p>
-                <p className="truncate text-[10px] text-white/60">
-                  {currentConversation?.type === 'DM'
-                    ? 'Direct message'
-                    : `${otherParticipants.length + 1} member(s)${currentConversation?.readOnlyForMembers ? ' · read-only announcements' : ''}`}
-                </p>
+                {typingText ? (
+                  <p className="flex items-center gap-1.5 truncate text-[10px] font-semibold text-lime-accent">
+                    <span className="truncate">{typingText}</span>
+                    <TypingDots />
+                  </p>
+                ) : (
+                  <p className="truncate text-[10px] text-white/60">
+                    {currentConversation?.type === 'DM'
+                      ? 'Direct message'
+                      : `${otherParticipants.length + 1} member(s)${currentConversation?.readOnlyForMembers ? ' · read-only announcements' : ''}`}
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -1355,17 +1759,31 @@ export const ChatDock = () => {
                   }}
                   title="Group members"
                   aria-label="Group members"
-                  className="flex h-9 w-9 items-center justify-center rounded text-white/70 hover:bg-white/10 hover:text-white"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
                 >
                   <Users size={16} />
                 </button>
               )}
               <button
                 type="button"
+                onClick={() => {
+                  setSearchOpen((value) => !value);
+                  if (searchOpen) setSearchQuery('');
+                }}
+                title="Search in chat"
+                aria-label="Search in chat"
+                className={`flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10 hover:text-white ${
+                  searchOpen ? 'bg-white/15 text-white' : 'text-white/70'
+                }`}
+              >
+                <Search size={16} />
+              </button>
+              <button
+                type="button"
                 onClick={() => setOpen(true)}
                 title="Chat list"
                 aria-label="Open chat list"
-                className="flex h-9 w-9 items-center justify-center rounded text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
               >
                 <MessageCircle size={16} />
               </button>
@@ -1377,18 +1795,104 @@ export const ChatDock = () => {
                   setActiveConversation(null);
                 }}
                 aria-label="Close conversation"
-                className="flex h-9 w-9 items-center justify-center rounded text-white/70 hover:bg-white/10 hover:text-white"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
               >
                 <X size={17} />
               </button>
             </div>
           </header>
 
-          <div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-cream/60 px-3 pb-4 pt-9 sm:px-4">
+          {searchOpen && (
+            <div className="shrink-0 border-b border-line bg-cream/70 px-3 py-2">
+              <div className="relative">
+                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+                <input
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search messages in this chat…"
+                  autoFocus
+                  className="min-h-9 w-full rounded-full border border-line bg-white pl-8 pr-8 text-xs outline-none focus:border-brand-500"
+                />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear chat search"
+                    className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:text-ink"
+                  >
+                    <X size={12} />
+                  </button>
+                )}
+              </div>
+              {searchTerm && (
+                <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">
+                  {searchResults.length === 0 ? (
+                    <p className="px-1 py-2 text-[11px] text-muted">No loaded messages match “{searchQuery}”.</p>
+                  ) : (
+                    searchResults.map((result) => (
+                      <button
+                        key={result.id}
+                        type="button"
+                        onClick={() => void jumpToMessage(result.id)}
+                        className="block w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-left text-[11px] hover:border-brand-400"
+                      >
+                        <span className="font-bold text-ink">{result.sender.name}</span>
+                        <span className="ml-1 text-muted">{timeOf(result.createdAt)}</span>
+                        <span className="mt-0.5 block truncate text-muted">{result.body}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {pinnedMessage && !searchOpen && (
+            <button
+              type="button"
+              onClick={() => void jumpToMessage(pinnedMessage.id)}
+              className="flex w-full shrink-0 items-center gap-2 border-b border-line bg-amber-50/70 px-3 py-2 text-left text-[11px] text-amber-900 hover:bg-amber-50"
+            >
+              <Pin size={13} className="shrink-0 text-amber-700" aria-hidden="true" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[9px] font-extrabold uppercase tracking-wide text-amber-700">
+                  Pinned message
+                </span>
+                <span className="block truncate font-semibold">{pinnedMessage.body || pinnedMessage.sender.name}</span>
+              </span>
+              <ArrowDown size={13} className="shrink-0 -rotate-90 text-amber-700" aria-hidden="true" />
+            </button>
+          )}
+
+          <div
+            ref={scrollRef}
+            onScroll={(event) => {
+              const node = event.currentTarget;
+              const nearBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 120;
+              nearBottomRef.current = nearBottom;
+              if (nearBottom) {
+                setShowScrollPill(false);
+                setNewBelowCount(0);
+              } else if (node.scrollHeight > node.clientHeight + 200) {
+                setShowScrollPill(true);
+              }
+            }}
+            onPointerDown={(event) => {
+              if (!selectedMessageId) return;
+              const target = event.target as HTMLElement;
+              if (!target.closest('[data-message-actions]') && !target.closest('[data-selected-message]')) {
+                setSelectedMessageId(null);
+              }
+            }}
+            className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-cream/60 px-3 pb-4 pt-9 sm:px-4"
+          >
             {messagesQuery.isPending ? (
-              <div className="space-y-3">
-                {[0, 1, 2].map((index) => (
-                  <div key={index} className="h-16 animate-pulse rounded bg-white" />
+              <div className="space-y-3" aria-label="Loading messages">
+                {[0, 1, 2, 3].map((index) => (
+                  <div key={index} className={`flex gap-2 ${index % 2 ? 'justify-end' : ''}`}>
+                    {index % 2 === 0 && <div className="lw-shimmer h-7 w-7 shrink-0 rounded-full" />}
+                    <div className="lw-shimmer h-14 rounded-2xl" style={{ width: `${42 + (index % 3) * 12}%` }} />
+                  </div>
                 ))}
               </div>
             ) : messagesQuery.isError ? (
@@ -1421,9 +1925,28 @@ export const ChatDock = () => {
                     No messages yet. Say hello 👋
                   </p>
                 )}
-                {messages.map((message) => {
+                {messages.map((message, index) => {
                   const mine = message.senderId === user?.id;
                   const deleted = Boolean(message.deletedAt);
+                  const prevMessage = messages[index - 1];
+                  const showDate =
+                    index === 0 || dayKeyOf(prevMessage?.createdAt) !== dayKeyOf(message.createdAt);
+                  const groupedWithPrev = Boolean(
+                    prevMessage &&
+                      prevMessage.senderId === message.senderId &&
+                      new Date(message.createdAt).getTime() -
+                        new Date(prevMessage.createdAt).getTime() <
+                        3 * 60_000 &&
+                      !message.replyTo &&
+                      !message.forwardedFrom &&
+                      !message.deletedAt &&
+                      !prevMessage.deletedAt,
+                  );
+                  const statusLabel =
+                    message.sender.statusLabel ||
+                    (message.sender.role === 'OWNER' ? 'Owner' : '');
+                  const selected = selectedMessageId === message.id;
+                  const focused = focusedMessageId === message.id;
                   const reactionEmojis = Object.keys(
                     message.reactions.reduce<Record<string, number>>((acc, reaction) => {
                       acc[reaction.emoji] = (acc[reaction.emoji] ?? 0) + 1;
@@ -1440,47 +1963,120 @@ export const ChatDock = () => {
                           new Date(message.createdAt).getTime(),
                     );
                   return (
-                    <div
-                      key={message.id}
-                      className={`group relative flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}
-                      onContextMenu={(event) => {
-                        if (deleted) return;
-                        event.preventDefault();
-                        openMessageMenu(message, event.clientX, event.clientY);
-                      }}
-                    >
-                      {!mine &&
+                    <Fragment key={message.id}>
+                      {showDate && (
+                        <div className="flex items-center justify-center py-2">
+                          <span className="rounded-full border border-line bg-white px-3 py-1 text-[10px] font-bold text-muted">
+                            {dayLabelOf(message.createdAt)}
+                          </span>
+                        </div>
+                      )}
+                      <motion.div
+                        data-message-id={message.id}
+                        data-selected-message={selected ? 'true' : undefined}
+                        initial={{ opacity: 0, y: 5 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.16, ease: 'easeOut' }}
+                        className={`group relative flex items-end gap-2 ${
+                          mine ? 'justify-end' : 'justify-start'
+                        }`}
+                        onContextMenu={(event) => {
+                          if (deleted) return;
+                          event.preventDefault();
+                          setSelectedMessageId(message.id);
+                          openMessageMenu(message, event.clientX, event.clientY);
+                        }}
+                        onDoubleClick={(event) => {
+                          if ((event.target as HTMLElement).closest('button, a, audio, input, textarea')) return;
+                          if (!deleted && !message.localStatus) void reactTo(message, '❤️');
+                        }}
+                        onTouchStart={(event) => {
+                          if (event.touches.length !== 1) return;
+                          const touch = event.touches[0];
+                          startLongPress(message, touch.clientX, touch.clientY);
+                        }}
+                        onTouchMove={(event) => {
+                          const touch = event.touches[0];
+                          if (touch) moveLongPress(touch.clientX, touch.clientY);
+                        }}
+                        onTouchEnd={(event) => {
+                          const interactive = (event.target as HTMLElement).closest(
+                            'button, a, audio, input, textarea',
+                          );
+                          const wasTap = !longPressFiredRef.current && !pressMovedRef.current;
+                          clearLongPress();
+                          if (!wasTap || interactive || deleted || message.localStatus) {
+                            lastTapRef.current = null;
+                            return;
+                          }
+                          const now = Date.now();
+                          const previous = lastTapRef.current;
+                          if (previous && previous.id === message.id && now - previous.at < 330) {
+                            lastTapRef.current = null;
+                            void reactTo(message, '❤️');
+                          } else {
+                            lastTapRef.current = { id: message.id, at: now };
+                          }
+                        }}
+                        onTouchCancel={() => clearLongPress()}
+                      >
+                      {!mine && !groupedWithPrev &&
                         (message.sender.isAiAssistant ? (
-                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-900 text-lime-accent shadow-sm">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-900 text-lime-accent">
                             <Bot size={14} aria-hidden="true" />
                           </span>
                         ) : (
                           <MessageAvatar name={message.sender.name} img={message.sender.img} size={7} />
                         ))}
+                      {!mine && groupedWithPrev && <span className="w-7 shrink-0" aria-hidden="true" />}
                       <div className={`relative max-w-[90%] ${mine ? 'items-end' : 'items-start'} flex flex-col`}>
-                        {!mine && currentConversation?.type !== 'DM' && (
-                          <span className="mb-1 inline-flex items-center gap-1 text-[10px] font-bold text-muted">
-                            {message.sender.name}
-                            {message.sender.isAiAssistant && (
+                        {!mine && currentConversation?.type !== 'DM' && !groupedWithPrev && (
+                          <span className="mb-1 inline-flex flex-wrap items-center gap-1.5 text-[10px] font-bold text-muted">
+                            <span>{message.sender.name}</span>
+                            {message.sender.isAiAssistant ? (
                               <span className="rounded-full bg-brand-50 px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-brand-700">
                                 AI
                               </span>
-                            )}
+                            ) : statusLabel ? (
+                              <span className="rounded-full border border-line bg-white px-1.5 py-0.5 text-[8px] font-extrabold uppercase tracking-wide text-brand-700">
+                                {statusLabel}
+                              </span>
+                            ) : null}
                           </span>
                         )}
                         {message.replyTo && !deleted && (
-                          <div className="mb-1 max-w-full truncate rounded border-l-2 border-brand-500 bg-white/80 px-2.5 py-1.5 text-[11px] text-muted">
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void jumpToMessage(message.replyTo!.id);
+                            }}
+                            title="Go to replied message"
+                            className="mb-1 max-w-full truncate rounded-lg border-l-2 border-brand-500 bg-white/85 px-2.5 py-1.5 text-left text-[11px] text-muted hover:bg-white"
+                          >
                             <span className="font-bold text-ink">{message.replyTo.sender.name}: </span>
                             {message.replyTo.body.slice(0, 120)}
-                          </div>
+                          </button>
                         )}
                         <div
-                          className={`relative rounded-2xl px-3.5 py-2.5 text-sm shadow-sm ${
+                          className={`relative rounded-2xl px-3.5 py-2.5 text-sm ${
+                            groupedWithPrev
+                              ? mine
+                                ? 'rounded-br-sm rounded-tr-sm'
+                                : 'rounded-bl-sm rounded-tl-sm'
+                              : ''
+                          } ${
                             mine
                               ? 'rounded-br-md bg-brand-900 text-white'
                               : 'rounded-bl-md border border-line bg-white text-ink'
                           } ${deleted ? 'italic opacity-70' : ''} ${
-                            message.pinnedAt && !deleted ? 'ring-2 ring-amber-300' : ''
+                            message.pinnedAt && !deleted ? 'outline outline-2 outline-offset-1 outline-amber-300' : ''
+                          } ${
+                            focused
+                              ? 'outline outline-2 outline-offset-2 outline-lime-accent'
+                              : selected
+                                ? 'outline outline-2 outline-offset-2 outline-brand-500'
+                                : ''
                           }`}
                         >
                           {message.forwardedFrom && !deleted && (
@@ -1691,13 +2287,32 @@ export const ChatDock = () => {
                             )}
                             {message.editedAt && !deleted && <span>edited</span>}
                             <span>{timeOf(message.createdAt)}</span>
-                            {mine && !deleted && <span>{allRead ? '✓✓ Read' : '✓ Sent'}</span>}
+                            {message.localStatus === 'sending' && (
+                              <span className={mine ? 'text-white/70' : 'text-muted'}>Sending…</span>
+                            )}
+                            {message.localStatus === 'failed' && (
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  retryMessage(message);
+                                }}
+                                className="font-bold text-rose-200 underline"
+                              >
+                                Not sent · Retry
+                              </button>
+                            )}
+                            {mine && !deleted && !message.localStatus && (
+                              <span>{allRead ? '✓✓ Read' : '✓ Sent'}</span>
+                            )}
                             {!deleted && (
                               <button
                                 type="button"
                                 aria-label="Message actions"
                                 onClick={(event) => {
+                                  event.stopPropagation();
                                   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                                  setSelectedMessageId(message.id);
                                   openMessageMenu(message, rect.left - 150, rect.bottom + 4);
                                 }}
                                 className="flex h-5 w-5 items-center justify-center rounded text-muted hover:bg-white/40 sm:hidden"
@@ -1708,17 +2323,23 @@ export const ChatDock = () => {
                           </div>
                         </div>
 
-                        {!deleted && (
+                        {!deleted && !message.localStatus && (
                           <div
-                            className={`pointer-events-none absolute z-30 flex items-center gap-0.5 rounded-full border border-line bg-white p-0.5 opacity-0 shadow-lg transition-opacity duration-150 focus-within:pointer-events-auto focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100 ${
-                              mine ? 'right-0 -top-8' : 'left-0 -top-8'
-                            }`}
+                            data-message-actions
+                            className={`absolute z-30 flex origin-bottom items-center gap-0.5 rounded-full border border-line bg-white p-0.5 transition-all duration-150 focus-within:pointer-events-auto focus-within:scale-100 focus-within:opacity-100 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 ${
+                              selectedMessageId === message.id
+                                ? 'pointer-events-auto scale-100 opacity-100'
+                                : 'pointer-events-none scale-95 opacity-0'
+                            } ${mine ? 'right-0 -top-8' : 'left-0 -top-8'}`}
                           >
                             {QUICK_REACTIONS.map((emoji) => (
                               <button
                                 key={emoji}
                                 type="button"
-                                onClick={() => void reactTo(message, emoji)}
+                                onClick={() => {
+                                  void reactTo(message, emoji);
+                                  setSelectedMessageId(null);
+                                }}
                                 title={`React ${emoji}`}
                                 className="flex h-7 w-7 items-center justify-center rounded-full text-[11px] hover:bg-brand-50"
                               >
@@ -1762,17 +2383,33 @@ export const ChatDock = () => {
                           </div>
                         )}
                       </div>
-                    </div>
+                    </motion.div>
+                    </Fragment>
                   );
                 })}
               </>
             )}
-            {typingNames.length > 0 && (
-              <p className="px-2 text-[11px] font-semibold italic text-muted">
-                {typingNames.join(', ')} {typingNames.length === 1 ? 'is' : 'are'} typing…
-              </p>
+            {typingText && (
+              <div className="flex items-center gap-2 px-1 pt-1" aria-live="polite">
+                <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-muted">
+                  <TypingDots className="text-brand-500" />
+                  <span>{typingText}</span>
+                </span>
+              </div>
             )}
           </div>
+
+          {showScrollPill && (
+            <button
+              type="button"
+              onClick={() => scrollToBottom()}
+              className="absolute bottom-28 right-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-2 text-[11px] font-bold text-brand-800 hover:border-brand-400"
+              aria-label="Scroll to latest messages"
+            >
+              <ArrowDown size={13} aria-hidden="true" />
+              {newBelowCount > 0 ? `${newBelowCount} new message${newBelowCount === 1 ? '' : 's'}` : 'Latest'}
+            </button>
+          )}
 
           {error && (
             <p role="alert" className="border-t border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
@@ -1791,14 +2428,20 @@ export const ChatDock = () => {
                 event.preventDefault();
                 addUploadFiles(Array.from(event.dataTransfer.files ?? []));
               }}
-              className="relative shrink-0 border-t border-line bg-white p-2.5"
+              className="relative shrink-0 border-t border-line bg-white px-3 pb-3 pt-2"
             >
               {replyingTo && (
-                <div className="mb-2 flex items-start justify-between gap-2 rounded border-l-2 border-brand-500 bg-cream px-2.5 py-2 text-xs">
-                  <div className="min-w-0">
+                <div className="mb-2 flex items-center gap-2 rounded-2xl border border-line border-l-2 border-l-brand-500 bg-cream px-2.5 py-2 text-xs">
+                  <MessageAvatar name={replyingTo.sender.name} img={replyingTo.sender.img} size={6} />
+                  <button
+                    type="button"
+                    onClick={() => void jumpToMessage(replyingTo.id)}
+                    title="Go to replied message"
+                    className="min-w-0 flex-1 text-left"
+                  >
                     <p className="font-bold text-brand-800">Replying to {replyingTo.sender.name}</p>
                     <p className="truncate text-muted">{replyingTo.body}</p>
-                  </div>
+                  </button>
                   <button
                     type="button"
                     onClick={() => setReplyingTo(null)}
@@ -1867,25 +2510,45 @@ export const ChatDock = () => {
                 </div>
               )}
 
+              {slashCommands.length > 0 && (
+                <div className="absolute bottom-full left-3 right-3 z-20 mb-2 overflow-hidden rounded-2xl border border-line bg-white p-1.5">
+                  {slashCommands.map((item) => (
+                    <button
+                      key={item.command}
+                      type="button"
+                      onClick={() => runSlashCommand(item.command)}
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs hover:bg-brand-50"
+                    >
+                      <span className="rounded-md bg-brand-900 px-2 py-0.5 font-mono text-[10px] font-bold text-lime-accent">
+                        {item.command}
+                      </span>
+                      <span className="font-semibold text-ink">{item.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               {mentionCandidates.length > 0 && (
-                <div className="absolute bottom-full left-2 right-2 z-20 mb-1 overflow-hidden rounded border border-line bg-white shadow-lg">
+                <div className="absolute bottom-full left-3 right-3 z-20 mb-2 overflow-hidden rounded-2xl border border-line bg-white p-1.5">
                   {mentionCandidates.map((participant) => (
                     <button
                       key={participant.userId}
                       type="button"
                       onClick={() => applyMention(participant)}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold hover:bg-brand-50"
+                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold hover:bg-brand-50"
                     >
                       <MessageAvatar name={participant.user.name} img={participant.user.img} size={6} />
                       <span>{participant.user.name}</span>
-                      <span className="ml-auto text-[10px] text-muted">{participant.user.role}</span>
+                      <span className="ml-auto text-[10px] text-muted">
+                        {memberLabelOf(participant.user)}
+                      </span>
                     </button>
                   ))}
                 </div>
               )}
 
               {emojiOpen && (
-                <div className="absolute bottom-full left-2 right-2 z-20 mb-1 grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded border border-line bg-white p-2 shadow-lg">
+                <div className="absolute bottom-full left-3 right-3 z-20 mb-2 grid max-h-44 grid-cols-8 gap-1 overflow-y-auto rounded-2xl border border-line bg-white p-2">
                   {EMOJIS.map((emoji) => (
                     <button
                       key={emoji}
@@ -1921,7 +2584,7 @@ export const ChatDock = () => {
                   title="Attach files (images, PDF, audio)"
                   disabled={uploading}
                   onClick={() => fileRef.current?.click()}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-muted hover:border-brand-500 hover:text-brand-700 disabled:opacity-50"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-muted hover:border-brand-500 hover:text-brand-700 disabled:opacity-50"
                 >
                   <Paperclip size={15} />
                 </button>
@@ -1930,7 +2593,7 @@ export const ChatDock = () => {
                   title={recording ? 'Recording in progress…' : 'Record voice note'}
                   disabled={recording}
                   onClick={() => void startRecording()}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded border ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
                     recording ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-line text-muted hover:border-brand-500 hover:text-brand-700'
                   } disabled:opacity-60`}
                 >
@@ -1940,7 +2603,7 @@ export const ChatDock = () => {
                   type="button"
                   title="Emoji"
                   onClick={() => setEmojiOpen((value) => !value)}
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded border ${
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border ${
                     emojiOpen ? 'border-brand-500 bg-brand-50 text-brand-800' : 'border-line text-muted hover:text-brand-700'
                   }`}
                 >
@@ -1951,9 +2614,22 @@ export const ChatDock = () => {
                     type="button"
                     title="Tag a teacher to an action"
                     onClick={() => setTagOpen(true)}
-                    className="flex h-9 items-center justify-center gap-1 rounded border border-line px-2 text-[11px] font-bold text-muted hover:border-brand-500 hover:text-brand-700"
+                    className="flex h-9 items-center justify-center gap-1 rounded-full border border-line px-3 text-[11px] font-bold text-muted hover:border-brand-500 hover:text-brand-700"
                   >
                     <AtSign size={14} aria-hidden="true" /> Action tag
+                  </button>
+                )}
+                {hasAiAssistant && (
+                  <button
+                    type="button"
+                    title="Ask LearnwithuncleteeAI to fill you in"
+                    onClick={() => {
+                      onInputChange('@LearnwithuncleteeAI fill me in ');
+                      inputRef.current?.focus();
+                    }}
+                    className="flex h-9 items-center justify-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-3 text-[11px] font-bold text-brand-800 hover:border-brand-500"
+                  >
+                    <Sparkles size={13} aria-hidden="true" /> Fill me in
                   </button>
                 )}
                 {canManageCurrent && (
@@ -1965,7 +2641,7 @@ export const ChatDock = () => {
                         setBuilderError(null);
                         setPollOpen(true);
                       }}
-                      className="flex h-9 items-center justify-center gap-1 rounded border border-line px-2 text-[11px] font-bold text-muted hover:border-brand-500 hover:text-brand-700"
+                      className="flex h-9 items-center justify-center gap-1 rounded-full border border-line px-3 text-[11px] font-bold text-muted hover:border-brand-500 hover:text-brand-700"
                     >
                       <ClipboardList size={14} aria-hidden="true" /> Poll
                     </button>
@@ -1976,7 +2652,7 @@ export const ChatDock = () => {
                         setBuilderError(null);
                         setQuizOpen(true);
                       }}
-                      className="flex h-9 items-center justify-center gap-1 rounded border border-line px-2 text-[11px] font-bold text-muted hover:border-brand-500 hover:text-brand-700"
+                      className="flex h-9 items-center justify-center gap-1 rounded-full border border-line px-3 text-[11px] font-bold text-muted hover:border-brand-500 hover:text-brand-700"
                     >
                       <Trophy size={14} aria-hidden="true" /> Quiz
                     </button>
@@ -1984,7 +2660,7 @@ export const ChatDock = () => {
                 )}
               </div>
 
-              <div className="flex items-end gap-1.5">
+              <div className="flex items-end gap-2 rounded-[28px] border border-line bg-cream/60 p-1.5 pl-4 focus-within:border-brand-500">
                 <textarea
                   ref={inputRef}
                   value={input}
@@ -1992,24 +2668,38 @@ export const ChatDock = () => {
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' && !event.shiftKey) {
                       event.preventDefault();
-                      void sendMessage();
+                      if (slashCommands.length > 0 && /^\/[a-z]*$/i.test(input.trim())) {
+                        runSlashCommand(slashCommands[0].command);
+                      } else {
+                        void sendMessage();
+                      }
+                    }
+                    if (event.key === 'Escape') {
+                      setReplyingTo(null);
+                      setEmojiOpen(false);
+                      setInput('');
                     }
                   }}
                   rows={1}
-                  placeholder="Type a message… use @ to mention or add an action tag"
-                  className="max-h-28 min-h-10 min-w-0 flex-1 resize-y rounded border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand-500"
+                  placeholder="Message… use @ to mention, / for commands"
+                  className="max-h-28 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-sm outline-none placeholder:text-muted/70"
                 />
-                <button
+                <motion.button
                   type="submit"
-                  disabled={sending || uploading || (!input.trim() && !readyAttachments.length)}
+                  whileTap={{ scale: 0.9 }}
+                  disabled={uploading || (!input.trim() && !readyAttachments.length)}
                   aria-label="Send message"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-500 text-white hover:bg-brand-700 disabled:opacity-50"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-900 text-lime-accent transition-colors hover:bg-brand-700 disabled:opacity-40"
                 >
-                  <Send size={16} />
-                </button>
+                  {uploading ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-lime-accent/40 border-t-lime-accent" />
+                  ) : (
+                    <Send size={16} />
+                  )}
+                </motion.button>
               </div>
-              <p className="mt-1 px-1 text-[10px] text-muted">
-                Enter sends · Shift+Enter new line · drag files/images to attach · mic records a voice note
+              <p className="mt-1 px-2 text-[10px] text-muted">
+                Enter sends · Shift+Enter new line · / commands · @ mention
               </p>
             </form>
           ) : (
@@ -2023,7 +2713,7 @@ export const ChatDock = () => {
       {/* Chat list / member list panel */}
       {panelVisible && (
         <section
-          className={`fixed inset-y-0 right-12 z-40 flex min-h-0 w-[min(100vw-3rem,420px)] flex-col border-l border-line bg-white shadow-2xl lg:static lg:z-auto lg:h-full lg:w-[340px] 2xl:w-[300px] lg:shrink-0 lg:shadow-none ${
+          className={`fixed inset-y-0 right-12 z-40 flex min-h-0 w-[min(100vw-3rem,420px)] flex-col border-l border-line bg-white lg:static lg:z-auto lg:h-full lg:w-[340px] 2xl:w-[300px] lg:shrink-0 ${
             activeId ? 'hidden 2xl:flex' : 'flex'
           }`}
           aria-label="Chats and members"
@@ -2103,9 +2793,15 @@ export const ChatDock = () => {
               </div>
               <div className="flex-1 overflow-y-auto">
                 {conversations.isPending ? (
-                  <div className="space-y-3 p-4">
-                    {[0, 1, 2].map((index) => (
-                      <div key={index} className="h-14 animate-pulse rounded bg-brand-50" />
+                  <div className="space-y-3.5 p-4" aria-label="Loading chats">
+                    {[0, 1, 2, 3, 4].map((index) => (
+                      <div key={index} className="flex items-center gap-3">
+                        <div className="lw-shimmer h-9 w-9 shrink-0 rounded-full" />
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="lw-shimmer h-3.5 w-2/3 rounded-full" />
+                          <div className="lw-shimmer h-3 w-4/5 rounded-full" />
+                        </div>
+                      </div>
                     ))}
                   </div>
                 ) : conversations.isError ? (
@@ -2129,8 +2825,10 @@ export const ChatDock = () => {
                       const avatar = conversationAvatar(conv, user?.id);
                       const title = conversationTitle(conv, user?.id);
                       const active = conv.id === activeId;
+                      const convTyping = Object.values(typingByConversation[conv.id] ?? {}).filter(Boolean);
+                      const convTypingText = typingLabelFor(convTyping);
                       return (
-                        <li key={conv.id}>
+                        <motion.li key={conv.id} layout transition={{ type: 'spring', stiffness: 380, damping: 32 }}>
                           <button
                             type="button"
                             onClick={() => openConversation(conv)}
@@ -2148,20 +2846,32 @@ export const ChatDock = () => {
                                   </span>
                                 )}
                                 {conv.unreadCount > 0 && (
-                                  <span className="ml-auto shrink-0 rounded-full bg-brand-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+                                  <motion.span
+                                    key={conv.unreadCount}
+                                    initial={{ scale: 0.7 }}
+                                    animate={{ scale: 1 }}
+                                    transition={{ type: 'spring', stiffness: 500, damping: 22 }}
+                                    className="ml-auto shrink-0 rounded-full bg-brand-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white"
+                                  >
                                     {conv.unreadCount}
-                                  </span>
+                                  </motion.span>
                                 )}
                               </span>
-                              <span className="mt-0.5 block truncate text-xs text-muted">
-                                {conv.lastMessagePreview || 'No messages yet'}
-                              </span>
+                              {convTypingText ? (
+                                <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs font-semibold text-brand-700">
+                                  <TypingDots /> <span className="truncate">{convTypingText}</span>
+                                </span>
+                              ) : (
+                                <span className="mt-0.5 block truncate text-xs text-muted">
+                                  {conv.lastMessagePreview || 'No messages yet'}
+                                </span>
+                              )}
                             </span>
                             <span className="shrink-0 text-[9px] text-muted">
                               {timeOf(conv.lastMessageAt ?? conv.createdAt)}
                             </span>
                           </button>
-                        </li>
+                        </motion.li>
                       );
                     })}
                   </ul>
@@ -2186,9 +2896,15 @@ export const ChatDock = () => {
               </div>
               <div className="flex-1 overflow-y-auto">
                 {members.isPending ? (
-                  <div className="space-y-3 p-4">
-                    {[0, 1, 2, 3].map((index) => (
-                      <div key={index} className="h-14 animate-pulse rounded bg-brand-50" />
+                  <div className="space-y-3.5 p-4" aria-label="Loading members">
+                    {[0, 1, 2, 3, 4].map((index) => (
+                      <div key={index} className="flex items-center gap-3">
+                        <div className="lw-shimmer h-9 w-9 shrink-0 rounded-full" />
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="lw-shimmer h-3.5 w-1/2 rounded-full" />
+                          <div className="lw-shimmer h-3 w-2/3 rounded-full" />
+                        </div>
+                      </div>
                     ))}
                   </div>
                 ) : members.isError ? (
@@ -2227,16 +2943,18 @@ export const ChatDock = () => {
                                   {member.name}
                                   {isSelf ? ' (You)' : ''}
                                 </span>
-                                <span
-                                  className={`rounded-full px-1.5 py-0.5 text-[9px] font-extrabold ${roleTone(member.role)}`}
-                                >
-                                  {member.role}
-                                </span>
+                                {member.role === 'OWNER' ? (
+                                  <span className={`rounded-full px-1.5 py-0.5 text-[9px] font-extrabold ${roleTone(member.role)}`}>
+                                    Owner
+                                  </span>
+                                ) : member.statusLabel ? (
+                                  <span className="rounded-full border border-line bg-cream px-1.5 py-0.5 text-[9px] font-extrabold text-brand-700">
+                                    {member.statusLabel}
+                                  </span>
+                                ) : null}
                               </span>
                               <span className="mt-0.5 block truncate text-[11px] text-muted">
-                                {member.statuses?.length
-                                  ? member.statuses.join(', ')
-                                  : member.className || member.department || member.email}
+                                {member.className || member.department || member.email}
                               </span>
                             </span>
                             {loadingDirectId === member.id && (
@@ -2329,7 +3047,7 @@ export const ChatDock = () => {
             onClick={() => setManageOpen(false)}
             className="absolute inset-0 bg-brand-900/60"
           />
-          <div className="relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded border border-line bg-white shadow-2xl">
+          <div className="relative max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-white">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div>
                 <h3 className="font-display text-lg font-extrabold text-ink">Group members</h3>
@@ -2395,8 +3113,9 @@ export const ChatDock = () => {
                           {participant.userId === user?.id ? ' (You)' : ''}
                         </span>
                         <span className="block text-[10px] text-muted">
-                          {participant.user.role}
-                          {participant.role === 'ADMIN' ? ' · chat admin' : ''}
+                          {[memberLabelOf(participant.user), participant.role === 'ADMIN' ? 'Chat admin' : '']
+                            .filter(Boolean)
+                            .join(' · ')}
                         </span>
                       </span>
                       <button
@@ -2442,7 +3161,7 @@ export const ChatDock = () => {
                         <MessageAvatar name={member.name} img={member.img} size={7} />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-bold text-ink">{member.name}</span>
-                          <span className="block truncate text-[10px] text-muted">{member.role}</span>
+                          <span className="block truncate text-[10px] text-muted">{memberLabelOf(member) || member.email}</span>
                         </span>
                         <button
                           type="button"
@@ -2472,7 +3191,7 @@ export const ChatDock = () => {
           />
           <form
             onSubmit={createGroup}
-            className="relative max-h-[calc(100vh-2rem)] w-full max-w-xl overflow-y-auto rounded border border-line bg-white shadow-2xl"
+            className="relative max-h-[calc(100vh-2rem)] w-full max-w-xl overflow-y-auto rounded-2xl border border-line bg-white"
           >
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div>
@@ -2606,8 +3325,8 @@ export const ChatDock = () => {
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-sm font-bold text-ink">{member.name}</span>
                             <span className="block truncate text-[10px] text-muted">
-                              {member.role}
-                              {member.className ? ` · ${member.className}` : ''}
+                              {[memberLabelOf(member), member.className].filter(Boolean).join(' · ') ||
+                                member.email}
                             </span>
                           </span>
                         </label>
@@ -2667,8 +3386,11 @@ export const ChatDock = () => {
               setMenuState(null);
             }}
           >
-            <div
-              className="absolute w-52 rounded-xl border border-line bg-white p-1.5 shadow-2xl"
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: -4 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              transition={{ duration: 0.14, ease: 'easeOut' }}
+              className="absolute w-52 origin-top-left rounded-2xl border border-line bg-white p-1.5"
               style={{ left: menuState.x, top: menuState.y }}
               onClick={(event) => event.stopPropagation()}
               role="menu"
@@ -2760,7 +3482,7 @@ export const ChatDock = () => {
                   </button>
                 </>
               )}
-            </div>
+            </motion.div>
           </div>
         );
       })()}
@@ -2780,7 +3502,7 @@ export const ChatDock = () => {
             }}
             className="absolute inset-0 bg-brand-900/70"
           />
-          <div className="relative z-10 flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl">
+          <div className="relative z-10 flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-white">
             <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
               <div className="min-w-0">
                 <p className="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">Forward message</p>
@@ -2910,6 +3632,6 @@ export const ChatDock = () => {
         attachment={previewAttachment}
         onClose={() => setPreviewAttachment(null)}
       />
-    </>
+    </MotionConfig>
   );
 };
