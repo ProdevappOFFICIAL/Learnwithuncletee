@@ -115,11 +115,17 @@ export const ChatActionTagCard = ({
   currentUserId,
   onOpen,
   opening,
+  onPreview,
+  previewMode = false,
 }: {
   tag: ActionTag;
   currentUserId?: string;
   onOpen: (tag: ActionTag) => void;
   opening?: boolean;
+  /** Open the floating "what does this tag point to" preview popover. */
+  onPreview?: (tag: ActionTag, anchor: HTMLElement) => void;
+  /** Composer draft card: no Open/Waiting actions, just the visual preview. */
+  previewMode?: boolean;
 }) => {
   const meta = ACTION_META[tag.action] ?? {
     label: tag.action.replace(/_/g, ' ').toLowerCase(),
@@ -142,8 +148,18 @@ export const ChatActionTagCard = ({
     <div className="w-[300px] max-w-full overflow-hidden rounded-xl border border-line bg-white text-left text-ink sm:w-[350px]">
       {/* Top visual: what is being done / target preview */}
       <div className="flex items-center gap-3 border-b border-line bg-cream/70 p-2.5">
-        <div
-          className={`relative flex h-12 w-14 shrink-0 flex-col justify-between overflow-hidden rounded-md bg-gradient-to-br ${meta.thumbTone} p-1.5 text-white`}
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onPreview?.(tag, event.currentTarget);
+          }}
+          disabled={!onPreview}
+          aria-label={`Preview ${meta.label} ${summary}`}
+          title={onPreview ? 'Preview what this tag opens' : undefined}
+          className={`group/thumb relative flex h-12 w-14 shrink-0 flex-col justify-between overflow-hidden rounded-md bg-gradient-to-br ${meta.thumbTone} p-1.5 text-left text-white ${
+            onPreview ? 'cursor-zoom-in' : 'cursor-default'
+          }`}
         >
           <span className="text-[5px] font-extrabold uppercase tracking-wider opacity-80">
             {meta.thumbTitle}
@@ -156,7 +172,12 @@ export const ChatActionTagCard = ({
           <span className="absolute bottom-1 right-1 rounded bg-white/20 px-1 text-[5px] font-extrabold">
             LWU
           </span>
-        </div>
+          {onPreview && (
+            <span className="absolute inset-0 flex items-center justify-center bg-brand-900/45 opacity-0 transition-opacity group-hover/thumb:opacity-100">
+              <Eye size={14} aria-hidden="true" />
+            </span>
+          )}
+        </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[11px] font-extrabold text-ink">{meta.thumbSub}</p>
           <p className="mt-0.5 truncate text-[10px] font-semibold text-muted">{summary}</p>
@@ -206,8 +227,17 @@ export const ChatActionTagCard = ({
         )}
       </div>
 
-      {(isTarget || opened) && (
+      {previewMode ? (
         <div className="flex items-center justify-between gap-2 border-t border-line bg-cream/40 px-3 py-2">
+          <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-muted">
+            <Eye size={11} aria-hidden="true" /> Action tag preview · not sent yet
+          </span>
+          <span className="text-[9px] font-bold uppercase tracking-wide text-brand-700">
+            Tap thumbnail to preview
+          </span>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-cream/40 px-3 py-2">
           {opened ? (
             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
               <Check size={11} aria-hidden="true" /> Opened {timeOf(tag.openedAt)}
@@ -217,24 +247,33 @@ export const ChatActionTagCard = ({
               {isTarget ? 'Assigned to you' : `Waiting for ${tag.targetName}`}
             </span>
           )}
-          {isTarget && !opened && (
-            <button
-              type="button"
-              disabled={opening}
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpen(tag);
-              }}
-              className="inline-flex items-center gap-1 rounded-lg bg-brand-500 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-brand-700 disabled:opacity-60"
-            >
-              <Eye size={12} aria-hidden="true" /> {opening ? 'Opening…' : 'Open'}
-            </button>
-          )}
-        </div>
-      )}
-      {!isTarget && !opened && (
-        <div className="border-t border-line bg-cream/40 px-3 py-1.5 text-[10px] font-semibold text-muted">
-          Waiting for {tag.targetName}
+          <span className="flex items-center gap-1.5">
+            {onPreview && (
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onPreview(tag, event.currentTarget);
+                }}
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 transition hover:border-brand-400"
+              >
+                <Eye size={12} aria-hidden="true" /> Preview
+              </button>
+            )}
+            {isTarget && !opened && (
+              <button
+                type="button"
+                disabled={opening}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpen(tag);
+                }}
+                className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-brand-500 px-3 py-1.5 text-[11px] font-extrabold text-white transition hover:bg-brand-700 disabled:opacity-60"
+              >
+                <Eye size={12} aria-hidden="true" /> {opening ? 'Opening…' : 'Open'}
+              </button>
+            )}
+          </span>
         </div>
       )}
     </div>

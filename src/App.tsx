@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 import { router } from './routes';
@@ -6,6 +7,7 @@ import { queryClient } from './lib/queryClient';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
 import { SiteShutdownGate } from './components/SiteShutdownGate';
+import { PublicPageSkeleton } from './components/ui/Skeletons';
 
 export const App = () => {
   return (
@@ -14,7 +16,9 @@ export const App = () => {
         <ToastProvider>
           <AuthProvider>
             <SiteShutdownGate>
-              <RouterProvider router={router} />
+              <Suspense fallback={<PublicPageSkeleton />}>
+                <RouterProvider router={router} />
+              </Suspense>
             </SiteShutdownGate>
           </AuthProvider>
         </ToastProvider>

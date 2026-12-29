@@ -2,6 +2,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { ROUTES } from './paths';
 import { useAuth } from '@/context/AuthContext';
+import { DashboardShellSkeleton } from '@/components/ui/Skeletons';
 
 const homeForRole = (role: string) => {
   if (role === 'STUDENT' || role === 'PARENT') return ROUTES.studentDashboard;
@@ -20,7 +21,7 @@ export const RequireAuth = () => {
   const { user, loading } = useAuth();
   const location = useLocation();
 
-  if (loading) return null;
+  if (loading) return <DashboardShellSkeleton />;
   if (!user) {
     return <Navigate to={ROUTES.login} replace state={{ from: location.pathname }} />;
   }
@@ -40,7 +41,7 @@ export const RequireAuth = () => {
 export const RequireRole = ({ allow, children }: { allow: string[]; children?: ReactNode }) => {
   const { user, loading } = useAuth();
 
-  if (loading) return null;
+  if (loading) return <DashboardShellSkeleton />;
   if (!user) {
     return <Navigate to={ROUTES.login} replace />;
   }
@@ -54,7 +55,7 @@ export const RequireRole = ({ allow, children }: { allow: string[]; children?: R
 export const RequireOwner = ({ children }: { children?: ReactNode }) => {
   const { user, loading } = useAuth();
 
-  if (loading) return null;
+  if (loading) return <DashboardShellSkeleton />;
   if (!user || user.role !== 'OWNER') {
     return <Navigate to={ROUTES.ownerLogin} replace />;
   }

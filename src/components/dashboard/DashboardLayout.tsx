@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LogOut, Menu, Search, Sparkles, X, ArrowLeftRight } from 'lucide-react';
@@ -15,15 +15,32 @@ import { avatarOf, useAuth } from '@/context/AuthContext';
 import { apiGet } from '@/lib/api';
 import { admissionNumberOnly, staffCodeOnly } from '@/lib/student';
 import { NotificationDrawer, readSeen, useNotificationFeed } from './NotificationDrawer';
-import { FeeNoticePopup } from './FeeNoticePopup';
-import { ChatDock } from './chat/ChatDock';
-import { AccountDialog } from './AccountDialog';
-import { AccountSwitcherDialog } from './AccountSwitcherDialog';
-import { AiChatDrawer, type AiChatMode } from './ai/AiChatDrawer';
+import type { AiChatMode } from './ai/AiChatDrawer';
+import { ChatRailSkeleton, DashboardPageSkeleton } from '@/components/ui/Skeletons';
 import { PageAccessDenied, PageLockGate } from './PageAccessGuards';
 import { pageKeyForPath } from '@/data/pageRegistry';
 import { ACCENT_HEX, DEFAULT_LAYOUT, SIDEBAR_BG, type LayoutConfig } from '@/lib/pageAccess';
 import { CHRISTMAS_LOGO, siteLogoSrc } from '@/lib/branding';
+
+// Heavy, interaction-only widgets are split into their own chunks so the
+// dashboard shell (sidebar + header + page content) loads first.
+const ChatDock = lazy(() =>
+  import('./chat/ChatDock').then((module) => ({ default: module.ChatDock })),
+);
+const AccountDialog = lazy(() =>
+  import('./AccountDialog').then((module) => ({ default: module.AccountDialog })),
+);
+const AccountSwitcherDialog = lazy(() =>
+  import('./AccountSwitcherDialog').then((module) => ({
+    default: module.AccountSwitcherDialog,
+  })),
+);
+const AiChatDrawer = lazy(() =>
+  import('./ai/AiChatDrawer').then((module) => ({ default: module.AiChatDrawer })),
+);
+const FeeNoticePopup = lazy(() =>
+  import('./FeeNoticePopup').then((module) => ({ default: module.FeeNoticePopup })),
+);
 
 interface Props {
   role: DashboardRole;
@@ -575,7 +592,23 @@ export const DashboardLayout = ({ role, nav }: Props) => {
       )}
 
       <nav className="scroll-slim flex-1 space-y-0.5 overflow-y-auto px-3 pb-4" aria-label={`${meta.title} navigation`}>
-        {shownNav.length ? (
+        {statusQuery.isLoading && !query.trim() ? (
+          <div className="space-y-1.5 py-1" aria-label="Loading navigation">
+            {Array.from({ length: isCollapsed ? 8 : 9 }).map((_, index) =>
+              isCollapsed ? (
+                <div key={index} className="lw-shimmer-dark mx-auto h-9 w-9 rounded-md" />
+              ) : (
+                <div key={index} className="flex items-center gap-3 px-2 py-2.5">
+                  <div className="lw-shimmer-dark h-4 w-4 shrink-0 rounded" />
+                  <div
+                    className="lw-shimmer-dark h-3 rounded-full"
+                    style={{ width: `${46 + (index % 4) * 12}%` }}
+                  />
+                </div>
+              ),
+            )}
+          </div>
+        ) : shownNav.length ? (
           renderList(shownNav, '', isCollapsed)
         ) : (
           <p className="px-3 py-6 text-center text-sm text-white/50">No matches for “{query.trim()}”</p>
@@ -665,7 +698,9 @@ export const DashboardLayout = ({ role, nav }: Props) => {
     ) : currentAccess?.locked && !currentAccess.unlocked ? (
       <PageLockGate pageKey={currentPageKey ?? ''} unlockMinutes={currentAccess.unlockMinutes} />
     ) : (
-      <Outlet />
+      <Suspense fallback={<DashboardPageSkeleton />}>
+        <Outlet />
+      </Suspense>
     );
 
   return (
@@ -800,7 +835,7 @@ export const DashboardLayout = ({ role, nav }: Props) => {
         </main>
       </div>
 
-      {user && <ChatDock />}
+      <Suspense fallback={<ChatRailSkeleton />}>{user && <ChatDock />}</Suspense>
 
       {/* Overlays live at layout root: the sticky topbar's backdrop-blur would
           otherwise trap `fixed` positioning inside the 68px header. */}
@@ -809,10 +844,12 @@ export const DashboardLayout = ({ role, nav }: Props) => {
         onClose={closeNotif}
         onChanged={() => setNotifTick((t) => t + 1)}
       />
-      <AccountDialog open={accountOpen} onClose={() => setAccountOpen(false)} />
-      <AccountSwitcherDialog open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
-      <AiChatDrawer mode={aiMode} onModeChange={changeAiMode} onClose={() => setAiMode('closed')} />
-      <FeeNoticePopup />
+      <Suspense fallback={null}>
+        <AccountDialog open={accountOpen} onClose={() => setAccountOpen(false)} />
+        <AccountSwitcherDialog open={switcherOpen} onClose={() => setSwitcherOpen(false)} />
+        <AiChatDrawer mode={aiMode} onModeChange={changeAiMode} onClose={() => setAiMode('closed')} />
+        <FeeNoticePopup />
+      </Suspense>
     </div>
   );
 };

@@ -1,14 +1,25 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import {
+  AnimatePresence,
+  MotionConfig,
+  animate,
+  motion,
+  useDragControls,
+  useMotionValue,
+  useTransform,
+} from 'motion/react';
 import {
   ArrowDown,
   AtSign,
   Bot,
   Check,
+  CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   ClipboardList,
   Copy,
   Download,
@@ -16,6 +27,7 @@ import {
   Eye,
   FileText,
   Forward,
+  Loader2,
   MessageCircle,
   Mic,
   MoreVertical,
@@ -24,6 +36,7 @@ import {
   PinOff,
   Plus,
   Printer,
+  RefreshCw,
   Reply,
   Search,
   Send,
@@ -59,6 +72,19 @@ import { ChatQuizBuilderDialog, type QuizDraft } from './ChatQuizBuilderDialog';
 import { ChatTagComposerDialog } from './ChatTagComposerDialog';
 import { ChatActionTagCard, type ActionTag } from './ChatActionTagCard';
 import { ChatAiMessage } from './ChatAiMessage';
+import {
+  LinkPreviewCard,
+  LinkPreviewSkeleton,
+  extractFirstLink,
+  useLinkPreview,
+  type LinkPreviewData,
+} from './chatLinks';
+import { RichText } from './richText';
+import {
+  TagPreviewOverlay,
+  type TagPreviewAnchor,
+  type TagPreviewTarget,
+} from './TagPreviewOverlay';
 
 interface ChatUserLite {
   id: string;
@@ -285,28 +311,17 @@ const conversationAvatar = (conv: ChatConversation, userId?: string) => {
   return { name: conv.title || conv.class?.name || 'Group', img: conv.avatarUrl ?? null };
 };
 
-const MentionText = ({ text, mine }: { text: string; mine: boolean }) => {
-  if (!text) return null;
-  const parts = text.split(/(@[A-Za-z0-9._-]+)/g);
-  return (
-    <>
-      {parts.map((part, index) =>
-        part.startsWith('@') ? (
-          <span
-            key={index}
-            className={mine ? 'font-extrabold text-lime-accent' : 'font-extrabold text-brand-700'}
-          >
-            <TwemojiText text={part} />
-          </span>
-        ) : (
-          <TwemojiText key={index} text={part} />
-        ),
-      )}
-    </>
-  );
-};
-
-const ChatMessageBody = ({ message, mine }: { message: ChatMessage; mine: boolean }) => {
+const ChatMessageBody = ({
+  message,
+  mine,
+  searchQuery,
+  searchActive,
+}: {
+  message: ChatMessage;
+  mine: boolean;
+  searchQuery?: string;
+  searchActive?: boolean;
+}) => {
   const body = message.body ?? '';
   const tags = [...(message.tags ?? [])]
     .filter((tag) => tag.startIndex >= 0 && tag.endIndex > tag.startIndex)
@@ -315,7 +330,7 @@ const ChatMessageBody = ({ message, mine }: { message: ChatMessage; mine: boolea
     if (!body) return null;
     return (
       <div className="whitespace-pre-wrap break-words leading-relaxed">
-        <MentionText text={body} mine={mine} />
+        <RichText text={body} mine={mine} query={searchQuery} active={searchActive} />
       </div>
     );
   }
@@ -332,9 +347,119 @@ const ChatMessageBody = ({ message, mine }: { message: ChatMessage; mine: boolea
   if (!remaining) return null;
   return (
     <div className="whitespace-pre-wrap break-words leading-relaxed">
-      <MentionText text={segments.join('').trim()} mine={mine} />
+      <RichText
+        text={segments.join('').trim()}
+        mine={mine}
+        query={searchQuery}
+        active={searchActive}
+      />
     </div>
   );
+};
+
+/**
+ * Touch gesture row: swipe right to reply (drag is only enabled for touch/pen
+ * pointers so desktop text selection keeps working). The reply arrow reveals
+ * as the row slides and snaps back on release.
+ */
+const SwipeableRow = ({
+  enabled,
+  onReply,
+  onSwipeStart,
+  className,
+  innerProps,
+  children,
+}: {
+  enabled: boolean;
+  onReply: () => void;
+  onSwipeStart?: () => void;
+  className: string;
+  innerProps: Record<string, any>;
+  children: React.ReactNode;
+}) => {
+  const x = useMotionValue(0);
+  const [armed, setArmed] = useState(false);
+  const armedRef = useRef(false);
+  const dragControls = useDragControls();
+  const iconOpacity = useTransform(x, [8, 56], [0, 1]);
+  const iconScale = useTransform(x, [8, 56], [0.7, 1]);
+
+  return (
+    <div className="relative">
+      <motion.span
+        aria-hidden="true"
+        className={`pointer-events-none absolute left-1 top-1/2 z-10 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border ${
+          armed
+            ? 'border-brand-500 bg-brand-50 text-brand-700'
+            : 'border-line bg-white text-muted'
+        }`}
+        style={{ opacity: iconOpacity, scale: iconScale }}
+      >
+        <Reply size={16} />
+      </motion.span>
+      <motion.div
+        {...innerProps}
+        initial={{ opacity: 0, y: 5 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.16, ease: 'easeOut' }}
+        className={className}
+        style={{ x }}
+        drag={enabled ? 'x' : false}
+        dragControls={dragControls}
+        dragListener={false}
+        dragDirectionLock
+        dragConstraints={{ left: 0, right: 96 }}
+        dragElastic={{ top: 0, bottom: 0, left: 0, right: 0.22 }}
+        dragSnapToOrigin
+        onPointerDownCapture={(event) => {
+          if (!enabled) return;
+          if (event.pointerType === 'mouse') return;
+          const target = event.target as HTMLElement;
+          if (target.closest('button, a, audio, video, input, textarea, [data-message-actions]')) {
+            return;
+          }
+          onSwipeStart?.();
+          dragControls.start(event);
+        }}
+        onDrag={() => {
+          const next = x.get() >= 60;
+          if (next !== armedRef.current) {
+            armedRef.current = next;
+            setArmed(next);
+            if (next && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+              navigator.vibrate?.(6);
+            }
+          }
+        }}
+        onDragEnd={() => {
+          const shouldReply = x.get() >= 60;
+          armedRef.current = false;
+          setArmed(false);
+          if (shouldReply) onReply();
+        }}
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+};
+
+/** Stored preview (from metadata) or a lazily fetched one for older messages. */
+const MessageLinkPreview = ({
+  message,
+  mine,
+}: {
+  message: ChatMessage;
+  mine: boolean;
+}) => {
+  const stored = message.metadata?.linkPreview as LinkPreviewData | undefined;
+  const storedPreview =
+    stored && typeof stored === 'object' && typeof stored.url === 'string' ? stored : null;
+  const bodyLink = message.kind === 'TEXT' && !message.deletedAt ? extractFirstLink(message.body) : null;
+  const query = useLinkPreview(!storedPreview && bodyLink ? bodyLink : null);
+  const preview = storedPreview ?? query.data ?? null;
+  if (!preview) return null;
+  return <LinkPreviewCard preview={preview} dark={mine} className="mt-2" />;
 };
 
 const MessageAvatar = ({ name, img, size = 8 }: { name: string; img?: string | null; size?: number }) =>
@@ -415,11 +540,35 @@ export const ChatDock = () => {
   const [newBelowCount, setNewBelowCount] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchMatchIds, setSearchMatchIds] = useState<string[]>([]);
+  const [searchBusy, setSearchBusy] = useState(false);
+  const [searchJumping, setSearchJumping] = useState(false);
+  const [activeSearchId, setActiveSearchId] = useState<string | null>(null);
   const [jumpNotice, setJumpNotice] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshDone, setRefreshDone] = useState(false);
+  const [pullReady, setPullReady] = useState(false);
+  const [draftLink, setDraftLink] = useState<string | null>(null);
+  const [dismissedLink, setDismissedLink] = useState<string | null>(null);
+  const [draftTags, setDraftTags] = useState<ChatTag[]>([]);
+  const [draftTagsBusy, setDraftTagsBusy] = useState(false);
+  const [tagPreview, setTagPreview] = useState<{
+    target: TagPreviewTarget;
+    anchor: TagPreviewAnchor;
+  } | null>(null);
+  const [keyboardInset, setKeyboardInset] = useState(0);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLFormElement>(null);
+  const refreshingRef = useRef(false);
+  const lastAutoRefreshRef = useRef(0);
+  const pointerTypeRef = useRef('mouse');
+  const draftTagRequestRef = useRef(0);
+  const pullY = useMotionValue(0);
+  const pullOpacity = useTransform(pullY, [0, 24, 70], [0, 0.5, 1]);
+  const pullRotate = useTransform(pullY, [0, 70], [0, 180]);
   const activeIdRef = useRef<string | null>(null);
   const nearBottomRef = useRef(true);
   const longPressTimerRef = useRef<number | null>(null);
@@ -794,6 +943,15 @@ export const ChatDock = () => {
     setFocusedMessageId(null);
     setSearchOpen(false);
     setSearchQuery('');
+    setSearchMatchIds([]);
+    setActiveSearchId(null);
+    setDraftTags([]);
+    setDraftTagsBusy(false);
+    setDraftLink(null);
+    setDismissedLink(null);
+    setTagPreview(null);
+    setKeyboardInset(0);
+    pullY.set(0);
     clearUploadJobs();
     let draft = '';
     try {
@@ -1109,6 +1267,9 @@ export const ChatDock = () => {
     const nonce = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const replySource = replyingTo;
     const mentionSnapshot = mentionIds;
+    const linkPreviewSnapshot = composerLinkPreview;
+    const optimisticMetadata: Record<string, any> = { clientNonce: nonce };
+    if (linkPreviewSnapshot) optimisticMetadata.linkPreview = linkPreviewSnapshot;
     const senderImg =
       (user as any).img ??
       (user as any).student?.photoUrl ??
@@ -1129,7 +1290,7 @@ export const ChatDock = () => {
       },
       kind: 'TEXT',
       body: finalBody,
-      metadata: { clientNonce: nonce },
+      metadata: optimisticMetadata,
       replyTo: replySource
         ? {
             id: replySource.id,
@@ -1161,6 +1322,9 @@ export const ChatDock = () => {
       /* ignore */
     }
     setInput('');
+    setDraftTags([]);
+    setDraftLink(null);
+    setDismissedLink(null);
     clearUploadJobs();
     setReplyingTo(null);
     setMentionIds([]);
@@ -1174,6 +1338,7 @@ export const ChatDock = () => {
       replyToId: replySource?.id ?? undefined,
       attachments,
       mentionIds: mentionSnapshot,
+      ...(linkPreviewSnapshot ? { metadata: { linkPreview: linkPreviewSnapshot } } : {}),
     });
   };
 
@@ -1181,60 +1346,154 @@ export const ChatDock = () => {
     if (!message.clientNonce || message.localStatus !== 'failed') return;
     const retrying: ChatMessage = { ...message, localStatus: 'sending' };
     replaceOutgoingMessage(message.clientNonce, retrying);
+    const storedPreview = message.metadata?.linkPreview;
     void deliverMessage(retrying, {
       body: message.body,
       kind: 'TEXT',
       replyToId: message.replyTo?.id ?? undefined,
       attachments: message.attachments,
       mentionIds: [],
+      ...(storedPreview ? { metadata: { linkPreview: storedPreview } } : {}),
     });
   };
 
-  const jumpToMessage = async (messageId: string) => {
-    if (!activeId) return;
+  /** Page backwards through history until a message id is in the cache. */
+  const ensureMessageLoaded = async (messageId: string): Promise<boolean> => {
+    if (!activeId) return false;
     const cacheKey = ['chat-messages', activeId] as const;
     let cached = qc.getQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(cacheKey);
     let found = Boolean(cached?.messages.some((row) => row.id === messageId));
     let cursor = cached?.nextCursor ?? null;
     let attempts = 0;
-    while (!found && cursor && attempts < 6) {
+    // Allow a deeper walk when searching further back in a long thread.
+    while (!found && cursor && attempts < 20) {
       attempts += 1;
       try {
         const response = await apiGet<{ messages: ChatMessage[]; nextCursor: string | null }>(
           `/chat/conversations/${activeId}/messages`,
           { limit: 40, cursor },
         );
-        qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(cacheKey, (old) => ({
-          messages: [...response.data.messages, ...(old?.messages ?? [])],
-          nextCursor: response.data.nextCursor,
-        }));
+        qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(cacheKey, (old) => {
+          const existing = old?.messages ?? [];
+          const known = new Set(existing.map((row) => row.id));
+          const fresh = response.data.messages.filter((row) => !known.has(row.id));
+          return {
+            messages: [...fresh, ...existing],
+            nextCursor: response.data.nextCursor,
+          };
+        });
         cached = {
           messages: [...response.data.messages, ...(cached?.messages ?? [])],
           nextCursor: response.data.nextCursor,
         };
         cursor = response.data.nextCursor;
-        found = response.data.messages.some((row) => row.id === messageId);
+        found =
+          response.data.messages.some((row) => row.id === messageId) ||
+          Boolean(cached.messages.some((row) => row.id === messageId));
       } catch {
         break;
       }
     }
+    return found;
+  };
+
+  const jumpToMessage = async (messageId: string) => {
+    if (!activeId) return;
+    const found = await ensureMessageLoaded(messageId);
     if (!found) {
       setJumpNotice('That replied message is not available in loaded history.');
       return;
     }
     setSearchOpen(false);
     setSearchQuery('');
+    setSearchMatchIds([]);
+    setActiveSearchId(null);
     setSelectedMessageId(null);
     setFocusedMessageId(messageId);
     window.setTimeout(() => {
       document
         .querySelector<HTMLElement>(`[data-message-id="${messageId}"]`)
         ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 90);
+    }, 100);
     window.setTimeout(() => {
       setFocusedMessageId((current) => (current === messageId ? null : current));
     }, 2400);
   };
+
+  const startReplyTo = (message: ChatMessage) => {
+    setReplyingTo(message);
+    setSelectedMessageId(null);
+    setMenuState(null);
+    setKeyboardInset(0);
+    window.setTimeout(() => {
+      inputRef.current?.focus();
+      composerRef.current?.scrollIntoView({ block: 'nearest' });
+    }, 60);
+  };
+
+  /** Refresh the active conversation: latest page, merge without losing older history. */
+  const refreshChat = useCallback(
+    async (opts?: { fromPull?: boolean; silent?: boolean }) => {
+      if (!activeId || refreshingRef.current) return;
+      refreshingRef.current = true;
+      setRefreshing(true);
+      setRefreshDone(false);
+      setError(null);
+      const startedAt = Date.now();
+      if (!opts?.silent) animate(pullY, 54, { duration: 0.18, ease: 'easeOut' });
+      try {
+        const response = await apiGet<{ messages: ChatMessage[]; nextCursor: string | null }>(
+          `/chat/conversations/${activeId}/messages`,
+          { limit: 40 },
+        );
+        const fetched = response.data.messages ?? [];
+        let added = 0;
+        qc.setQueryData<{ messages: ChatMessage[]; nextCursor: string | null }>(
+          ['chat-messages', activeId],
+          (old) => {
+            if (!old || !old.messages.length) {
+              added = fetched.length;
+              return { messages: fetched, nextCursor: response.data.nextCursor };
+            }
+            const byId = new Map(fetched.map((row) => [row.id, row]));
+            const knownIds = new Set(old.messages.map((row) => row.id));
+            const merged = old.messages.map((row) => byId.get(row.id) ?? row);
+            const extras = fetched.filter((row) => !knownIds.has(row.id));
+            added = extras.length;
+            return { ...old, messages: [...merged, ...extras] };
+          },
+        );
+        qc.invalidateQueries({ queryKey: ['chat-conversations', user?.id] });
+        const last = fetched[fetched.length - 1];
+        if (last) void markConversationRead(activeId, last.id);
+        if (added > 0 && !nearBottomRef.current) {
+          setShowScrollPill(true);
+          setNewBelowCount((count) => count + added);
+        }
+        const elapsed = Date.now() - startedAt;
+        if (!opts?.silent && elapsed < 420) {
+          await new Promise((resolve) => window.setTimeout(resolve, 420 - elapsed));
+        }
+        if (!opts?.silent) {
+          setRefreshDone(true);
+          window.setTimeout(() => {
+            setRefreshDone(false);
+            animate(pullY, 0, { duration: 0.22, ease: 'easeInOut' });
+          }, 1300);
+        } else {
+          animate(pullY, 0, { duration: 0.2 });
+        }
+        if (opts?.silent) setJumpNotice('Chat refreshed');
+      } catch (err: any) {
+        setError(err?.message ?? 'Could not refresh chat');
+        animate(pullY, 0, { duration: 0.2 });
+      } finally {
+        refreshingRef.current = false;
+        setRefreshing(false);
+      }
+    },
+    [activeId, markConversationRead, pullY, qc, user?.id],
+  );
 
   const clearLongPress = () => {
     if (longPressTimerRef.current) {
@@ -1253,16 +1512,18 @@ export const ChatDock = () => {
     longPressTimerRef.current = window.setTimeout(() => {
       if (pressMovedRef.current) return;
       longPressFiredRef.current = true;
+      lastTapRef.current = null;
       setSelectedMessageId(message.id);
       setMenuState(null);
+      setTagPreview(null);
       if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate?.(10);
-    }, 480);
+    }, 450);
   };
 
   const moveLongPress = (x: number, y: number) => {
     const start = pressStartRef.current;
     if (!start) return;
-    if (Math.abs(x - start.x) > 10 || Math.abs(y - start.y) > 10) {
+    if (Math.abs(x - start.x) > 8 || Math.abs(y - start.y) > 8) {
       pressMovedRef.current = true;
       clearLongPress();
     }
@@ -1472,10 +1733,10 @@ export const ChatDock = () => {
   };
 
   const openMessageMenu = (message: ChatMessage, x: number, y: number) => {
-    const width = 190;
-    const height = 290;
+    const width = 220;
+    const height = 440;
     const left = Math.max(8, Math.min(x, window.innerWidth - width - 8));
-    const top = Math.max(8, Math.min(y, window.innerHeight - height - 8));
+    const top = Math.max(8, Math.min(y, Math.max(8, window.innerHeight - height - 8)));
     setMenuState({ message, x: left, y: top });
   };
 
@@ -1690,13 +1951,314 @@ export const ChatDock = () => {
   const pinnedMessage =
     [...messages].reverse().find((message) => message.pinnedAt && !message.deletedAt) ?? null;
   const typingText = typingLabelFor(typingNames);
-  const searchTerm = searchQuery.trim().toLowerCase();
-  const searchResults = searchTerm
-    ? [...messages]
-        .filter((message) => !message.deletedAt && message.body.toLowerCase().includes(searchTerm))
-        .reverse()
-        .slice(0, 12)
-    : [];
+  const canDraftTags = Boolean(
+    activeId &&
+      currentConversation &&
+      currentConversation.type !== 'DM' &&
+      ['ADMIN', 'OWNER', 'TEACHER', 'MEMBER'].includes(String(user?.role ?? '')),
+  );
+  const searchTrimmed = searchQuery.trim();
+  const searchIndex = activeSearchId ? searchMatchIds.indexOf(activeSearchId) : -1;
+  const selectedMessage = selectedMessageId
+    ? messages.find((message) => message.id === selectedMessageId) ?? null
+    : null;
+
+  // ── Composer preview: link card ─────────────────────────────────────────
+  useEffect(() => {
+    const next = extractFirstLink(input);
+    if (!next) {
+      setDraftLink(null);
+      return;
+    }
+    if (next === draftLink) return;
+    const timer = window.setTimeout(() => {
+      setDraftLink(next);
+      setDismissedLink((current) => (current === next ? current : null));
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [input, draftLink]);
+
+  const linkPreviewQuery = useLinkPreview(draftLink);
+  const showComposerLinkPreview = Boolean(draftLink && dismissedLink !== draftLink);
+  const composerLinkPreview = showComposerLinkPreview ? linkPreviewQuery.data ?? null : null;
+
+  // ── Composer preview: resolved action tags (dry run) ────────────────────
+  useEffect(() => {
+    if (!activeId || !canDraftTags || !/@[^@\s][^@]*@/.test(input)) {
+      draftTagRequestRef.current += 1;
+      setDraftTags([]);
+      setDraftTagsBusy(false);
+      return;
+    }
+    const requestId = ++draftTagRequestRef.current;
+    setDraftTagsBusy(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await apiPost<{ tags: ChatTag[] }>(
+          `/chat/conversations/${activeId}/tags/preview`,
+          { body: input },
+        );
+        if (requestId !== draftTagRequestRef.current) return;
+        setDraftTags(res.data?.tags ?? []);
+      } catch {
+        if (requestId === draftTagRequestRef.current) setDraftTags([]);
+      } finally {
+        if (requestId === draftTagRequestRef.current) setDraftTagsBusy(false);
+      }
+    }, 420);
+    return () => window.clearTimeout(timer);
+  }, [input, activeId, canDraftTags]);
+
+  useEffect(() => {
+    setDraftTags([]);
+    setDraftTagsBusy(false);
+    setDraftLink(null);
+    setDismissedLink(null);
+  }, [activeId]);
+
+  // ── In-chat search: backend ids + inline highlights ─────────────────────
+  useEffect(() => {
+    if (!searchOpen || !activeId) {
+      setSearchMatchIds([]);
+      setSearchBusy(false);
+      setActiveSearchId(null);
+      return;
+    }
+    if (searchQuery.trim().length < 2) {
+      setSearchMatchIds([]);
+      setSearchBusy(false);
+      setActiveSearchId(null);
+      return;
+    }
+    let cancelled = false;
+    setSearchBusy(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await apiGet<{ query: string; matches: Array<{ messageId: string }> }>(
+          `/chat/conversations/${activeId}/search`,
+          { q: searchQuery.trim() },
+        );
+        if (cancelled) return;
+        const ids = (res.data?.matches ?? []).map((match) => match.messageId);
+        setSearchMatchIds(ids);
+        setActiveSearchId((current) =>
+          current && ids.includes(current) ? current : ids[ids.length - 1] ?? null,
+        );
+      } catch {
+        if (!cancelled) {
+          setSearchMatchIds([]);
+          setActiveSearchId(null);
+        }
+      } finally {
+        if (!cancelled) setSearchBusy(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [searchOpen, searchQuery, activeId]);
+
+  useEffect(() => {
+    if (!searchOpen || !activeSearchId || !activeId) return;
+    const cached = qc.getQueryData<{ messages: ChatMessage[] }>(['chat-messages', activeId]);
+    if (cached?.messages.some((row) => row.id === activeSearchId)) return;
+    let cancelled = false;
+    setSearchJumping(true);
+    void ensureMessageLoaded(activeSearchId).then(() => {
+      if (!cancelled) setSearchJumping(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSearchId, searchOpen, activeId, messages.length]);
+
+  useEffect(() => {
+    if (!searchOpen || !activeSearchId) return;
+    const timer = window.setTimeout(() => {
+      const root = scrollRef.current;
+      if (!root) return;
+      const node = root.querySelector<HTMLElement>('[data-search-match="current"]');
+      if (node) node.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      else
+        root
+          .querySelector<HTMLElement>(`[data-message-id="${activeSearchId}"]`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 140);
+    return () => window.clearTimeout(timer);
+  }, [activeSearchId, searchOpen, searchMatchIds, searchQuery, messages.length]);
+
+  const closeSearch = () => {
+    setSearchOpen(false);
+    setSearchQuery('');
+    setSearchMatchIds([]);
+    setActiveSearchId(null);
+    setSearchJumping(false);
+  };
+
+  const goToSearchMatch = async (direction: 1 | -1) => {
+    if (!searchMatchIds.length || !activeId || searchJumping) return;
+    const currentIndex = activeSearchId
+      ? searchMatchIds.indexOf(activeSearchId)
+      : direction > 0
+        ? -1
+        : 0;
+    const nextIndex = (currentIndex + direction + searchMatchIds.length) % searchMatchIds.length;
+    const targetId = searchMatchIds[nextIndex];
+    setSelectedMessageId(null);
+    setActiveSearchId(targetId);
+    const cached = qc.getQueryData<{ messages: ChatMessage[] }>(['chat-messages', activeId]);
+    if (!cached?.messages.some((row) => row.id === targetId)) {
+      setSearchJumping(true);
+      const found = await ensureMessageLoaded(targetId);
+      setSearchJumping(false);
+      if (!found) {
+        setJumpNotice('That search match is too far back to load.');
+        return;
+      }
+    }
+    window.setTimeout(() => {
+      scrollRef.current
+        ?.querySelector<HTMLElement>('[data-search-match="current"]')
+        ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 150);
+  };
+
+  // ── Pull-to-refresh (touch) ─────────────────────────────────────────────
+  const refreshChatRef = useRef(refreshChat);
+  refreshChatRef.current = refreshChat;
+
+  useEffect(() => {
+    const node = scrollRef.current;
+    if (!node || !activeId) return;
+    let pulling = false;
+    let axis: 'none' | 'x' | 'y' = 'none';
+    let start: { x: number; y: number } | null = null;
+    const onStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1 || refreshingRef.current) {
+        pulling = false;
+        return;
+      }
+      if (node.scrollTop > 0) {
+        pulling = false;
+        start = null;
+        return;
+      }
+      pulling = true;
+      axis = 'none';
+      start = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    };
+    const onMove = (event: TouchEvent) => {
+      if (!pulling || !start || event.touches.length !== 1) return;
+      const dx = event.touches[0].clientX - start.x;
+      const dy = event.touches[0].clientY - start.y;
+      if (axis === 'none') {
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+        axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+        if (axis === 'x') {
+          pulling = false;
+          return;
+        }
+      }
+      if (axis !== 'y') return;
+      if (node.scrollTop > 0 || dy <= 0) {
+        if (pullY.get() !== 0) pullY.set(0);
+        setPullReady(false);
+        return;
+      }
+      if (event.cancelable) event.preventDefault();
+      const damped = Math.min(92, Math.pow(dy, 0.85) * 2.1);
+      pullY.set(damped);
+      const ready = damped >= 54;
+      setPullReady((current) => (current === ready ? current : ready));
+    };
+    const finish = () => {
+      if (!pulling) return;
+      pulling = false;
+      start = null;
+      const armed = pullY.get() >= 54;
+      setPullReady(false);
+      if (armed) void refreshChatRef.current({ fromPull: true });
+      else animate(pullY, 0, { duration: 0.2 });
+    };
+    node.addEventListener('touchstart', onStart, { passive: true });
+    node.addEventListener('touchmove', onMove, { passive: false });
+    node.addEventListener('touchend', finish);
+    node.addEventListener('touchcancel', finish);
+    return () => {
+      node.removeEventListener('touchstart', onStart);
+      node.removeEventListener('touchmove', onMove);
+      node.removeEventListener('touchend', finish);
+      node.removeEventListener('touchcancel', finish);
+    };
+  }, [activeId, pullY]);
+
+  // Auto-refresh when the tab regains focus / network reconnects.
+  useEffect(() => {
+    if (!activeId) return;
+    const maybeRefresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastAutoRefreshRef.current < 15_000) return;
+      lastAutoRefreshRef.current = Date.now();
+      void refreshChatRef.current({ silent: true });
+    };
+    window.addEventListener('focus', maybeRefresh);
+    window.addEventListener('online', maybeRefresh);
+    document.addEventListener('visibilitychange', maybeRefresh);
+    return () => {
+      window.removeEventListener('focus', maybeRefresh);
+      window.removeEventListener('online', maybeRefresh);
+      document.removeEventListener('visibilitychange', maybeRefresh);
+    };
+  }, [activeId]);
+
+  // Mobile keyboard inset via visualViewport so the composer stays visible.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      const inset = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
+      setKeyboardInset(inset > 120 ? Math.round(inset) : 0);
+    };
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+    };
+  }, []);
+
+  const openTagPreview = (tag: ChatTag, anchorEl: HTMLElement) => {
+    if (!activeId) return;
+    const rect = anchorEl.getBoundingClientRect();
+    const anchor: TagPreviewAnchor = {
+      top: rect.top,
+      left: rect.left,
+      right: rect.right,
+      bottom: rect.bottom,
+      width: rect.width,
+      height: rect.height,
+    };
+    if (tag.id && !tag.id.startsWith('draft-')) {
+      setTagPreview({ target: { kind: 'saved', tagId: tag.id }, anchor });
+    } else {
+      setTagPreview({
+        target: {
+          kind: 'draft',
+          action: tag.action,
+          targetUserId: tag.targetUserId,
+          studentId: tag.studentId ?? null,
+          subjectId: tag.subjectId ?? null,
+          classId: tag.classId ?? null,
+          examId: tag.examId ?? null,
+          questionNo: tag.questionNo ?? null,
+        },
+        anchor,
+      });
+    }
+    setSelectedMessageId(null);
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -1726,11 +2288,30 @@ export const ChatDock = () => {
       {/* Chat panel (left of list panel) */}
       {activeId && (
         <section
-          className="fixed inset-y-0 right-12 z-50 flex min-h-0 w-[min(100vw-3rem,520px)] flex-col border-l border-line bg-white lg:relative lg:z-auto lg:h-full lg:w-[clamp(430px,38vw,620px)] lg:shrink-0"
+          className="fixed inset-y-0 right-0 z-[60] flex min-h-0 w-full flex-col border-l border-line bg-white lg:relative lg:inset-auto lg:z-auto lg:h-full lg:w-[clamp(430px,38vw,620px)] lg:shrink-0"
+          style={
+            keyboardInset && typeof window !== 'undefined' && window.innerWidth < 1024
+              ? { bottom: keyboardInset }
+              : undefined
+          }
           aria-label="Chat conversation"
         >
-          <header className="flex items-center justify-between gap-2 border-b border-line bg-brand-900 px-3 py-3 text-white">
-            <div className="flex min-w-0 items-center gap-2">
+          <header className="flex items-center justify-between gap-2 border-b border-line bg-brand-900 px-2.5 py-2.5 text-white sm:px-3 sm:py-3">
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  closeSearch();
+                  setManageOpen(false);
+                  setActiveId(null);
+                  setActiveConversation(null);
+                }}
+                aria-label="Back to chats"
+                title="Back to chats"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/80 hover:bg-white/10 hover:text-white lg:hidden"
+              >
+                <ChevronLeft size={19} />
+              </button>
               <MessageAvatar name={listAvatar?.name ?? 'Chat'} img={listAvatar?.img} size={8} />
               <div className="min-w-0">
                 <p className="truncate text-sm font-extrabold">{listTitle}</p>
@@ -1748,7 +2329,7 @@ export const ChatDock = () => {
                 )}
               </div>
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
               {currentConversation && currentConversation.type !== 'DM' && (
                 <button
                   type="button"
@@ -1759,43 +2340,45 @@ export const ChatDock = () => {
                   }}
                   title="Group members"
                   aria-label="Group members"
-                  className="flex h-9 w-9 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
+                  className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white"
                 >
-                  <Users size={16} />
+                  <Users size={17} />
                 </button>
               )}
               <button
                 type="button"
+                onClick={() => void refreshChat()}
+                disabled={refreshing}
+                title="Refresh chat"
+                aria-label="Refresh chat"
+                className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white disabled:opacity-60"
+              >
+                <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
                 onClick={() => {
-                  setSearchOpen((value) => !value);
-                  if (searchOpen) setSearchQuery('');
+                  if (searchOpen) closeSearch();
+                  else setSearchOpen(true);
                 }}
                 title="Search in chat"
                 aria-label="Search in chat"
-                className={`flex h-9 w-9 items-center justify-center rounded-lg hover:bg-white/10 hover:text-white ${
+                className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-white/10 hover:text-white ${
                   searchOpen ? 'bg-white/15 text-white' : 'text-white/70'
                 }`}
               >
-                <Search size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(true)}
-                title="Chat list"
-                aria-label="Open chat list"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white lg:hidden"
-              >
-                <MessageCircle size={16} />
+                <Search size={17} />
               </button>
               <button
                 type="button"
                 onClick={() => {
+                  closeSearch();
                   setManageOpen(false);
                   setActiveId(null);
                   setActiveConversation(null);
                 }}
                 aria-label="Close conversation"
-                className="flex h-9 w-9 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
+                className="hidden h-10 w-10 items-center justify-center rounded-full text-white/70 hover:bg-white/10 hover:text-white lg:flex"
               >
                 <X size={17} />
               </button>
@@ -1804,45 +2387,64 @@ export const ChatDock = () => {
 
           {searchOpen && (
             <div className="shrink-0 border-b border-line bg-cream/70 px-3 py-2">
-              <div className="relative">
-                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
-                <input
-                  value={searchQuery}
-                  onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search messages in this chat…"
-                  autoFocus
-                  className="min-h-9 w-full rounded-full border border-line bg-white pl-8 pr-8 text-xs outline-none focus:border-brand-500"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    aria-label="Clear chat search"
-                    className="absolute right-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:text-ink"
-                  >
-                    <X size={12} />
-                  </button>
-                )}
-              </div>
-              {searchTerm && (
-                <div className="mt-2 max-h-40 space-y-1 overflow-y-auto">
-                  {searchResults.length === 0 ? (
-                    <p className="px-1 py-2 text-[11px] text-muted">No loaded messages match “{searchQuery}”.</p>
-                  ) : (
-                    searchResults.map((result) => (
-                      <button
-                        key={result.id}
-                        type="button"
-                        onClick={() => void jumpToMessage(result.id)}
-                        className="block w-full rounded-lg border border-line bg-white px-2.5 py-1.5 text-left text-[11px] hover:border-brand-400"
-                      >
-                        <span className="font-bold text-ink">{result.sender.name}</span>
-                        <span className="ml-1 text-muted">{timeOf(result.createdAt)}</span>
-                        <span className="mt-0.5 block truncate text-muted">{result.body}</span>
-                      </button>
-                    ))
+              <div className="flex items-center gap-2">
+                <div className="relative min-w-0 flex-1">
+                  <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+                  <input
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        void goToSearchMatch(event.shiftKey ? -1 : 1);
+                      }
+                      if (event.key === 'Escape') {
+                        event.preventDefault();
+                        closeSearch();
+                      }
+                    }}
+                    placeholder="Search in this chat…"
+                    autoFocus
+                    aria-label="Search messages in this chat"
+                    className="min-h-10 w-full rounded-full border border-line bg-white pl-8 pr-8 text-base outline-none focus:border-brand-500 sm:min-h-9 sm:text-xs"
+                  />
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchQuery('')}
+                      aria-label="Clear chat search"
+                      className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:text-ink"
+                    >
+                      <X size={13} />
+                    </button>
                   )}
                 </div>
+                <span className="shrink-0 text-[11px] font-bold tabular-nums text-muted" aria-live="polite">
+                  {searchBusy || searchJumping ? (
+                    <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                  ) : searchTrimmed.length >= 2 ? (
+                    searchMatchIds.length ? (
+                      `${Math.max(searchIndex, 0) + 1}/${searchMatchIds.length}`
+                    ) : (
+                      '0/0'
+                    )
+                  ) : (
+                    ''
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={closeSearch}
+                  aria-label="Close search"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line bg-white text-muted hover:text-ink"
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </div>
+              {searchTrimmed.length >= 2 && !searchBusy && searchMatchIds.length === 0 && (
+                <p className="mt-1.5 px-1 text-[11px] text-muted">
+                  No messages match “{searchTrimmed}”.
+                </p>
               )}
             </div>
           )}
@@ -1864,28 +2466,167 @@ export const ChatDock = () => {
             </button>
           )}
 
-          <div
-            ref={scrollRef}
-            onScroll={(event) => {
-              const node = event.currentTarget;
-              const nearBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 120;
-              nearBottomRef.current = nearBottom;
-              if (nearBottom) {
-                setShowScrollPill(false);
-                setNewBelowCount(0);
-              } else if (node.scrollHeight > node.clientHeight + 200) {
-                setShowScrollPill(true);
-              }
-            }}
-            onPointerDown={(event) => {
-              if (!selectedMessageId) return;
-              const target = event.target as HTMLElement;
-              if (!target.closest('[data-message-actions]') && !target.closest('[data-selected-message]')) {
-                setSelectedMessageId(null);
-              }
-            }}
-            className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-cream/60 px-3 pb-4 pt-9 sm:px-4"
-          >
+          {selectedMessage && !menuState && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.15, ease: 'easeOut' }}
+              className="flex shrink-0 flex-wrap items-center gap-1 border-b border-line bg-white px-2.5 py-1.5"
+              aria-label="Selected message actions"
+            >
+              <div className="flex items-center gap-0.5">
+                {QUICK_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => {
+                      const target = selectedMessage;
+                      setSelectedMessageId(null);
+                      void reactTo(target, emoji);
+                    }}
+                    title={`React ${emoji}`}
+                    aria-label={`React with ${emoji}`}
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-base hover:bg-brand-50"
+                  >
+                    <TwemojiChar emoji={emoji} />
+                  </button>
+                ))}
+              </div>
+              <span className="mx-0.5 hidden h-6 w-px bg-line sm:block" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => startReplyTo(selectedMessage)}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-brand-800 hover:bg-brand-50"
+              >
+                <Reply size={14} aria-hidden="true" /> Reply
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const target = selectedMessage;
+                  setSelectedMessageId(null);
+                  void copyMessage(target);
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-brand-800 hover:bg-brand-50"
+              >
+                {copiedId === selectedMessage.id ? (
+                  <Check size={14} aria-hidden="true" />
+                ) : (
+                  <Copy size={14} aria-hidden="true" />
+                )}
+                Copy
+              </button>
+              <button
+                type="button"
+                onClick={(event) => {
+                  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+                  openMessageMenu(selectedMessage, rect.left, rect.bottom + 6);
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-brand-800 hover:bg-brand-50"
+              >
+                <MoreVertical size={14} aria-hidden="true" /> More
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedMessageId(null)}
+                aria-label="Dismiss message actions"
+                className="ml-auto flex h-10 w-10 items-center justify-center rounded-full text-muted hover:bg-cream hover:text-ink"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </motion.div>
+          )}
+
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {searchOpen && (
+              <div className="pointer-events-none absolute right-3 top-3 z-30 flex justify-end">
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }}
+                  className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full border border-line bg-white/95 p-1 backdrop-blur"
+                >
+                  <button
+                    type="button"
+                    onClick={() => void goToSearchMatch(-1)}
+                    disabled={!searchMatchIds.length || searchBusy || searchJumping}
+                    aria-label="Previous match"
+                    title="Previous match (Shift+Enter)"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-brand-800 hover:bg-brand-50 disabled:opacity-40"
+                  >
+                    <ChevronUp size={17} aria-hidden="true" />
+                  </button>
+                  <span className="min-w-10 px-1 text-center text-[11px] font-extrabold tabular-nums text-muted">
+                    {searchBusy || searchJumping ? (
+                      <Loader2 size={13} className="mx-auto animate-spin" aria-hidden="true" />
+                    ) : searchMatchIds.length ? (
+                      `${Math.max(searchIndex, 0) + 1}/${searchMatchIds.length}`
+                    ) : (
+                      '0/0'
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void goToSearchMatch(1)}
+                    disabled={!searchMatchIds.length || searchBusy || searchJumping}
+                    aria-label="Next match"
+                    title="Next match (Enter)"
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-brand-800 hover:bg-brand-50 disabled:opacity-40"
+                  >
+                    <ChevronDown size={17} aria-hidden="true" />
+                  </button>
+                </motion.div>
+              </div>
+            )}
+
+            <div
+              ref={scrollRef}
+              onScroll={(event) => {
+                const node = event.currentTarget;
+                const nearBottom = node.scrollHeight - node.scrollTop - node.clientHeight < 120;
+                nearBottomRef.current = nearBottom;
+                if (nearBottom) {
+                  setShowScrollPill(false);
+                  setNewBelowCount(0);
+                } else if (node.scrollHeight > node.clientHeight + 200) {
+                  setShowScrollPill(true);
+                }
+              }}
+              onPointerDown={(event) => {
+                if (!selectedMessageId) return;
+                const target = event.target as HTMLElement;
+                if (!target.closest('[data-message-actions]') && !target.closest('[data-selected-message]')) {
+                  setSelectedMessageId(null);
+                }
+              }}
+              className="min-h-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto overscroll-contain bg-cream/60 px-3 pb-4 pt-3 sm:px-4 sm:pt-9"
+            >
+              <motion.div
+                style={{ height: pullY, opacity: pullOpacity }}
+                className="flex items-center justify-center overflow-hidden"
+                aria-live="polite"
+              >
+                <div className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-bold text-brand-800">
+                  {refreshDone ? (
+                    <>
+                      <CheckCircle2 size={14} className="text-emerald-600" aria-hidden="true" />
+                      Chat is up to date
+                    </>
+                  ) : refreshing ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                      Refreshing chat…
+                    </>
+                  ) : (
+                    <>
+                      <motion.span style={{ rotate: pullRotate }} className="inline-flex">
+                        <ArrowDown size={14} aria-hidden="true" />
+                      </motion.span>
+                      {pullReady ? 'Release to refresh' : 'Pull down to refresh'}
+                    </>
+                  )}
+                </div>
+              </motion.div>
             {messagesQuery.isPending ? (
               <div className="space-y-3" aria-label="Loading messages">
                 {[0, 1, 2, 3].map((index) => (
@@ -1962,6 +2703,13 @@ export const ChatDock = () => {
                         new Date(participant.lastReadAt).getTime() >=
                           new Date(message.createdAt).getTime(),
                     );
+                  const isAiMessage =
+                    message.kind === 'AI' ||
+                    Boolean(message.sender.isAiAssistant && message.metadata?.ai);
+                  const searchActiveHere =
+                    searchOpen && searchTrimmed.length >= 2 && activeSearchId === message.id;
+                  const searchQueryForBody =
+                    searchOpen && searchTrimmed.length >= 2 ? searchTrimmed : undefined;
                   return (
                     <Fragment key={message.id}>
                       {showDate && (
@@ -1971,54 +2719,79 @@ export const ChatDock = () => {
                           </span>
                         </div>
                       )}
-                      <motion.div
-                        data-message-id={message.id}
-                        data-selected-message={selected ? 'true' : undefined}
-                        initial={{ opacity: 0, y: 5 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.16, ease: 'easeOut' }}
-                        className={`group relative flex items-end gap-2 ${
+                      <SwipeableRow
+                        enabled={!deleted && !message.localStatus}
+                        onReply={() => startReplyTo(message)}
+                        onSwipeStart={() => {
+                          clearLongPress();
+                          lastTapRef.current = null;
+                          setSelectedMessageId(null);
+                        }}
+                        className={`group relative flex touch-manipulation select-none items-end gap-2 [-webkit-touch-callout:none] sm:select-text ${
                           mine ? 'justify-end' : 'justify-start'
                         }`}
-                        onContextMenu={(event) => {
-                          if (deleted) return;
-                          event.preventDefault();
-                          setSelectedMessageId(message.id);
-                          openMessageMenu(message, event.clientX, event.clientY);
+                        innerProps={{
+                          'data-message-id': message.id,
+                          'data-selected-message': selected ? 'true' : undefined,
+                          onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
+                            if (deleted) return;
+                            event.preventDefault();
+                            if (pointerTypeRef.current !== 'mouse') return;
+                            openMessageMenu(message, event.clientX, event.clientY);
+                          },
+                          onDoubleClick: (event: React.MouseEvent<HTMLDivElement>) => {
+                            if (pointerTypeRef.current !== 'mouse') return;
+                            if (
+                              (event.target as HTMLElement).closest(
+                                'button, a, audio, video, input, textarea',
+                              )
+                            )
+                              return;
+                            if (!deleted && !message.localStatus) void reactTo(message, '❤️');
+                          },
+                          onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
+                            pointerTypeRef.current = event.pointerType || 'mouse';
+                            if (event.pointerType === 'mouse') return;
+                            if (
+                              (event.target as HTMLElement).closest(
+                                'button, a, audio, video, input, textarea',
+                              )
+                            )
+                              return;
+                            startLongPress(message, event.clientX, event.clientY);
+                          },
+                          onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => {
+                            if (event.pointerType === 'mouse' || !pressStartRef.current) return;
+                            moveLongPress(event.clientX, event.clientY);
+                          },
+                          onPointerUp: (event: React.PointerEvent<HTMLDivElement>) => {
+                            if (event.pointerType === 'mouse') return;
+                            const interactive = (event.target as HTMLElement).closest(
+                              'button, a, audio, video, input, textarea',
+                            );
+                            const wasTap =
+                              pressStartRef.current !== null &&
+                              !longPressFiredRef.current &&
+                              !pressMovedRef.current;
+                            clearLongPress();
+                            if (!wasTap || interactive || deleted || message.localStatus) {
+                              lastTapRef.current = null;
+                              return;
+                            }
+                            const now = Date.now();
+                            const previous = lastTapRef.current;
+                            if (previous && previous.id === message.id && now - previous.at < 350) {
+                              lastTapRef.current = null;
+                              void reactTo(message, '❤️');
+                            } else {
+                              lastTapRef.current = { id: message.id, at: now };
+                            }
+                          },
+                          onPointerCancel: () => {
+                            clearLongPress();
+                            pressMovedRef.current = true;
+                          },
                         }}
-                        onDoubleClick={(event) => {
-                          if ((event.target as HTMLElement).closest('button, a, audio, input, textarea')) return;
-                          if (!deleted && !message.localStatus) void reactTo(message, '❤️');
-                        }}
-                        onTouchStart={(event) => {
-                          if (event.touches.length !== 1) return;
-                          const touch = event.touches[0];
-                          startLongPress(message, touch.clientX, touch.clientY);
-                        }}
-                        onTouchMove={(event) => {
-                          const touch = event.touches[0];
-                          if (touch) moveLongPress(touch.clientX, touch.clientY);
-                        }}
-                        onTouchEnd={(event) => {
-                          const interactive = (event.target as HTMLElement).closest(
-                            'button, a, audio, input, textarea',
-                          );
-                          const wasTap = !longPressFiredRef.current && !pressMovedRef.current;
-                          clearLongPress();
-                          if (!wasTap || interactive || deleted || message.localStatus) {
-                            lastTapRef.current = null;
-                            return;
-                          }
-                          const now = Date.now();
-                          const previous = lastTapRef.current;
-                          if (previous && previous.id === message.id && now - previous.at < 330) {
-                            lastTapRef.current = null;
-                            void reactTo(message, '❤️');
-                          } else {
-                            lastTapRef.current = { id: message.id, at: now };
-                          }
-                        }}
-                        onTouchCancel={() => clearLongPress()}
                       >
                       {!mine && !groupedWithPrev &&
                         (message.sender.isAiAssistant ? (
@@ -2116,14 +2889,28 @@ export const ChatDock = () => {
                             <ChatPollCard pollId={String(message.metadata.pollId)} />
                           ) : message.kind === 'QUIZ' && !deleted && message.metadata?.quizId ? (
                             <ChatQuizCard quizId={String(message.metadata.quizId)} />
-                          ) : message.kind === 'AI' || (message.sender.isAiAssistant && message.metadata?.ai) ? (
-                            <ChatAiMessage body={message.body} metadata={message.metadata} />
+                          ) : isAiMessage ? (
+                            <ChatAiMessage
+                              body={message.body}
+                              metadata={message.metadata}
+                              searchQuery={searchQueryForBody}
+                              searchActive={searchActiveHere}
+                            />
                           ) : message.kind === 'STICKER' ? (
                             <div className="text-center text-2xl leading-none">
                               <TwemojiText text={message.body} />
                             </div>
                           ) : (
-                            <ChatMessageBody message={message} mine={mine} />
+                            <ChatMessageBody
+                              message={message}
+                              mine={mine}
+                              searchQuery={searchQueryForBody}
+                              searchActive={searchActiveHere}
+                            />
+                          )}
+
+                          {!deleted && editingId !== message.id && message.kind === 'TEXT' && !isAiMessage && (
+                            <MessageLinkPreview message={message} mine={mine} />
                           )}
 
                           {!deleted && editingId !== message.id && (message.tags?.length ?? 0) > 0 && (
@@ -2135,6 +2922,9 @@ export const ChatDock = () => {
                                   currentUserId={user?.id}
                                   opening={openingTagId === tag.id}
                                   onOpen={(selected) => void openTag(selected as ChatTag, message.id)}
+                                  onPreview={(previewTag, anchor) =>
+                                    openTagPreview(previewTag as ChatTag, anchor)
+                                  }
                                 />
                               ))}
                             </div>
@@ -2266,7 +3056,7 @@ export const ChatDock = () => {
                                   key={emoji}
                                   type="button"
                                   onClick={() => void reactTo(message, emoji)}
-                                  className={`rounded-full px-1.5 py-0.5 text-[11px] ${
+                                  className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2 py-1 text-[11px] ${
                                     mine ? 'bg-white/15 text-white' : 'border border-line bg-cream text-ink'
                                   }`}
                                 >
@@ -2305,19 +3095,18 @@ export const ChatDock = () => {
                             {mine && !deleted && !message.localStatus && (
                               <span>{allRead ? '✓✓ Read' : '✓ Sent'}</span>
                             )}
-                            {!deleted && (
+                            {!deleted && !message.localStatus && (
                               <button
                                 type="button"
                                 aria-label="Message actions"
                                 onClick={(event) => {
                                   event.stopPropagation();
                                   const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-                                  setSelectedMessageId(message.id);
-                                  openMessageMenu(message, rect.left - 150, rect.bottom + 4);
+                                  openMessageMenu(message, rect.left - 170, rect.bottom + 4);
                                 }}
-                                className="flex h-5 w-5 items-center justify-center rounded text-muted hover:bg-white/40 sm:hidden"
+                                className="flex h-9 w-9 -m-1.5 items-center justify-center rounded-full text-muted hover:bg-white/40 sm:hidden"
                               >
-                                <MoreVertical size={11} aria-hidden="true" />
+                                <MoreVertical size={15} aria-hidden="true" />
                               </button>
                             )}
                           </div>
@@ -2326,11 +3115,9 @@ export const ChatDock = () => {
                         {!deleted && !message.localStatus && (
                           <div
                             data-message-actions
-                            className={`absolute z-30 flex origin-bottom items-center gap-0.5 rounded-full border border-line bg-white p-0.5 transition-all duration-150 focus-within:pointer-events-auto focus-within:scale-100 focus-within:opacity-100 group-hover:pointer-events-auto group-hover:scale-100 group-hover:opacity-100 ${
-                              selectedMessageId === message.id
-                                ? 'pointer-events-auto scale-100 opacity-100'
-                                : 'pointer-events-none scale-95 opacity-0'
-                            } ${mine ? 'right-0 -top-8' : 'left-0 -top-8'}`}
+                            className={`absolute z-30 hidden origin-bottom items-center gap-0.5 rounded-full border border-line bg-white p-0.5 opacity-0 transition-all duration-150 focus-within:pointer-events-auto focus-within:scale-100 focus-within:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:scale-100 [@media(hover:hover)]:flex [@media(hover:hover)]:group-hover:opacity-100 ${
+                              mine ? 'right-0 -top-8' : 'left-0 -top-8'
+                            }`}
                           >
                             {QUICK_REACTIONS.map((emoji) => (
                               <button
@@ -2349,10 +3136,7 @@ export const ChatDock = () => {
                             <span className="mx-0.5 h-4 w-px bg-line" aria-hidden="true" />
                             <button
                               type="button"
-                              onClick={() => {
-                                setReplyingTo(message);
-                                inputRef.current?.focus();
-                              }}
+                              onClick={() => startReplyTo(message)}
                               title="Reply"
                               aria-label="Reply"
                               className="flex h-7 w-7 items-center justify-center rounded-full text-muted hover:bg-brand-50 hover:text-brand-700"
@@ -2383,33 +3167,36 @@ export const ChatDock = () => {
                           </div>
                         )}
                       </div>
-                    </motion.div>
+                      </SwipeableRow>
                     </Fragment>
                   );
                 })}
               </>
             )}
-            {typingText && (
-              <div className="flex items-center gap-2 px-1 pt-1" aria-live="polite">
-                <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-muted">
-                  <TypingDots className="text-brand-500" />
-                  <span>{typingText}</span>
-                </span>
-              </div>
+              {typingText && (
+                <div className="flex items-center gap-2 px-1 pt-1" aria-live="polite">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1.5 text-[11px] font-semibold text-muted">
+                    <TypingDots className="text-brand-500" />
+                    <span>{typingText}</span>
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {showScrollPill && (
+              <button
+                type="button"
+                onClick={() => scrollToBottom()}
+                className="absolute bottom-3 right-1/2 z-30 inline-flex translate-x-1/2 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-[11px] font-bold text-brand-800 hover:border-brand-400"
+                aria-label="Scroll to latest messages"
+              >
+                <ArrowDown size={13} aria-hidden="true" />
+                {newBelowCount > 0
+                  ? `${newBelowCount} new message${newBelowCount === 1 ? '' : 's'}`
+                  : 'Latest'}
+              </button>
             )}
           </div>
-
-          {showScrollPill && (
-            <button
-              type="button"
-              onClick={() => scrollToBottom()}
-              className="absolute bottom-28 right-4 z-30 inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-2 text-[11px] font-bold text-brand-800 hover:border-brand-400"
-              aria-label="Scroll to latest messages"
-            >
-              <ArrowDown size={13} aria-hidden="true" />
-              {newBelowCount > 0 ? `${newBelowCount} new message${newBelowCount === 1 ? '' : 's'}` : 'Latest'}
-            </button>
-          )}
 
           {error && (
             <p role="alert" className="border-t border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
@@ -2419,6 +3206,7 @@ export const ChatDock = () => {
 
           {canPost ? (
             <form
+              ref={composerRef}
               onSubmit={(event) => {
                 event.preventDefault();
                 void sendMessage();
@@ -2428,7 +3216,7 @@ export const ChatDock = () => {
                 event.preventDefault();
                 addUploadFiles(Array.from(event.dataTransfer.files ?? []));
               }}
-              className="relative shrink-0 border-t border-line bg-white px-3 pb-3 pt-2"
+              className="relative shrink-0 border-t border-line bg-white px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2"
             >
               {replyingTo && (
                 <div className="mb-2 flex items-center gap-2 rounded-2xl border border-line border-l-2 border-l-brand-500 bg-cream px-2.5 py-2 text-xs">
@@ -2507,6 +3295,50 @@ export const ChatDock = () => {
                       onRemove={removeUploadJob}
                     />
                   ))}
+                </div>
+              )}
+
+              {(showComposerLinkPreview || draftTags.length > 0 || draftTagsBusy) && (
+                <div
+                  className="mb-2 max-h-[min(44vh,320px)] space-y-2 overflow-y-auto rounded-2xl border border-line bg-cream/40 p-2"
+                  aria-label="Message preview before sending"
+                >
+                  {showComposerLinkPreview &&
+                    (linkPreviewQuery.data ? (
+                      <LinkPreviewCard
+                        preview={linkPreviewQuery.data}
+                        onDismiss={() => setDismissedLink(draftLink)}
+                      />
+                    ) : linkPreviewQuery.isError ? (
+                      <button
+                        type="button"
+                        onClick={() => setDismissedLink(draftLink)}
+                        className="flex w-full items-center justify-between gap-2 rounded-2xl border border-line bg-white px-3 py-2 text-left text-[11px] text-muted hover:text-ink"
+                      >
+                        <span className="truncate">Could not load a preview for {draftLink}</span>
+                        <X size={13} className="shrink-0" aria-hidden="true" />
+                      </button>
+                    ) : (
+                      <LinkPreviewSkeleton onDismiss={() => setDismissedLink(draftLink)} />
+                    ))}
+                  {draftTags.map((tag) => (
+                    <ChatActionTagCard
+                      key={tag.id}
+                      tag={tag as ActionTag}
+                      currentUserId={user?.id}
+                      previewMode
+                      onOpen={() => undefined}
+                      onPreview={(previewTag, anchor) =>
+                        openTagPreview(previewTag as ChatTag, anchor)
+                      }
+                    />
+                  ))}
+                  {draftTagsBusy && draftTags.length === 0 && (
+                    <div className="flex items-center gap-2 px-1 py-0.5 text-[11px] font-semibold text-muted">
+                      <Loader2 size={12} className="animate-spin" aria-hidden="true" /> Resolving
+                      action tag…
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -2680,9 +3512,14 @@ export const ChatDock = () => {
                       setInput('');
                     }
                   }}
+                  onFocus={() => {
+                    window.setTimeout(() => {
+                      composerRef.current?.scrollIntoView({ block: 'end' });
+                    }, 220);
+                  }}
                   rows={1}
                   placeholder="Message… use @ to mention, / for commands"
-                  className="max-h-28 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-sm outline-none placeholder:text-muted/70"
+                  className="max-h-28 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-base outline-none placeholder:text-muted/70 sm:text-sm"
                 />
                 <motion.button
                   type="submit"
@@ -2713,7 +3550,7 @@ export const ChatDock = () => {
       {/* Chat list / member list panel */}
       {panelVisible && (
         <section
-          className={`fixed inset-y-0 right-12 z-40 flex min-h-0 w-[min(100vw-3rem,420px)] flex-col border-l border-line bg-white lg:static lg:z-auto lg:h-full lg:w-[340px] 2xl:w-[300px] lg:shrink-0 ${
+          className={`fixed inset-y-0 right-0 z-[55] flex min-h-0 w-full flex-col border-l border-line bg-white lg:static lg:inset-auto lg:z-auto lg:h-full lg:w-[340px] 2xl:w-[300px] lg:shrink-0 ${
             activeId ? 'hidden 2xl:flex' : 'flex'
           }`}
           aria-label="Chats and members"
@@ -2731,10 +3568,11 @@ export const ChatDock = () => {
               <button
                 type="button"
                 onClick={() => setPanelCollapsed(true)}
-                title="Collapse panel"
-                className="flex h-9 w-9 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50"
+                title="Close chat list"
+                aria-label="Close chat list"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-line text-brand-800 hover:bg-brand-50"
               >
-                <ChevronRight size={16} />
+                <ChevronRight size={17} />
               </button>
             </div>
           </header>
@@ -2890,7 +3728,7 @@ export const ChatDock = () => {
                     value={memberSearch}
                     onChange={(event) => setMemberSearch(event.target.value)}
                     placeholder="Search members by name or role…"
-                    className="min-h-10 w-full rounded border border-line bg-white pl-8 pr-2 text-sm outline-none focus:border-brand-500"
+                    className="min-h-11 w-full rounded-full border border-line bg-white pl-8 pr-3 text-base outline-none focus:border-brand-500 sm:min-h-10 sm:text-sm"
                   />
                 </label>
               </div>
@@ -3140,7 +3978,7 @@ export const ChatDock = () => {
                     value={manageSearch}
                     onChange={(event) => setManageSearch(event.target.value)}
                     placeholder="Search members to add…"
-                    className="min-h-10 w-full rounded border border-line pl-8 pr-3 text-sm outline-none focus:border-brand-500"
+                    className="min-h-11 w-full rounded-full border border-line pl-8 pr-3 text-base outline-none focus:border-brand-500 sm:min-h-10 sm:text-sm"
                   />
                 </label>
                 <ul className="mt-2 max-h-52 divide-y divide-line overflow-y-auto rounded border border-line">
@@ -3300,7 +4138,7 @@ export const ChatDock = () => {
                     value={groupMemberSearch}
                     onChange={(event) => setGroupMemberSearch(event.target.value)}
                     placeholder="Search members by name or role…"
-                    className="min-h-10 w-full rounded border border-line pl-8 pr-3 text-sm outline-none focus:border-brand-500"
+                    className="min-h-11 w-full rounded-full border border-line pl-8 pr-3 text-base outline-none focus:border-brand-500 sm:min-h-10 sm:text-sm"
                   />
                 </label>
                 <ul className="mt-2 max-h-56 divide-y divide-line overflow-y-auto rounded border border-line">
@@ -3376,26 +4214,71 @@ export const ChatDock = () => {
         const canOpen = Boolean(firstAttachment || firstTag);
         const canForward = !['POLL', 'QUIZ', 'STICKER'].includes(message.kind);
         const menuButton =
-          'flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-ink hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40';
+          'flex min-h-10 w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-bold text-ink hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-40';
         return (
           <div
             className="fixed inset-0 z-[130]"
-            onClick={() => setMenuState(null)}
+            onClick={() => {
+              setMenuState(null);
+              setSelectedMessageId(null);
+            }}
             onContextMenu={(event) => {
               event.preventDefault();
               setMenuState(null);
+              setSelectedMessageId(null);
             }}
           >
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: -4 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               transition={{ duration: 0.14, ease: 'easeOut' }}
-              className="absolute w-52 origin-top-left rounded-2xl border border-line bg-white p-1.5"
+              className="absolute max-h-[min(76vh,480px)] w-[220px] origin-top-left overflow-y-auto overscroll-contain rounded-2xl border border-line bg-white p-1.5"
               style={{ left: menuState.x, top: menuState.y }}
               onClick={(event) => event.stopPropagation()}
               role="menu"
               aria-label="Message actions"
             >
+              <div className="flex items-center justify-between gap-0.5 px-0.5 pb-1" role="group" aria-label="Quick reactions">
+                {QUICK_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => {
+                      setMenuState(null);
+                      void reactTo(message, emoji);
+                    }}
+                    title={`React ${emoji}`}
+                    aria-label={`React with ${emoji}`}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-base hover:bg-brand-50"
+                  >
+                    <TwemojiChar emoji={emoji} />
+                  </button>
+                ))}
+              </div>
+              <div className="my-0.5 border-t border-line" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuState(null);
+                  startReplyTo(message);
+                }}
+                className={menuButton}
+              >
+                <Reply size={14} aria-hidden="true" /> Reply
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuState(null);
+                  void copyMessage(message);
+                }}
+                className={menuButton}
+              >
+                <Copy size={14} aria-hidden="true" /> Copy text
+              </button>
+              <div className="my-0.5 border-t border-line" />
               <button
                 type="button"
                 role="menuitem"
@@ -3624,13 +4507,20 @@ export const ChatDock = () => {
         }))}
         onClose={() => setTagOpen(false)}
         onInsert={(tagText) => {
-          setInput((prev) => `${prev}${prev && !/\s$/.test(prev) ? ' ' : ''}${tagText} `);
+          const next = `${input}${input && !/\s$/.test(input) ? ' ' : ''}${tagText} `;
+          onInputChange(next);
           window.setTimeout(() => inputRef.current?.focus(), 0);
         }}
       />
       <AttachmentPreviewDialog
         attachment={previewAttachment}
         onClose={() => setPreviewAttachment(null)}
+      />
+      <TagPreviewOverlay
+        target={tagPreview?.target ?? null}
+        anchor={tagPreview?.anchor ?? null}
+        conversationId={activeId ?? ''}
+        onClose={() => setTagPreview(null)}
       />
     </MotionConfig>
   );

@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'motion/react';
 import { Bot, Check, CheckCircle2, Circle, Copy } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
+import { highlightReactChildren } from './richText';
 
 interface AiMeta {
   kind?: string;
@@ -37,10 +38,40 @@ const initials = (name: string) =>
 export const ChatAiMessage = ({
   body,
   metadata,
+  searchQuery,
+  searchActive,
 }: {
   body: string;
   metadata?: Record<string, any> | null;
+  searchQuery?: string;
+  searchActive?: boolean;
 }) => {
+  const markdownComponents = useMemo(() => {
+    const query = searchQuery?.trim();
+    if (!query) return undefined;
+    const wrap =
+      (Tag: any) =>
+      function HighlightedMarkdownNode({ node: _node, ...props }: any) {
+        return (
+          <Tag {...props}>
+            {highlightReactChildren(props.children, query, searchActive)}
+          </Tag>
+        );
+      };
+    return {
+      p: wrap('p'),
+      li: wrap('li'),
+      strong: wrap('strong'),
+      em: wrap('em'),
+      h1: wrap('h1'),
+      h2: wrap('h2'),
+      h3: wrap('h3'),
+      h4: wrap('h4'),
+      blockquote: wrap('blockquote'),
+      td: wrap('td'),
+      th: wrap('th'),
+    };
+  }, [searchQuery, searchActive]);
   const ai = (metadata?.ai ?? {}) as AiMeta;
   const progress = Array.isArray(ai.progress) ? ai.progress : [];
   const stats = Array.isArray(ai.stats) ? ai.stats : [];
@@ -97,7 +128,11 @@ export const ChatAiMessage = ({
       )}
 
       <div className="chat-ai-markdown space-y-1.5 text-xs leading-relaxed text-ink [&_li]:ml-4 [&_li]:list-disc [&_p]:my-1 [&_strong]:font-extrabold [&_ul]:my-1 [&_ul]:space-y-1">
-        <ReactMarkdown remarkPlugins={[remarkGfm]} rehypePlugins={[rehypeSanitize]}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          rehypePlugins={[rehypeSanitize]}
+          components={markdownComponents}
+        >
           {body || ''}
         </ReactMarkdown>
       </div>

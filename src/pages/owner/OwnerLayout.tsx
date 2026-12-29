@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { DashboardPageSkeleton as OwnerPageSkeleton } from '@/components/ui/Skeletons';
 import {
   Bell,
   KeyRound,
@@ -201,7 +202,9 @@ export const OwnerLayout = () => {
 
         <main className="px-4 py-6 sm:px-6 sm:py-8">
           <div className="mx-auto max-w-7xl">
-            <Outlet />
+            <Suspense fallback={<OwnerPageSkeleton />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>
