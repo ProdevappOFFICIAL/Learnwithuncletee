@@ -3,6 +3,7 @@ import { ROUTES } from '@/routes/paths';
 import { useAuth, useResource } from '@/context/AuthContext';
 import { BannerCard, Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader, Pill, StatTile } from '@/components/dashboard/DashboardUI';
 import { activeConduct, useMyConduct } from './StudentConductPage';
+import { StudentDetailedDashboard } from './StudentDetailedDashboard';
 import { admissionNumberOnly } from '@/lib/student';
 import { ShieldAlert } from 'lucide-react';
 
@@ -56,6 +57,8 @@ export const StudentDashboardPage = () => {
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {data.stats.map((s) => <StatTile key={s.id} label={s.label} value={s.value} hint={s.hint} />)}
           </div>
+
+          <StudentDetailedDashboard />
 
           {/* Conduct strip — access decision: pupils always keep Results /
               Assignments / Virtual Class open; active actions only show here

@@ -615,12 +615,6 @@ export const AdminDetailedDashboard = () => {
               hint: `${data.academics.remarksWritten} remarks · ${data.academics.commentsWritten} principal comments written`,
             },
             {
-              label: 'Result notification window',
-              value: data.academics.resultNotification?.status ?? '—',
-              hint: data.academics.resultNotification?.message,
-              tone: data.academics.resultNotification?.available ? 'text-emerald-700' : 'text-amber-700',
-            },
-            {
               label: 'Online / offline results',
               value: `${data.academics.onlineResults} / ${data.academics.offlineResults}`,
               hint: `Avg online ${data.performance.examAverages.online ?? '—'}% · offline ${data.performance.examAverages.offline ?? '—'}%`,
@@ -687,11 +681,6 @@ export const AdminDetailedDashboard = () => {
               value: data.communication.ticker.enabled ? 'Visible' : 'Hidden',
               hint: `${data.communication.ticker.messages} message(s)`,
               tone: data.communication.ticker.enabled ? 'text-emerald-700' : 'text-muted',
-            },
-            {
-              label: 'Result notification',
-              value: data.academics.resultNotification?.available ? 'Open' : data.academics.resultNotification?.status ?? '—',
-              tone: data.academics.resultNotification?.available ? 'text-emerald-700' : 'text-amber-700',
             },
             {
               label: 'UncleTeepedia competitions',

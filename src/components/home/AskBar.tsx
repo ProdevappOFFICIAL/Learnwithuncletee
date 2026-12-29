@@ -8,7 +8,7 @@ const QUICK_QUESTIONS = [
   'How do I apply for admission?',
   'What are the school fees?',
   'Book a call with the school',
-  'How do I create a student account?',
+  'How do I contact the school secretary?',
 ];
 
 /**

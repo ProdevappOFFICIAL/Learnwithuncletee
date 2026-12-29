@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Eye, EyeOff, Pencil, Plus, UserCheck } from 'lucide-react';
+import { Pencil, Plus, UserCheck } from 'lucide-react';
 import {
   Card,
   CardHead,
@@ -11,10 +11,8 @@ import {
   Pill,
 } from '@/components/dashboard/DashboardUI';
 import { useResource } from '@/context/AuthContext';
-import { apiGet, apiPost, apiPut } from '@/lib/api';
-import { ACADEMIC_TERMS, useAcademicSettings } from '@/lib/academic';
+import { apiGet, apiPost } from '@/lib/api';
 import {
-  sessionOptions,
   type ClassItem,
   type ExamItem,
   type StaffRow,
@@ -56,18 +54,6 @@ interface ClassSetup {
   className: string;
   subjects: SubjectItem[];
   exam: (ExamItem & { exam_type?: string | null }) | null;
-}
-
-interface ResultNotificationSetting {
-  session: string;
-  term: string;
-  disabled: boolean;
-  available: boolean;
-  status: 'AVAILABLE' | 'DISABLED' | 'NOT_STARTED' | 'CLOSED';
-  message: string;
-  termStart: string;
-  termEnd: string;
-  visibleUntil: string;
 }
 
 const selectClass =
@@ -115,67 +101,13 @@ export const AdminResultsNotificationPage = () => {
   const [selectedSubjects, setSelectedSubjects] = useState<Record<string, string[]>>({});
   const [filterClassId, setFilterClassId] = useState('');
   const [editingTeacherId, setEditingTeacherId] = useState('');
-  const [visibilitySession, setVisibilitySession] = useState('');
-  const [visibilityTerm, setVisibilityTerm] = useState('');
-  const [disabled, setDisabled] = useState(false);
-  const [visibilityBusy, setVisibilityBusy] = useState(false);
   const [notice, setNotice] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const academic = useAcademicSettings();
-  const effectiveVisibilitySession = visibilitySession || academic.data?.data.session || '';
-  const effectiveVisibilityTerm = visibilityTerm || academic.data?.data.term || '';
-  const sessionChoices = academic.data?.data.sessionOptions ?? sessionOptions();
 
   const teachersRes = useResource<StaffRow[]>('/staff', { limit: 200 });
   const classesRes = useResource<ClassItem[]>('/classes', { limit: 200 });
   const assignmentsRes = useResource<ScoreAssignmentItem[]>('/report-cards/score-assignments');
-  const visibilityRes = useResource<ResultNotificationSetting>('/settings/result-notification', {
-    session: effectiveVisibilitySession || undefined,
-    term: effectiveVisibilityTerm || undefined,
-  });
   const aliasesRes = useResource<SubjectAliasMap>('/settings/subject-aliases');
-
-  useEffect(() => {
-    setDisabled(Boolean(visibilityRes.data?.disabled));
-  }, [visibilityRes.data]);
-
-  const visibilityStatus = visibilityRes.data?.status ?? 'AVAILABLE';
-  const visibilityTone =
-    visibilityStatus === 'AVAILABLE'
-      ? 'emerald'
-      : visibilityStatus === 'DISABLED'
-        ? 'rose'
-        : visibilityStatus === 'NOT_STARTED'
-          ? 'amber'
-          : 'ink';
-
-  const saveVisibility = async () => {
-    if (!effectiveVisibilitySession || !effectiveVisibilityTerm) {
-      setNotice({ text: 'Choose a session and term first.', tone: 'error' });
-      return;
-    }
-    setVisibilityBusy(true);
-    setNotice(null);
-    try {
-      await apiPut<ResultNotificationSetting>('/settings/result-notification', {
-        session: effectiveVisibilitySession,
-        term: effectiveVisibilityTerm,
-        disabled,
-      });
-      visibilityRes.reload();
-      setNotice({
-        text: disabled
-          ? `Result notification disabled for ${effectiveVisibilitySession} · ${effectiveVisibilityTerm}. Pupils will see “Result is being worked on”.`
-          : `Result notification enabled for ${effectiveVisibilitySession} · ${effectiveVisibilityTerm}. It closes automatically at the end of the term.`,
-        tone: 'ok',
-      });
-    } catch (error: any) {
-      setNotice({ text: error?.message ?? 'Could not save the visibility setting.', tone: 'error' });
-    } finally {
-      setVisibilityBusy(false);
-    }
-  };
 
   const teachers = useMemo(
     () => (teachersRes.data ?? []).filter((row) => row.role === 'TEACHER'),
@@ -417,108 +349,6 @@ export const AdminResultsNotificationPage = () => {
           {notice.text}
         </p>
       )}
-
-      <Card>
-        <CardHead
-          title="Student visibility"
-          sub="Turn the result notification on or off for a session and term. It also closes automatically at the end of that term."
-        />
-        <div className="space-y-4 px-5 py-5">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <label className="block text-sm font-semibold">
-              Session
-              <select
-                value={effectiveVisibilitySession}
-                onChange={(event) => {
-                  setVisibilitySession(event.target.value);
-                  setDisabled(false);
-                }}
-                className={`${selectClass} mt-2`}
-              >
-                {!sessionChoices.length && <option value="">Loading sessions…</option>}
-                {sessionChoices.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block text-sm font-semibold">
-              Term
-              <select
-                value={effectiveVisibilityTerm}
-                onChange={(event) => {
-                  setVisibilityTerm(event.target.value);
-                  setDisabled(false);
-                }}
-                className={`${selectClass} mt-2`}
-              >
-                {ACADEMIC_TERMS.map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="flex items-end">
-              <Pill tone={visibilityTone}>{visibilityStatus.replace('_', ' ')}</Pill>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-start justify-between gap-3 rounded border border-line bg-cream px-3 py-3">
-            <div className="flex items-start gap-3">
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded bg-white text-brand-700">
-                {disabled ? <EyeOff size={17} aria-hidden="true" /> : <Eye size={17} aria-hidden="true" />}
-              </span>
-              <div>
-                <p className="text-sm font-bold text-ink">
-                  {disabled
-                    ? 'Disabled — pupils see “Result is being worked on”'
-                    : 'Enabled — pupils can view the published sheet'}
-                </p>
-                <p className="mt-1 text-xs text-muted">
-                  {visibilityRes.loading
-                    ? 'Loading the visibility window…'
-                    : visibilityRes.data
-                      ? `Pupils can view from ${visibilityRes.data.termStart} until ${visibilityRes.data.termEnd}. After that the page closes automatically.`
-                      : 'The visibility window follows the term dates in Settings.'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={disabled}
-              aria-label="Disable result notification for this session and term"
-              onClick={() => setDisabled((value) => !value)}
-              className={`inline-flex h-7 w-12 shrink-0 items-center rounded-full px-1 transition-colors ${
-                disabled ? 'bg-rose-500' : 'bg-brand-500'
-              }`}
-            >
-              <span
-                className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${
-                  disabled ? 'translate-x-5' : ''
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-muted">
-              Disabling only affects pupils. Staff can still preview and edit the sheet. For other
-              sessions the standard school calendar supplies the term end date.
-            </p>
-            <button
-              type="button"
-              onClick={() => void saveVisibility()}
-              disabled={visibilityBusy || !effectiveVisibilitySession || !effectiveVisibilityTerm}
-              className="inline-flex min-h-11 items-center rounded bg-brand-900 px-5 text-sm font-bold text-white hover:bg-brand-700 disabled:opacity-50"
-            >
-              {visibilityBusy ? 'Saving…' : 'Save visibility'}
-            </button>
-          </div>
-        </div>
-      </Card>
 
       <Card>
         <CardHead

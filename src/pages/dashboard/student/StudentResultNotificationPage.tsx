@@ -18,18 +18,6 @@ import { downloadNodeAsPng } from '@/lib/studentIdCard';
 import ReportCard, { type ReportSubject } from '@/components/ui/ReportCard';
 import type { GeneratedReportCard } from '@/pages/dashboard/admin/result-generator/types';
 
-interface ResultNotificationAvailability {
-  session: string;
-  term: string;
-  disabled: boolean;
-  available: boolean;
-  status: 'AVAILABLE' | 'DISABLED' | 'NOT_STARTED' | 'CLOSED';
-  message: string;
-  termStart: string;
-  termEnd: string;
-  visibleUntil: string;
-}
-
 interface AttemptRow {
   id: string;
   overallScore: number;
@@ -52,8 +40,6 @@ export const StudentResultNotificationPage = () => {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [blocked, setBlocked] = useState<ResultNotificationAvailability | null>(null);
-  const [availability, setAvailability] = useState<ResultNotificationAvailability | null>(null);
   const [onlineAttempts, setOnlineAttempts] = useState<AttemptRow[]>([]);
   const [offlineAttempts, setOfflineAttempts] = useState<AttemptRow[]>([]);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -90,25 +76,14 @@ export const StudentResultNotificationPage = () => {
     setLoading(true);
     setError(null);
     setNotice(null);
-    setBlocked(null);
-    setAvailability(null);
     setCard(null);
     setFetchedPeriod(null);
     setOnlineAttempts([]);
     setOfflineAttempts([]);
     try {
-      const availabilityResponse = await apiGet<ResultNotificationAvailability>(
-        '/settings/result-notification/availability',
-        { session: effectiveSession, term: effectiveTerm },
-      );
-      setAvailability(availabilityResponse.data);
-      if (!availabilityResponse.data.available) {
-        setBlocked(availabilityResponse.data);
-        return;
-      }
       // Full result = the published report sheet plus both exam-attempt stores
       // for the same session and term. The list endpoints force-scope pupils
-      // to their own rows on the server.
+      // to their own rows on the server. Results are always available.
       const [response, online, offline] = await Promise.all([
         apiGet<GeneratedReportCard | null>(`/report-cards/student/${user.id}`, {
           session: effectiveSession,
@@ -228,23 +203,7 @@ export const StudentResultNotificationPage = () => {
         )}
       </Card>
 
-      {blocked ? (
-        <Card>
-          <div className="px-5 py-8 text-center">
-            <p className="font-display text-xl font-extrabold text-ink">
-              {blocked.status === 'DISABLED'
-                ? 'Result is being worked on'
-                : blocked.status === 'NOT_STARTED'
-                  ? 'Result notification not open yet'
-                  : 'Result notification closed'}
-            </p>
-            <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-muted">{blocked.message}</p>
-            <p className="mt-2 text-xs text-muted">
-              Visibility window: {blocked.termStart} to {blocked.termEnd}
-            </p>
-          </div>
-        </Card>
-      ) : loading ? (
+      {loading ? (
         <LoadingSkeleton rows={8} />
       ) : card && fetchedPeriod ? (
         <>
@@ -255,7 +214,6 @@ export const StudentResultNotificationPage = () => {
               </p>
               <p className="mt-1 text-sm text-muted">
                 {fetchedPeriod.session} · {fetchedPeriod.term}
-                {availability ? ` · visible until ${availability.termEnd}` : ''}
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -320,7 +278,7 @@ export const StudentResultNotificationPage = () => {
         </Card>
       ) : null}
 
-      {fetchedPeriod && !loading && !blocked && (onlineAttempts.length > 0 || offlineAttempts.length > 0) && (
+      {fetchedPeriod && !loading && (onlineAttempts.length > 0 || offlineAttempts.length > 0) && (
         <Card className="print:hidden">
           <CardHead
             title={`Exam attempts — ${fetchedPeriod.session} · ${fetchedPeriod.term}`}

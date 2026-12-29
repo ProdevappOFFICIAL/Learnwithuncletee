@@ -10,7 +10,7 @@ import { useResource } from '@/context/AuthContext';
 import { useAcademicSettings, ACADEMIC_TERMS } from '@/lib/academic';
 import { sessionOptions } from '@/data/dashboard';
 import type { ClassItem } from '@/data/dashboard';
-import { Camera, Clock, CheckCircle2, XCircle, Eye } from 'lucide-react';
+import { Camera, Clock, CheckCircle2, XCircle, Eye, X } from 'lucide-react';
 
 interface SessionRow {
   id: string;
@@ -63,11 +63,26 @@ export const AdminSessionOnline = () => {
   const academic = useAcademicSettings();
   const [session, setSession] = useState('');
   const [term, setTerm] = useState('');
+  const [photoView, setPhotoView] = useState<{
+    url: string;
+    pupil: string;
+    exam: string;
+    capturedAt?: string | null;
+  } | null>(null);
   const sessionChoices = academic.data?.data.sessionOptions ?? sessionOptions();
   useEffect(() => {
     if (!session && academic.data?.data.session) setSession(academic.data.data.session);
     if (!term && academic.data?.data.term) setTerm(academic.data.data.term);
   }, [session, term, academic.data]);
+
+  useEffect(() => {
+    if (!photoView) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPhotoView(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [photoView]);
 
   const sessions = usePagedList<SessionRow>(
     ['online-sessions', query, classFilter, session, term],
@@ -179,7 +194,14 @@ export const AdminSessionOnline = () => {
                         {r.proctorPhotoUrl ? (
                           <button
                             type="button"
-                            onClick={() => window.open(r.proctorPhotoUrl as string, '_blank', 'noopener')}
+                            onClick={() =>
+                              setPhotoView({
+                                url: r.proctorPhotoUrl as string,
+                                pupil: r.user?.user_name ?? 'Pupil',
+                                exam: r.exam?.exam_name ?? 'Exam',
+                                capturedAt: r.proctorPhotoCapturedAt ?? null,
+                              })
+                            }
                             className="inline-flex items-center gap-1 rounded border border-line px-2 py-1 text-xs font-bold text-brand-700 hover:border-brand-500"
                           >
                             <Camera size={12} /> View
@@ -257,6 +279,50 @@ export const AdminSessionOnline = () => {
           </>
         )}
       </Card>
+
+      {photoView && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Proctoring photo for ${photoView.pupil}`}
+        >
+          <button
+            type="button"
+            aria-label="Close photo preview"
+            onClick={() => setPhotoView(null)}
+            className="absolute inset-0 bg-brand-900/80 backdrop-blur-sm"
+          />
+          <div className="relative z-10 flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl">
+            <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <div className="min-w-0">
+                <p className="truncate text-sm font-extrabold text-ink">{photoView.pupil}</p>
+                <p className="truncate text-[11px] text-muted">
+                  {photoView.exam}
+                  {photoView.capturedAt
+                    ? ` · captured ${new Date(photoView.capturedAt).toLocaleString()}`
+                    : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPhotoView(null)}
+                aria-label="Close"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-auto bg-[#0b1f16] p-3 sm:p-5">
+              <img
+                src={photoView.url}
+                alt={`Proctoring photo for ${photoView.pupil}`}
+                className="mx-auto max-h-[74vh] max-w-full rounded object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

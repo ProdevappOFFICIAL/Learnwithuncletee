@@ -73,6 +73,7 @@ export const memberNavFor = (
   if (canSee("admin.dashboard", true)) {
     items.push({ to: ROUTES.adminDashboard, label: "Dashboard", icon: LayoutDashboard });
   }
+  items.push({ to: ROUTES.memberCalendar, label: "Calendar", icon: CalendarDays });
   if (canSee("admin.attendance", keys.includes("SECRETARY"))) {
     items.push({ to: ROUTES.adminAttendance, label: "Attendance", icon: MapPin });
   }
@@ -87,6 +88,7 @@ export const memberNav: DashboardNavItem[] = memberNavFor(null);
 
 export const studentNav: DashboardNavItem[] = [
   { to: ROUTES.studentDashboard, label: "Dashboard", icon: LayoutDashboard },
+  { to: ROUTES.studentCalendar, label: "Calendar", icon: CalendarDays },
   /* {
     to: ROUTES.studentFees,
     label: "Fees",
@@ -152,6 +154,7 @@ export const studentNav: DashboardNavItem[] = [
 
 export const teacherNav: DashboardNavItem[] = [
   { to: ROUTES.teacherDashboard, label: "Dashboard", icon: LayoutDashboard },
+  { to: ROUTES.teacherCalendar, label: "Calendar", icon: CalendarDays },
 
   {
     to: ROUTES.teacherResultsNotification,

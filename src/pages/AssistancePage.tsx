@@ -64,14 +64,14 @@ const FALLBACK_SUGGESTIONS = [
   'How do I apply for admission?',
   'What are the school fees?',
   'Book a call with the school',
-  'How do I create a student account?',
+  'How do I contact the school secretary?',
 ];
 
 const WELCOME: ChatMessage = {
   id: 'welcome',
   role: 'assistant',
   content:
-    "Hello! I'm **Learnwithuncletee Assistance**. Ask me anything about the school — admissions, programmes, fees guidance, contacting the office, or creating a student/parent account.",
+    "Hello! I'm **Learnwithuncletee Assistance**. Ask me anything about the school — admissions, programmes, fees guidance or contacting the school office.",
 };
 
 const fieldClass =
@@ -337,7 +337,7 @@ export const AssistancePage = () => {
               </h1>
               <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
                 Get quick answers about admissions, programmes, fees guidance and school contact details. You can
-                also send an enquiry, book a callback or create a student/parent account.
+                also send an enquiry, book a callback or contact the school secretary for portal account help.
               </p>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-white px-3 py-1.5 text-[11px] font-bold text-brand-800">
@@ -489,8 +489,8 @@ export const AssistancePage = () => {
               <p className="text-xs font-bold uppercase tracking-wider text-brand-700">Visit / portal</p>
               <p className="mt-2 text-ink">{contact?.address || (site.address as string) || ''}</p>
               <div className="mt-2 flex flex-wrap gap-3 text-xs font-bold text-brand-700">
-                <Link to={`${ROUTES.login}?mode=signup`} className="underline">
-                  Create account
+                <Link to={ROUTES.contact} className="underline">
+                  Contact the school secretary
                 </Link>
                 <Link to={ROUTES.login} className="underline">
                   Portal login

@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ClipboardList } from 'lucide-react';
+import { Check, ClipboardList, Users, X } from 'lucide-react';
 import { apiGet, apiPost } from '@/lib/api';
 
 export interface PollState {
   id: string;
   conversationId: string;
   question: string;
-  options: Array<{ id: string; text: string; votes: number }>;
+  options: Array<{
+    id: string;
+    text: string;
+    votes: number;
+    voters?: Array<{ userId: string; name: string; img?: string | null }>;
+  }>;
   allowMultiple: boolean;
   anonymous: boolean;
   closesAt: string | null;
@@ -15,6 +20,12 @@ export interface PollState {
   totalVotes: number;
   totalSelections: number;
   myVotes: string[];
+  voters?: Array<{
+    userId: string;
+    name: string;
+    img?: string | null;
+    optionIds: string[];
+  }>;
   canManage: boolean;
 }
 
@@ -31,6 +42,7 @@ export function ChatPollCard({ pollId }: { pollId: string }) {
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [votersOpen, setVotersOpen] = useState(false);
 
   const myVotesKey = useMemo(() => (poll?.myVotes ?? []).join(','), [poll?.myVotes]);
   useEffect(() => {
@@ -157,9 +169,20 @@ export function ChatPollCard({ pollId }: { pollId: string }) {
         </p>
       )}
       <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[10px] font-semibold text-muted">
-          {poll.totalVotes} voter{poll.totalVotes === 1 ? '' : 's'}
-          {poll.anonymous ? ' · anonymous' : ''}
+        <span className="inline-flex flex-wrap items-center gap-2 text-[10px] font-semibold text-muted">
+          <span>
+            {poll.totalVotes} voter{poll.totalVotes === 1 ? '' : 's'}
+            {poll.anonymous ? ' · anonymous' : ''}
+          </span>
+          {!poll.anonymous && poll.totalVotes > 0 && (
+            <button
+              type="button"
+              onClick={() => setVotersOpen(true)}
+              className="inline-flex items-center gap-1 rounded-full border border-brand-200 bg-brand-50 px-2 py-0.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-500"
+            >
+              <Users size={10} aria-hidden="true" /> View voters
+            </button>
+          )}
         </span>
         <div className="flex items-center gap-2">
           {poll.canManage && !poll.closed && (
@@ -184,6 +207,81 @@ export function ChatPollCard({ pollId }: { pollId: string }) {
           )}
         </div>
       </div>
+
+      {votersOpen && !poll.anonymous && (
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Poll voters"
+        >
+          <button
+            type="button"
+            aria-label="Close voters"
+            onClick={() => setVotersOpen(false)}
+            className="absolute inset-0 bg-brand-900/75"
+          />
+          <div className="relative z-10 flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-2xl">
+            <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">Poll voters</p>
+                <p className="truncate text-sm font-extrabold text-ink">{poll.question}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setVotersOpen(false)}
+                aria-label="Close"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+              {poll.options.map((option) => {
+                const voters =
+                  option.voters ??
+                  (poll.voters ?? [])
+                    .filter((voter) => voter.optionIds.includes(option.id))
+                    .map((voter) => ({ userId: voter.userId, name: voter.name, img: voter.img }));
+                return (
+                  <section key={option.id} className="rounded-lg border border-line">
+                    <div className="flex items-center justify-between gap-2 border-b border-line bg-cream/70 px-3 py-2">
+                      <p className="min-w-0 break-words text-xs font-bold text-ink">{option.text}</p>
+                      <span className="shrink-0 text-[10px] font-extrabold text-brand-800">
+                        {option.votes}
+                      </span>
+                    </div>
+                    {voters.length ? (
+                      <ul className="divide-y divide-line/70">
+                        {voters.map((voter) => (
+                          <li key={`${option.id}-${voter.userId}`} className="flex items-center gap-2 px-3 py-2">
+                            {voter.img ? (
+                              <img src={voter.img} alt="" className="h-6 w-6 rounded-full object-cover" />
+                            ) : (
+                              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-brand-900 text-[9px] font-extrabold text-lime-accent">
+                                {voter.name
+                                  .split(' ')
+                                  .map((part) => part.trim()[0])
+                                  .filter(Boolean)
+                                  .slice(0, 2)
+                                  .join('')
+                                  .toUpperCase() || '?'}
+                              </span>
+                            )}
+                            <span className="text-xs font-semibold text-ink">{voter.name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="px-3 py-2 text-[11px] text-muted">No votes for this option.</p>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

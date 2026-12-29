@@ -31,6 +31,7 @@ import { ExamRoomPage } from '@/pages/ExamRoomPage';
 import { ExamDashboardPage } from '@/pages/ExamDashboardPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { DashboardLayout } from '@/components/dashboard/DashboardLayout';
+import { SchoolCalendarReadOnlyPage } from '@/components/dashboard/SchoolCalendarReadOnlyPage';
 import { adminNav, studentNav, teacherNav } from '@/data/dashboard';
 import { DashboardIndexPage } from '@/pages/dashboard/DashboardIndexPage';
 import { StudentDashboardPage } from '@/pages/dashboard/student/StudentDashboardPage';
@@ -187,6 +188,7 @@ const appRoutes = [
         ),
         children: [
           { index: true, element: <StudentDashboardPage /> },
+          { path: 'calendar', element: <SchoolCalendarReadOnlyPage /> },
           { path: 'fees', element: <StudentFeesPage /> },
           { path: 'results', element: <StudentResultsPage /> },
           { path: 'result-notification', element: <StudentResultNotificationPage /> },
@@ -216,6 +218,7 @@ const appRoutes = [
         ),
         children: [
           { index: true, element: <TeacherDashboardPage /> },
+          { path: 'calendar', element: <SchoolCalendarReadOnlyPage /> },
           { path: 'attendance', element: <TeacherAttendancePage /> },
           { path: 'attendance', element: <TeacherAttendancePage /> },
           { path: 'assignments', element: <TeacherAssignmentsPage /> },
@@ -263,6 +266,7 @@ const appRoutes = [
             ],
           },
           { path: 'calendar', element: <AdminCalendarPage /> },
+          { path: 'calendar-read', element: <SchoolCalendarReadOnlyPage /> },
           { path: 'results', element: <AdminResultsPage /> },
           { path: 'results-notification', element: <AdminResultsNotificationPage /> },
           { path: 'ppt-marker', element: <AdminPPTMarkerPage /> },

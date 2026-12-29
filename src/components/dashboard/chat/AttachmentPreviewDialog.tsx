@@ -1,5 +1,33 @@
-import { useEffect } from 'react';
-import { Download, FileText, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Download, FileText, Loader2, X } from 'lucide-react';
+
+/** Force an immediate file download without opening a new browser tab. */
+export async function downloadAttachmentFile(url: string, filename?: string | null) {
+  const name = String(filename ?? '').trim() || 'attachment';
+  try {
+    const response = await fetch(url, { credentials: 'omit' });
+    if (!response.ok) throw new Error(`Download failed (${response.status})`);
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = objectUrl;
+    anchor.download = name;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
+  } catch {
+    // Fallback: let the browser download via the anchor attribute (no target=_blank).
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = name;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  }
+}
 
 export interface PreviewAttachment {
   url: string;
@@ -45,6 +73,14 @@ export function AttachmentPreviewDialog({
   attachment: PreviewAttachment | null;
   onClose: () => void;
 }) {
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setDownloading(false);
+    setDownloadError(null);
+  }, [attachment]);
+
   useEffect(() => {
     if (!attachment) return;
     const onKey = (event: KeyboardEvent) => {
@@ -55,6 +91,18 @@ export function AttachmentPreviewDialog({
   }, [attachment, onClose]);
 
   if (!attachment) return null;
+
+  const download = async () => {
+    setDownloading(true);
+    setDownloadError(null);
+    try {
+      await downloadAttachmentFile(attachment.url, attachment.name);
+    } catch {
+      setDownloadError('Could not download this file. Please try again.');
+    } finally {
+      setDownloading(false);
+    }
+  };
   const kind = attachmentKind(attachment);
   const size = formatBytes(attachment.sizeBytes);
   return (
@@ -79,15 +127,19 @@ export function AttachmentPreviewDialog({
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
-            <a
-              href={attachment.url}
-              download={attachment.name}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex min-h-9 items-center rounded border border-line bg-white px-3 text-xs font-bold text-brand-800 hover:border-brand-500"
+            <button
+              type="button"
+              onClick={() => void download()}
+              disabled={downloading}
+              className="inline-flex min-h-9 items-center rounded border border-line bg-white px-3 text-xs font-bold text-brand-800 hover:border-brand-500 disabled:opacity-60"
             >
-              <Download size={13} className="mr-1.5" aria-hidden="true" /> Download
-            </a>
+              {downloading ? (
+                <Loader2 size={13} className="mr-1.5 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download size={13} className="mr-1.5" aria-hidden="true" />
+              )}
+              {downloading ? 'Downloading…' : 'Download'}
+            </button>
             <button
               type="button"
               onClick={onClose}
@@ -98,6 +150,11 @@ export function AttachmentPreviewDialog({
             </button>
           </div>
         </header>
+        {downloadError && (
+          <p role="alert" className="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs font-semibold text-rose-800">
+            {downloadError}
+          </p>
+        )}
         <div className="min-h-0 flex-1 overflow-auto bg-[#0b1f16] p-3 sm:p-5">
           {kind === 'image' ? (
             <img
