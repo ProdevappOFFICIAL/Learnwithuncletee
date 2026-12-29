@@ -396,3 +396,21 @@ h4 {
   background-repeat: no-repeat;
   animation: lw-shimmer 1.35s ease-in-out infinite;
 }
+
+
+/* WhatsApp-style light-green highlight when a message is focused (reply/pin jump) */
+@keyframes lw-focus-message {
+  0% { background-color: rgba(217, 253, 211, 0); }
+  8% { background-color: #d9fdd3; }
+  72% { background-color: #d9fdd3; }
+  100% { background-color: rgba(217, 253, 211, 0); }
+}
+.lw-message-focus {
+  animation: lw-focus-message 2.6s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .lw-message-focus {
+    animation: none;
+    background-color: #d9fdd3;
+  }
+}
