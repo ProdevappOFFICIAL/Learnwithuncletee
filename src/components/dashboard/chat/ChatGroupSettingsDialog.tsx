@@ -345,8 +345,9 @@ export const ChatGroupSettingsDialog = ({
                         <p className="flex items-start gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-[10px] leading-snug text-muted">
                           <Sparkles size={12} className="mt-0.5 shrink-0 text-brand-600" aria-hidden="true" />
                           In Autonomous mode the AI may chime in on its own with jokes, banter and quick
-                          answers, respecting the cooldown and never double-texting. Serious or sensitive
-                          messages get a kind, helpful reply instead of jokes.
+                          answers — and it can see and reply to images too. It respects the cooldown,
+                          never double-texts, and switches to a kind, helpful reply for serious or
+                          sensitive messages.
                         </p>
                       </>
                     )}
@@ -373,13 +374,15 @@ export const ChatGroupSettingsDialog = ({
                       <textarea
                         value={ai.instructions}
                         onChange={(event) => patchAi({ instructions: event.target.value })}
-                        rows={2}
-                        maxLength={500}
-                        placeholder="e.g. Tease Mr. Hope about homework, hype up the football team, keep replies short and Naija-flavoured."
-                        className="w-full resize-y rounded-xl border border-line bg-white px-3 py-2 text-base outline-none focus:border-brand-500 sm:text-sm"
+                        rows={Math.min(14, Math.max(3, Math.ceil(ai.instructions.length / 64) + 1))}
+                        placeholder="e.g. Tease Mr. Hope about homework, hype up the football team, keep replies short and Naija-flavoured. Paste as much as you like — personality, house rules, FAQs, staff names, inside jokes…"
+                        className="max-h-80 min-h-[84px] w-full resize-y overflow-y-auto rounded-xl border border-line bg-white px-3 py-2 text-base leading-relaxed outline-none focus:border-brand-500 sm:text-sm"
                       />
-                      <span className="mt-1 block text-right text-[10px] text-muted">
-                        {ai.instructions.length}/500
+                      <span className="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted">
+                        <span>Paste as much text as you like — long notes are saved in full.</span>
+                        <span className="shrink-0 tabular-nums">
+                          {ai.instructions.length.toLocaleString()} characters
+                        </span>
                       </span>
                     </label>
                   </>

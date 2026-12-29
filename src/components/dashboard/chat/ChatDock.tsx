@@ -761,11 +761,7 @@ export const ChatDock = () => {
     target: TagPreviewTarget;
     anchor: TagPreviewAnchor;
   } | null>(null);
-  const [mobileViewport, setMobileViewport] = useState<{
-    height: number;
-    top: number;
-    keyboard: boolean;
-  } | null>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [pinnedIndex, setPinnedIndex] = useState(0);
   const [pinsSheetOpen, setPinsSheetOpen] = useState(false);
   const [groupSettingsOpen, setGroupSettingsOpen] = useState(false);
@@ -2258,7 +2254,7 @@ export const ChatDock = () => {
   const selectedMessage = selectedMessageId
     ? messages.find((message) => message.id === selectedMessageId) ?? null
     : null;
-  const mobileKeyboardOpen = Boolean(mobileViewport?.keyboard);
+  const mobileKeyboardOpen = keyboardHeight > 60;
 
   const visibleConversations = useMemo(() => {
     const q = chatListSearch.trim().toLowerCase();
@@ -2569,46 +2565,59 @@ export const ChatDock = () => {
     };
   }, [activeId]);
 
-  // Mobile keyboard/viewport tracking: size the chat panel to the visual
-  // viewport so it sits flush above the keyboard with no gap or peek-through.
+  // Mobile keyboard tracking: the chat panel always spans the full viewport
+  // (white background covers everything behind the keyboard); when the
+  // keyboard opens we pad the panel bottom by the keyboard height so the
+  // header/composer sit flush on top of the keyboard — no gap, no peek-through.
   useEffect(() => {
+    if (!activeId) return;
     const vv = window.visualViewport;
-    if (!vv) return;
-    const update = () => {
+    const timers: number[] = [];
+    const measure = () => {
       if (window.innerWidth >= 1024) {
-        setMobileViewport(null);
+        setKeyboardHeight(0);
         return;
       }
-      const keyboard = window.innerHeight - vv.height - vv.offsetTop > 120;
-      const next = {
-        height: Math.round(vv.height),
-        top: Math.round(vv.offsetTop),
-        keyboard,
-      };
-      setMobileViewport((prev) =>
-        prev && prev.height === next.height && prev.top === next.top && prev.keyboard === next.keyboard
-          ? prev
-          : next,
-      );
-      if (keyboard && nearBottomRef.current) {
+      const raw = vv ? window.innerHeight - vv.height - vv.offsetTop : 0;
+      const next =
+        raw > 60 ? Math.min(Math.round(raw), Math.round(window.innerHeight * 0.65)) : 0;
+      setKeyboardHeight((prev) => (prev === next ? prev : next));
+      if (next > 0 && nearBottomRef.current) {
         window.setTimeout(() => {
           const node = scrollRef.current;
           if (node) node.scrollTop = node.scrollHeight;
-        }, 60);
+        }, 80);
       }
     };
-    update();
-    vv.addEventListener('resize', update);
-    vv.addEventListener('scroll', update);
-    window.addEventListener('resize', update);
-    window.addEventListener('orientationchange', update);
-    return () => {
-      vv.removeEventListener('resize', update);
-      vv.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-      window.removeEventListener('orientationchange', update);
+    const syncSoon = () => {
+      measure();
+      for (const delay of [50, 180, 360]) {
+        timers.push(window.setTimeout(measure, delay));
+      }
     };
-  }, []);
+    const onFocusSync = (event: FocusEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target?.closest('form, textarea, input')) return;
+      syncSoon();
+    };
+    const onResize = () => measure();
+    measure();
+    vv?.addEventListener('resize', onResize);
+    vv?.addEventListener('scroll', onResize);
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    document.addEventListener('focusin', onFocusSync);
+    document.addEventListener('focusout', onFocusSync);
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+      vv?.removeEventListener('resize', onResize);
+      vv?.removeEventListener('scroll', onResize);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      document.removeEventListener('focusin', onFocusSync);
+      document.removeEventListener('focusout', onFocusSync);
+    };
+  }, [activeId]);
 
   const openTagPreview = (tag: ChatTag, anchorEl: HTMLElement) => {
     if (!activeId) return;
@@ -2671,8 +2680,8 @@ export const ChatDock = () => {
         <section
           className="fixed inset-y-0 right-0 z-[60] flex min-h-0 w-full flex-col border-l border-line bg-white lg:relative lg:inset-auto lg:z-auto lg:h-full lg:w-[clamp(430px,38vw,620px)] lg:shrink-0"
           style={
-            mobileViewport && typeof window !== 'undefined' && window.innerWidth < 1024
-              ? { top: mobileViewport.top, bottom: 'auto', height: mobileViewport.height }
+            keyboardHeight > 0 && typeof window !== 'undefined' && window.innerWidth < 1024
+              ? { paddingBottom: keyboardHeight }
               : undefined
           }
           aria-label="Chat conversation"
