@@ -38,10 +38,19 @@ const staticPaths = [
   { path: '/news', key: 'news', changefreq: 'daily', priority: '0.8' },
   { path: '/uncle-teepedia', key: '', changefreq: 'weekly', priority: '0.6' },
   { path: '/assistance', key: '', changefreq: 'monthly', priority: '0.6' },
+  { path: '/elearning', key: '', changefreq: 'weekly', priority: '0.8' },
+  { path: '/elearning/study', key: '', changefreq: 'weekly', priority: '0.7' },
+  { path: '/elearning/videos', key: '', changefreq: 'weekly', priority: '0.7' },
+  { path: '/elearning/practice', key: '', changefreq: 'weekly', priority: '0.7' },
+  { path: '/elearning/past-questions', key: '', changefreq: 'weekly', priority: '0.7' },
+  { path: '/elearning/questions', key: '', changefreq: 'weekly', priority: '0.6' },
+  { path: '/elearning/leaderboard', key: '', changefreq: 'weekly', priority: '0.5' },
+  { path: '/elearning/news', key: '', changefreq: 'weekly', priority: '0.6' },
 ];
 
 type Notice = {
   id: string;
+  slug?: string | null;
   title?: string;
   description?: string | null;
   coverUrl?: string | null;
@@ -137,7 +146,7 @@ export async function onRenderHtml(pageContext: PageContextServer) {
       const lastmod = (article.updatedAt || article.createdAt || '').slice(0, 10);
       const image = absImage(article.coverUrl);
       return `  <url>
-    <loc>${SITE_URL}/news/${encodeURIComponent(article.id)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}
+    <loc>${SITE_URL}/news/${encodeURIComponent(article.slug || article.id)}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>${imageTag(image, article.title, article.description)}
   </url>`;

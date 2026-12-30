@@ -670,6 +670,7 @@ export interface LessonData {
 
 export interface NoticeData {
   id: string;
+  slug?: string | null;
   title: string;
   description?: string | null;
   body: string;

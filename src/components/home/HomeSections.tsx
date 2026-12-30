@@ -293,7 +293,7 @@ export const NewsSection = () => {
               </div>
               <h3 className="mt-2 text-xl font-extrabold text-ink">{article.title}</h3>
               {article.description && <p className="mt-2 text-sm leading-relaxed text-muted">{article.description}</p>}
-              <Link to={`/news/${article.id}`} className="mt-4 inline-flex items-center text-sm font-bold text-brand-700">Read more <ChevronRight aria-hidden="true" size={16} /></Link>
+              <Link to={`/news/${article.slug || article.id}`} className="mt-4 inline-flex items-center text-sm font-bold text-brand-700">Read more <ChevronRight aria-hidden="true" size={16} /></Link>
             </article>
           ))}
         </div>

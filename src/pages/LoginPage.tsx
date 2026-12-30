@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ROUTES } from '@/routes/paths';
 import { loginPageTitle, parseLoginRole } from '@/routes/pageMeta';
 import { siteInfo } from '@/data/content';
@@ -26,15 +26,20 @@ const ROLES: { value: RoleHint; label: string; placeholder: string; fieldLabel: 
   { value: 'STUDENT', label: 'Student', placeholder: 'Admission no or email',  fieldLabel: 'Admission No / Email' },
   { value: 'TEACHER', label: 'Teacher', placeholder: 'Staff code or email',    fieldLabel: 'Staff Code / Email'   },
   { value: 'MEMBER',  label: 'Member',  placeholder: 'Staff code or email',    fieldLabel: 'Staff Code / Email'   },
-  { value: 'ADMIN',   label: 'Admin',   placeholder: 'Staff code or email',    fieldLabel: 'Staff Code / Email'   },
 ];
 
 export const LoginPage = () => {
   const [searchParams] = useSearchParams();
+  // Accept both `role` and the common typo `rol` (e.g. /login?rol=admin).
+  const rawRoleParam = searchParams.get('role') ?? searchParams.get('rol');
+  const requestedRole = parseLoginRole(rawRoleParam);
   const [mode, setMode] = useState<Mode>(() =>
     searchParams.get('mode') === 'signup' ? 'signup' : 'login',
   );
-  const [roleHint, setRoleHint] = useState<RoleHint>(() => parseLoginRole(searchParams.get('role')) ?? 'STUDENT');
+  const [roleHint, setRoleHint] = useState<RoleHint>(() => {
+    const parsed = parseLoginRole(rawRoleParam);
+    return parsed && parsed !== 'ADMIN' ? parsed : 'STUDENT';
+  });
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -175,6 +180,16 @@ export const LoginPage = () => {
     }
   };
 
+  // Admin sign-in lives on its own hidden route; `/login?role=admin` (and the
+  // common typo `?rol=admin`) redirects there so it never lands on a dead page.
+  if (requestedRole === 'ADMIN') {
+    return <Navigate to={ROUTES.adminLogin} replace />;
+  }
+
+  const visibleAccounts = accounts.filter(
+    (account) => !['ADMIN', 'OWNER'].includes(String(account.user.role ?? '').toUpperCase()),
+  );
+
   return (
     <main className="grid min-h-screen lg:grid-cols-[1.05fr_.95fr]">
       <PageMetadata title={pageTitle} description={pageDescription} robots="noindex, nofollow" />
@@ -222,7 +237,7 @@ export const LoginPage = () => {
             {/* ── Role picker (login + recovery only) ── */}
             {(mode === 'login' || mode === 'recovery') && !gateChallenge && !(user && mode === 'login') && (
               <div
-                className="mt-6 grid grid-cols-2 gap-1 rounded-lg border border-line bg-white p-1 sm:grid-cols-4"
+                className="mt-6 grid grid-cols-3 gap-1 rounded-lg border border-line bg-white p-1"
                 role="group"
                 aria-label="Select your role"
               >
@@ -249,13 +264,13 @@ export const LoginPage = () => {
             )}
 
             {/* ── Saved accounts on this device ── */}
-            {!sessionLoading && !user && mode === 'login' && !gateChallenge && accounts.length > 0 && (
+            {!sessionLoading && !user && mode === 'login' && !gateChallenge && visibleAccounts.length > 0 && (
               <div className="mt-5 rounded border border-line bg-white p-3">
                 <p className="text-[10px] font-bold uppercase tracking-[.16em] text-brand-700">
                   Continue as
                 </p>
                 <div className="mt-2 space-y-1.5">
-                  {accounts.map((account) => {
+                  {visibleAccounts.map((account) => {
                     const avatar = avatarOf(account.user);
                     return (
                       <button

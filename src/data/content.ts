@@ -23,6 +23,7 @@ export const primaryNavLinks: NavLink[] = [
   { to: ROUTES.admissions, label: 'Admissions' },
   { to: ROUTES.studentLife, label: 'Student Life' },
   { to: ROUTES.services, label: 'Services' },
+  { to: ROUTES.elearning, label: 'Elearning' },
   { to: ROUTES.news, label: 'News & Events' },
   { to: ROUTES.gallery, label: 'Gallery' },
   { to: ROUTES.contact, label: 'Contact' },

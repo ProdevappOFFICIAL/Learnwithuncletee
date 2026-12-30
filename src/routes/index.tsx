@@ -31,6 +31,7 @@ const ContactPage = lazyNamed(() => import('@/pages/ContactPage'), 'ContactPage'
 const UncleTeepediaPage = lazyNamed(() => import('@/pages/UncleTeepediaPage'), 'UncleTeepediaPage');
 const UncleTeepediaWatchPage = lazyNamed(() => import('@/pages/UncleTeepediaWatchPage'), 'UncleTeepediaWatchPage');
 const LoginPage = lazyNamed(() => import('@/pages/LoginPage'), 'LoginPage');
+const AdminLoginPage = lazyNamed(() => import('@/pages/AdminLoginPage'), 'AdminLoginPage');
 const OwnerLoginPage = lazyNamed(() => import('@/pages/OwnerLoginPage'), 'OwnerLoginPage');
 const OwnerLayout = lazyNamed(() => import('@/pages/owner/OwnerLayout'), 'OwnerLayout');
 const OwnerOverviewPage = lazyNamed(() => import('@/pages/owner/OwnerOverviewPage'), 'OwnerOverviewPage');
@@ -145,6 +146,7 @@ const appRoutes = [
   { path: ROUTES.uncleTeepedia, element: <UncleTeepediaPage /> },
   { path: ROUTES.uncleTeepediaWatch, element: <UncleTeepediaWatchPage /> },
   { path: ROUTES.login, element: <LoginPage /> },
+  { path: ROUTES.adminLogin, element: <AdminLoginPage /> },
   { path: ROUTES.ownerLogin, element: <OwnerLoginPage /> },
   {
     path: ROUTES.ownerDashboard,

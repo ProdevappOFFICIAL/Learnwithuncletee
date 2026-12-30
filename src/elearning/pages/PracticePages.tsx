@@ -1,0 +1,724 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Clock,
+  Flag,
+  ListChecks,
+  RefreshCw,
+  Timer,
+  Trophy,
+  XCircle,
+} from 'lucide-react';
+import {
+  PRACTICE_EXAMS,
+  practiceExamById,
+  practiceQuestionById,
+  subjectBySlug,
+} from '../data/mock';
+import type { PracticeExam, PracticeQuestion } from '../types';
+import {
+  EmptyState,
+  ExamCard,
+  PageIntro,
+  Pill,
+  Ring,
+  SectionTitle,
+} from '../components/ElearningBits';
+import { useElearning } from '../state';
+
+const BODY_FILTERS: Array<'All' | PracticeExam['body']> = ['All', 'JAMB', 'WAEC', 'NECO', 'BECE', 'School'];
+
+export const PracticeListPage = () => {
+  const { results } = useElearning();
+  const [body, setBody] = useState<'All' | PracticeExam['body']>('All');
+  const exams = useMemo(
+    () => PRACTICE_EXAMS.filter((exam) => body === 'All' || exam.body === body),
+    [body],
+  );
+
+  return (
+    <div>
+      <PageIntro
+        eyebrow="CBT practice centre"
+        title="Practice like it’s exam day"
+        description="Timed CBT drills for JAMB, WAEC, NECO, BECE and class tests. Submit to see your score, corrections and explanations instantly."
+      >
+        <Link
+          to="/elearning/ai"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-4 text-xs font-extrabold text-emerald-800"
+        >
+          Need help? Ask AI
+        </Link>
+      </PageIntro>
+
+      <div className="mb-5 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter practice by exam body">
+        {BODY_FILTERS.map((item) => (
+          <button
+            key={item}
+            type="button"
+            role="tab"
+            aria-selected={body === item}
+            onClick={() => setBody(item)}
+            className={`min-h-9 rounded-full px-3.5 text-xs font-extrabold transition ${
+              body === item
+                ? 'bg-emerald-900 text-white'
+                : 'border border-line bg-white text-muted hover:border-emerald-300 hover:text-emerald-800'
+            }`}
+          >
+            {item === 'All' ? 'All exams' : item}
+          </button>
+        ))}
+      </div>
+
+      {exams.length === 0 ? (
+        <EmptyState emoji="🧪" title="No practice sets here yet" message="Try another exam body." />
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {exams.map((exam) => (
+            <ExamCard key={exam.id} exam={exam} />
+          ))}
+        </div>
+      )}
+
+      {results.length > 0 && (
+        <section className="mt-10">
+          <SectionTitle eyebrow="Your history" title="Recent CBT attempts" />
+          <ul className="overflow-hidden rounded-2xl border border-line bg-white">
+            {results.slice(0, 6).map((result, index) => (
+              <li
+                key={result.id}
+                className={`flex flex-wrap items-center gap-3 px-4 py-3 ${
+                  index > 0 ? 'border-t border-line' : ''
+                }`}
+              >
+                <span
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${
+                    result.percent >= 70
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : result.percent >= 50
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-rose-100 text-rose-800'
+                  }`}
+                >
+                  {result.percent}%
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-extrabold text-ink">
+                    {result.examTitle}
+                  </span>
+                  <span className="block text-[11px] text-muted">
+                    {result.score}/{result.total} correct · {result.date}
+                  </span>
+                </span>
+                <Link
+                  to={`/elearning/practice/${result.examId}`}
+                  className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line px-3 text-[11px] font-extrabold text-emerald-800 hover:border-emerald-400"
+                >
+                  <RefreshCw size={12} aria-hidden="true" /> Retry
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+};
+
+function formatTime(totalSeconds: number) {
+  const safe = Math.max(0, totalSeconds);
+  const minutes = Math.floor(safe / 60);
+  const seconds = safe % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+export const PracticeRoomPage = () => {
+  const { examId } = useParams<{ examId: string }>();
+  const exam = practiceExamById(examId);
+  const navigate = useNavigate();
+  const { addResult } = useElearning();
+
+  const questions = useMemo(
+    () =>
+      (exam?.questionIds ?? [])
+        .map((id) => practiceQuestionById(id))
+        .filter((item): item is PracticeQuestion => Boolean(item)),
+    [exam],
+  );
+
+  const [started, setStarted] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [timeLeft, setTimeLeft] = useState((exam?.durationMins ?? 0) * 60);
+  const [index, setIndex] = useState(0);
+  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [flagged, setFlagged] = useState<Record<string, boolean>>({});
+  const finishedRef = useRef(false);
+
+  const answeredCount = Object.keys(answers).length;
+  const current = questions[index];
+  const totalSeconds = (exam?.durationMins ?? 0) * 60;
+
+  const finish = () => {
+    if (!exam || finishedRef.current) return;
+    finishedRef.current = true;
+    const score = questions.reduce(
+      (sum, question) => sum + (answers[question.id] === question.answer ? 1 : 0),
+      0,
+    );
+    const total = questions.length;
+    const percent = total ? Math.round((score / total) * 100) : 0;
+    const timeSpentSec = Math.max(0, totalSeconds - timeLeft);
+    const result = {
+      id: `${Date.now()}`,
+      examId: exam.id,
+      examTitle: exam.title,
+      score,
+      total,
+      percent,
+      timeSpentSec,
+      date: new Date().toLocaleDateString('en', { day: 'numeric', month: 'short', year: 'numeric' }),
+      answers,
+    };
+    try {
+      sessionStorage.setItem(`lwu_elearning_result_${exam.id}`, JSON.stringify(result));
+    } catch {
+      /* ignore */
+    }
+    addResult(result);
+    setSubmitted(true);
+    navigate(`/elearning/practice/${exam.id}/result`, { replace: true, state: result });
+  };
+  const finishRef = useRef(finish);
+  finishRef.current = finish;
+
+  useEffect(() => {
+    if (!started || submitted) return;
+    const id = window.setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(id);
+          window.setTimeout(() => finishRef.current?.(), 0);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [started, submitted]);
+
+  if (!exam) {
+    return (
+      <EmptyState emoji="🧪" title="Practice set not found" message="Choose another exam from the practice centre.">
+        <Link to="/elearning/practice" className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+          Back to practice
+        </Link>
+      </EmptyState>
+    );
+  }
+
+  if (questions.length === 0) {
+    return (
+      <EmptyState emoji="📝" title="No questions in this set yet" message="Try another practice exam.">
+        <Link to="/elearning/practice" className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+          Back to practice
+        </Link>
+      </EmptyState>
+    );
+  }
+
+  if (!started) {
+    return (
+      <div className="mx-auto max-w-2xl">
+        <Link
+          to="/elearning/practice"
+          className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950"
+        >
+          <ArrowLeft size={14} aria-hidden="true" /> Practice centre
+        </Link>
+        <div className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+          <div className="flex flex-wrap items-center gap-2">
+            <Pill tone="emerald">{exam.body}</Pill>
+            <Pill tone="slate">{exam.difficulty}</Pill>
+            <span className="ml-auto text-[11px] font-semibold text-muted">{exam.attempts.toLocaleString()} attempts</span>
+          </div>
+          <h1 className="mt-3 font-display text-2xl font-extrabold text-ink sm:text-3xl">{exam.title}</h1>
+          <p className="mt-2 text-sm leading-relaxed text-muted">{exam.description}</p>
+
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {[
+              { icon: ListChecks, label: 'Questions', value: String(questions.length) },
+              { icon: Timer, label: 'Time limit', value: `${exam.durationMins} minutes` },
+              { icon: Trophy, label: 'Pass mark', value: '50%' },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.label} className="rounded-2xl border border-line bg-[#f7faf8] px-4 py-3">
+                  <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-muted">
+                    <Icon size={12} aria-hidden="true" /> {item.label}
+                  </p>
+                  <p className="mt-1 text-sm font-extrabold text-ink">{item.value}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-950">
+            <p className="font-extrabold uppercase tracking-wide text-amber-800">Before you start</p>
+            <ul className="mt-2 list-disc space-y-1 pl-4">
+              <li>The timer starts as soon as you click “Start CBT”. When time runs out your answers are submitted automatically.</li>
+              <li>Use the question palette to jump around, and flag questions to come back to them.</li>
+              <li>You can review every question with explanations after submitting.</li>
+            </ul>
+          </div>
+
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                finishedRef.current = false;
+                setAnswers({});
+                setFlagged({});
+                setIndex(0);
+                setTimeLeft(totalSeconds);
+                setStarted(true);
+              }}
+              className="inline-flex min-h-12 items-center gap-2 rounded-full bg-emerald-900 px-6 text-sm font-extrabold text-white hover:bg-emerald-700"
+            >
+              Start CBT <ArrowRight size={15} aria-hidden="true" />
+            </button>
+            <Link
+              to="/elearning/practice"
+              className="inline-flex min-h-12 items-center rounded-full border border-line px-5 text-sm font-bold text-muted hover:text-ink"
+            >
+              Choose another
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const lowTime = timeLeft <= 60;
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">CBT in progress</p>
+          <h1 className="truncate font-display text-base font-extrabold text-ink sm:text-lg">{exam.title}</h1>
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-extrabold tabular-nums ${
+              lowTime ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' : 'bg-emerald-50 text-emerald-800'
+            }`}
+            aria-live="polite"
+          >
+            <Clock size={15} aria-hidden="true" /> {formatTime(timeLeft)}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              if (
+                answeredCount < questions.length &&
+                !window.confirm(`You still have ${questions.length - answeredCount} unanswered question(s). Submit anyway?`)
+              ) {
+                return;
+              }
+              finish();
+            }}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700"
+          >
+            Submit CBT
+          </button>
+        </div>
+      </div>
+
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <section className="rounded-3xl border border-line bg-white p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-emerald-900 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                Question {index + 1} of {questions.length}
+              </span>
+              {current.topic && <Pill tone="slate">{current.topic}</Pill>}
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                setFlagged((prev) => ({ ...prev, [current.id]: !prev[current.id] }))
+              }
+              aria-pressed={Boolean(flagged[current.id])}
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-extrabold transition ${
+                flagged[current.id]
+                  ? 'border-amber-300 bg-amber-50 text-amber-800'
+                  : 'border-line text-muted hover:text-ink'
+              }`}
+            >
+              <Flag size={13} aria-hidden="true" /> {flagged[current.id] ? 'Flagged' : 'Flag for review'}
+            </button>
+          </div>
+
+          <h2 className="mt-4 text-base font-extrabold leading-relaxed text-ink sm:text-lg">
+            {current.question}
+          </h2>
+
+          <div className="mt-4 grid gap-2" role="radiogroup" aria-label="Answer options">
+            {current.options.map((option, optionIndex) => {
+              const selected = answers[current.id] === optionIndex;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() =>
+                    setAnswers((prev) => ({ ...prev, [current.id]: optionIndex }))
+                  }
+                  className={`flex min-h-12 items-start gap-3 rounded-2xl border px-4 py-3 text-left text-sm transition ${
+                    selected
+                      ? 'border-emerald-500 bg-emerald-50 font-bold text-emerald-950 ring-1 ring-emerald-500'
+                      : 'border-line bg-white text-ink hover:border-emerald-300 hover:bg-emerald-50/40'
+                  }`}
+                >
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-extrabold ${
+                      selected
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-line bg-white text-muted'
+                    }`}
+                  >
+                    {String.fromCharCode(65 + optionIndex)}
+                  </span>
+                  <span className="min-w-0 flex-1 leading-relaxed">{option}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
+            <button
+              type="button"
+              disabled={index === 0}
+              onClick={() => setIndex((value) => Math.max(0, value - 1))}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-4 text-xs font-bold text-ink hover:border-emerald-400 disabled:opacity-40"
+            >
+              <ArrowLeft size={14} aria-hidden="true" /> Previous
+            </button>
+            <span className="text-[11px] font-semibold text-muted">
+              {answeredCount} of {questions.length} answered
+            </span>
+            {index < questions.length - 1 ? (
+              <button
+                type="button"
+                onClick={() => setIndex((value) => Math.min(questions.length - 1, value + 1))}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700"
+              >
+                Next question <ArrowRight size={14} aria-hidden="true" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={finish}
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700"
+              >
+                Finish & submit <CheckCircle2 size={14} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        </section>
+
+        <aside className="rounded-3xl border border-line bg-white p-4 lg:sticky lg:top-32 lg:self-start">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">
+            Question palette
+          </p>
+          <div className="mt-3 grid grid-cols-8 gap-1.5 lg:grid-cols-5">
+            {questions.map((question, questionIndex) => {
+              const isCurrent = questionIndex === index;
+              const isAnswered = answers[question.id] !== undefined;
+              const isFlagged = Boolean(flagged[question.id]);
+              return (
+                <button
+                  key={question.id}
+                  type="button"
+                  onClick={() => setIndex(questionIndex)}
+                  aria-label={`Question ${questionIndex + 1}${isAnswered ? ', answered' : ''}${isFlagged ? ', flagged' : ''}`}
+                  aria-current={isCurrent ? 'true' : undefined}
+                  className={`relative flex h-9 items-center justify-center rounded-lg text-[11px] font-extrabold transition ${
+                    isCurrent
+                      ? 'bg-emerald-900 text-white ring-2 ring-emerald-300'
+                      : isAnswered
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'border border-line bg-white text-muted hover:border-emerald-300'
+                  }`}
+                >
+                  {questionIndex + 1}
+                  {isFlagged && (
+                    <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-500" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-[10px] font-semibold text-muted">
+            <p className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded bg-emerald-900" /> Current
+            </p>
+            <p className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded bg-emerald-100 ring-1 ring-emerald-200" /> Answered
+            </p>
+            <p className="flex items-center gap-2">
+              <span className="h-3 w-3 rounded border border-line bg-white" /> Not answered
+            </p>
+            <p className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Flagged for review
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};
+
+interface StoredResult {
+  id: string;
+  examId: string;
+  examTitle: string;
+  score: number;
+  total: number;
+  percent: number;
+  timeSpentSec: number;
+  date: string;
+  answers: Record<string, number>;
+}
+
+export const PracticeResultPage = () => {
+  const { examId } = useParams<{ examId: string }>();
+  const location = useLocation();
+  const exam = practiceExamById(examId);
+  const [stored, setStored] = useState<StoredResult | null>(null);
+  const [reviewMode, setReviewMode] = useState<'all' | 'wrong'>('all');
+
+  useEffect(() => {
+    const fromState = location.state as StoredResult | null;
+    if (fromState) {
+      setStored(fromState);
+      return;
+    }
+    if (!examId) return;
+    try {
+      const raw = sessionStorage.getItem(`lwu_elearning_result_${examId}`);
+      if (raw) setStored(JSON.parse(raw));
+    } catch {
+      /* ignore */
+    }
+  }, [examId, location.state]);
+
+  const questions = useMemo(
+    () =>
+      (exam?.questionIds ?? [])
+        .map((id) => practiceQuestionById(id))
+        .filter((item): item is PracticeQuestion => Boolean(item)),
+    [exam],
+  );
+
+  if (!exam || !stored) {
+    return (
+      <EmptyState
+        emoji="📊"
+        title="No result to show yet"
+        message="Take a practice CBT first, then your score and full corrections will appear here."
+      >
+        <Link
+          to={exam ? `/elearning/practice/${exam.id}` : '/elearning/practice'}
+          className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white"
+        >
+          Start practice
+        </Link>
+      </EmptyState>
+    );
+  }
+
+  const wrongCount = questions.filter(
+    (question) => stored.answers[question.id] !== question.answer,
+  ).length;
+  const unanswered = questions.filter((question) => stored.answers[question.id] === undefined).length;
+  const passed = stored.percent >= 50;
+  const visibleQuestions =
+    reviewMode === 'wrong'
+      ? questions.filter((question) => stored.answers[question.id] !== question.answer)
+      : questions;
+
+  return (
+    <div>
+      <Link
+        to="/elearning/practice"
+        className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950"
+      >
+        <ArrowLeft size={14} aria-hidden="true" /> Practice centre
+      </Link>
+
+      <section className="grid gap-5 rounded-3xl border border-line bg-white p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:items-center">
+        <div className="flex justify-center">
+          <Ring value={stored.percent} size={132} stroke={11} />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-emerald-700">
+            {exam.body} · CBT result
+          </p>
+          <h1 className="mt-1 font-display text-2xl font-extrabold text-ink sm:text-3xl">
+            {passed ? 'Great work! 🎉' : 'Keep practising — you’ve got this 💪'}
+          </h1>
+          <p className="mt-1 text-sm text-muted">{exam.title}</p>
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="rounded-2xl bg-emerald-50 px-3 py-2.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">Score</p>
+              <p className="text-lg font-extrabold text-emerald-950">
+                {stored.score}/{stored.total}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-rose-50 px-3 py-2.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-wide text-rose-700">Wrong</p>
+              <p className="text-lg font-extrabold text-rose-950">{wrongCount}</p>
+            </div>
+            <div className="rounded-2xl bg-amber-50 px-3 py-2.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-wide text-amber-700">Skipped</p>
+              <p className="text-lg font-extrabold text-amber-950">{unanswered}</p>
+            </div>
+            <div className="rounded-2xl bg-sky-50 px-3 py-2.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-wide text-sky-700">Time used</p>
+              <p className="text-lg font-extrabold text-sky-950">{formatTime(stored.timeSpentSec)}</p>
+            </div>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link
+              to={`/elearning/practice/${exam.id}`}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700"
+            >
+              <RefreshCw size={13} aria-hidden="true" /> Retake this CBT
+            </Link>
+            <Link
+              to="/elearning/practice"
+              className="inline-flex min-h-10 items-center rounded-full border border-line px-4 text-xs font-bold text-ink hover:border-emerald-400"
+            >
+              More practice sets
+            </Link>
+            <Link
+              to="/elearning/ai"
+              className="inline-flex min-h-10 items-center rounded-full border border-emerald-300 bg-emerald-50 px-4 text-xs font-extrabold text-emerald-800"
+            >
+              Ask AI to explain mistakes
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      <section className="mt-8">
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-emerald-700">
+              Corrections
+            </p>
+            <h2 className="mt-1 font-display text-xl font-extrabold text-ink">Review every question</h2>
+          </div>
+          <div className="flex gap-1.5">
+            {(['all', 'wrong'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setReviewMode(mode)}
+                className={`min-h-9 rounded-full px-3.5 text-xs font-extrabold ${
+                  reviewMode === mode
+                    ? 'bg-emerald-900 text-white'
+                    : 'border border-line bg-white text-muted hover:text-emerald-800'
+                }`}
+              >
+                {mode === 'all' ? `All (${questions.length})` : `Wrong only (${wrongCount})`}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {visibleQuestions.length === 0 ? (
+          <EmptyState emoji="✅" title="No wrong answers — perfect score!" message="Switch to “All” to review your correct answers." />
+        ) : (
+          <ol className="space-y-3">
+            {visibleQuestions.map((question) => {
+              const questionNumber = questions.findIndex((item) => item.id === question.id) + 1;
+              const chosen = stored.answers[question.id];
+              const correct = chosen === question.answer;
+              const subject = subjectBySlug(question.subjectSlug);
+              return (
+                <li key={question.id} className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-emerald-900 px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+                      Q{questionNumber}
+                    </span>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
+                      {subject?.emoji} {subject?.name ?? question.subjectSlug} · {question.topic}
+                    </span>
+                    <span
+                      className={`ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
+                        correct
+                          ? 'bg-emerald-50 text-emerald-800'
+                          : chosen === undefined
+                            ? 'bg-amber-50 text-amber-800'
+                            : 'bg-rose-50 text-rose-800'
+                      }`}
+                    >
+                      {correct ? (
+                        <>
+                          <CheckCircle2 size={12} aria-hidden="true" /> Correct
+                        </>
+                      ) : chosen === undefined ? (
+                        <>
+                          <AlertTriangle size={12} aria-hidden="true" /> Not answered
+                        </>
+                      ) : (
+                        <>
+                          <XCircle size={12} aria-hidden="true" /> Wrong
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-sm font-extrabold leading-relaxed text-ink">{question.question}</p>
+                  <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+                    {question.options.map((option, optionIndex) => {
+                      const isCorrect = optionIndex === question.answer;
+                      const isChosen = optionIndex === chosen;
+                      return (
+                        <li
+                          key={option}
+                          className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
+                            isCorrect
+                              ? 'border-emerald-300 bg-emerald-50 font-bold text-emerald-950'
+                              : isChosen
+                                ? 'border-rose-300 bg-rose-50 text-rose-900'
+                                : 'border-line bg-white text-ink'
+                          }`}
+                        >
+                          <span className="font-extrabold">{String.fromCharCode(65 + optionIndex)}.</span>
+                          <span className="min-w-0 flex-1">{option}</span>
+                          {isCorrect && <CheckCircle2 size={14} className="shrink-0 text-emerald-600" aria-hidden="true" />}
+                          {isChosen && !isCorrect && <XCircle size={14} className="shrink-0 text-rose-600" aria-hidden="true" />}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="mt-2.5 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2 text-xs leading-relaxed text-emerald-950">
+                    <span className="font-extrabold">Explanation: </span>
+                    {question.explanation}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </section>
+    </div>
+  );
+};

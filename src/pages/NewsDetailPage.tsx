@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Layout } from '@/components/layout/Layout';
 import { Container } from '@/components/ui/Container';
@@ -25,17 +25,26 @@ const plainExcerpt = (markdown: string, max = 160) => {
 };
 
 export const NewsDetailPage = () => {
-  const { id } = useParams<{ id: string }>();
+  // The route param accepts a slug (canonical) or a legacy UUID id.
+  const { slug: id } = useParams<{ slug: string }>();
+  const navigate = useNavigate();
   // Per-article cache: revisits and back-navigation never refetch in-window.
   const articleQuery = useQuery({
     queryKey: ['public-notice', id ?? ''],
-    queryFn: () => apiGetPublic<NoticeData>(`/public-notices/${id}`),
+    queryFn: () => apiGetPublic<NoticeData>(`/public-notices/${encodeURIComponent(id ?? '')}`),
     enabled: !!id,
     staleTime: LIST_STALE,
     gcTime: LIST_GC,
     retry: false,
   });
   const article = articleQuery.data?.data ?? null;
+  const noticeId = article?.id ?? id ?? '';
+  // Old UUID links redirect to the canonical slug URL once the article loads.
+  useEffect(() => {
+    if (article?.slug && id && id !== article.slug) {
+      navigate(`/news/${encodeURIComponent(article.slug)}`, { replace: true });
+    }
+  }, [article?.slug, id, navigate]);
   const status: 'loading' | 'ready' | 'missing' | 'error' = !id
     ? 'missing'
     : articleQuery.isPending
@@ -49,20 +58,20 @@ export const NewsDetailPage = () => {
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    if (!id) return;
+    if (!noticeId) return;
     try {
-      setVote((localStorage.getItem(voteKey(id)) as Vote) ?? null);
+      setVote((localStorage.getItem(voteKey(noticeId)) as Vote) ?? null);
     } catch {
       /* private mode — voting still works, just not remembered */
     }
-  }, [id]);
+  }, [noticeId]);
 
   useEffect(() => {
     if (article) setCounts({ likeCount: article.likeCount, dislikeCount: article.dislikeCount });
   }, [article]);
 
   const castVote = async (next: 'like' | 'dislike') => {
-    if (!id || !article || voting) return;
+    if (!noticeId || !article || voting) return;
     const previous = vote;
     const toggled: Vote = previous === next ? null : next;
     setVote(toggled);
@@ -72,14 +81,14 @@ export const NewsDetailPage = () => {
     }));
     setVoting(true);
     try {
-      const res = await apiPost<{ likeCount: number; dislikeCount: number }>(`/public-notices/${id}/react`, {
+      const res = await apiPost<{ likeCount: number; dislikeCount: number }>(`/public-notices/${noticeId}/react`, {
         reaction: toggled,
         previous,
       });
       setCounts({ likeCount: res.data.likeCount, dislikeCount: res.data.dislikeCount });
       try {
-        if (toggled) localStorage.setItem(voteKey(id), toggled);
-        else localStorage.removeItem(voteKey(id));
+        if (toggled) localStorage.setItem(voteKey(noticeId), toggled);
+        else localStorage.removeItem(voteKey(noticeId));
       } catch {
         /* ignore */
       }
@@ -113,7 +122,9 @@ export const NewsDetailPage = () => {
 
   const siteOrigin =
     typeof window !== 'undefined' ? window.location.origin : 'https://www.learnwithuncletee.org';
-  const articleUrl = id ? `${siteOrigin}/news/${encodeURIComponent(id)}` : `${siteOrigin}/news`;
+  const articleUrl = id
+    ? `${siteOrigin}/news/${encodeURIComponent(article?.slug || id)}`
+    : `${siteOrigin}/news`;
   const articleDescription = article ? article.description || plainExcerpt(article.body) : '';
   const rawCover = article?.coverUrl || '/school.JPG';
   const absoluteCover = /^https?:\/\//i.test(rawCover)

@@ -32,6 +32,7 @@ const nav = [
   { label: 'Admissions', to: ROUTES.admissions },
   { label: 'Student Life', to: ROUTES.studentLife },
   { label: 'Services', to: ROUTES.services },
+  { label: 'Elearning', to: ROUTES.elearning },
   { label: 'News & Events', to: ROUTES.news },
   { label: 'Gallery', to: ROUTES.gallery },
   { label: 'UncleTeepedia', to: ROUTES.uncleTeepedia },

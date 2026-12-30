@@ -9,6 +9,7 @@ const prefixes = [
   '/site-preview',
   '/uncle-teepedia/watch',
   '/prudy',
+  '/learnwithuncletee-adminstrator',
   '/owner',
 ];
 

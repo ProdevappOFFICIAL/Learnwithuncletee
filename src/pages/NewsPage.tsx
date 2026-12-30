@@ -14,7 +14,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 const defaultFilters = ['All', 'Announcement', 'Academic', 'Sports', 'Cultural', 'Events', 'News'];
 
 const NewsCard = ({ article }: { article: NoticeData }) => (
-  <Link to={`/news/${article.id}`} className="group block border-b border-line pb-6">
+  <Link to={`/news/${article.slug || article.id}`} className="group block border-b border-line pb-6">
     <img
       src={article.coverUrl ?? '/school.JPG'}
       alt={article.title}
@@ -112,7 +112,7 @@ export const NewsPage = () => {
                     itemListElement: articles.slice(0, 10).map((a, i) => ({
                       '@type': 'ListItem',
                       position: i + 1,
-                      url: `${siteOrigin}/news/${a.id}`,
+                      url: `${siteOrigin}/news/${a.slug || a.id}`,
                       name: a.title,
                       ...(absoluteImage(a.coverUrl) ? { image: absoluteImage(a.coverUrl) } : {}),
                     })),

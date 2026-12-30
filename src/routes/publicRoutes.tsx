@@ -13,6 +13,7 @@ import { NewsDetailPage } from '@/pages/NewsDetailPage';
 import { FormPage } from '@/pages/FormPage';
 import { UncleTeepediaPage } from '@/pages/UncleTeepediaPage';
 import { AssistancePage } from '@/pages/AssistancePage';
+import { ElearningApp } from '@/elearning/ElearningApp';
 
 /**
  * A public page linked to a private route (`/login`, `/dashboard`, ...).
@@ -46,9 +47,10 @@ export const PublicRoutes = () => (
     <Route path="/contact" element={<ContactPage />} />
     <Route path="/assistance" element={<AssistancePage />} />
     <Route path="/news" element={<NewsPage />} />
-    <Route path="/news/:id" element={<NewsDetailPage />} />
+    <Route path="/news/:slug" element={<NewsDetailPage />} />
     <Route path="/form/:id" element={<FormPage />} />
     <Route path="/uncle-teepedia" element={<UncleTeepediaPage />} />
+    <Route path="/elearning/*" element={<ElearningApp />} />
     <Route path="*" element={<AppRouteBridge />} />
   </Routes>
 );

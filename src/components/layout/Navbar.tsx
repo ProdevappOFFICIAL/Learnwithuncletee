@@ -40,10 +40,20 @@ export const Navbar = () => {
   const logoSrc = siteLogoSrc(site.logo, { preview: Boolean(siteEdit?.editMode) });
   const christmasLogo = logoSrc === CHRISTMAS_LOGO;
   const baseNavLinks = (site.nav ?? []) as Array<{ label: string; to: string }>;
-  // Falls back gracefully when a school has already customised its nav array.
-  const navLinks = baseNavLinks.some((link) => link.to === ROUTES.uncleTeepedia)
-    ? baseNavLinks
-    : [...baseNavLinks, { label: 'UncleTeepedia', to: ROUTES.uncleTeepedia }];
+  // Falls back gracefully when a school has already customised its nav array:
+  // feature links (Elearning, UncleTeepedia) are still added if they are missing.
+  const navWithElearning = [...baseNavLinks];
+  if (!navWithElearning.some((link) => link.to === ROUTES.elearning)) {
+    const newsIndex = navWithElearning.findIndex((link) => link.to === ROUTES.news);
+    navWithElearning.splice(
+      newsIndex >= 0 ? newsIndex : navWithElearning.length,
+      0,
+      { label: 'Elearning', to: ROUTES.elearning },
+    );
+  }
+  const navLinks = navWithElearning.some((link) => link.to === ROUTES.uncleTeepedia)
+    ? navWithElearning
+    : [...navWithElearning, { label: 'UncleTeepedia', to: ROUTES.uncleTeepedia }];
   const navigate = useNavigate();
   const location = useLocation();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -160,14 +170,20 @@ export const Navbar = () => {
         </Link>
 
         {/* Desktop links: dot sits centered under the active label */}
-        <div className="hidden items-center gap-1 xl:flex">
+        <div className="hidden items-center gap-0.5 xl:flex">
           {navLinks.map((l, index) => (
             <NavLink
               key={`${l.to}-${index}`}
               to={l.to}
               className={({ isActive }) =>
-                `group relative rounded px-2.5 py-2 pb-3 text-xs font-semibold transition-colors ${
-                  isActive ? 'text-brand-700' : 'text-muted hover:text-brand-700'
+                `group relative whitespace-nowrap rounded px-2 py-2 pb-3 text-[11px] font-semibold transition-colors 2xl:px-2.5 2xl:text-xs ${
+                  l.to === ROUTES.elearning
+                    ? isActive
+                      ? 'bg-brand-50 text-brand-800'
+                      : 'text-brand-700 hover:bg-brand-50'
+                    : isActive
+                      ? 'text-brand-700'
+                      : 'text-muted hover:text-brand-700'
                 }`
               }
             >

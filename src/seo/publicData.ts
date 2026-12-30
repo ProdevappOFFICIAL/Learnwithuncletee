@@ -74,6 +74,8 @@ export const isPublicPath = (pathname: string) =>
   Boolean(pageKeyByPath[pathname]) ||
   pathname === '/uncle-teepedia' ||
   pathname === '/assistance' ||
+  pathname === '/elearning' ||
+  pathname.startsWith('/elearning/') ||
   /^\/news\/[^/]+\/?$/.test(pathname) ||
   /^\/form\/[^/]+\/?$/.test(pathname);
 
@@ -156,6 +158,156 @@ const defaultSeoFor = (key?: SitePageKey): PublicSeo => {
     image: ogImage(heroImageOf(key)),
     type: 'website',
     robots: 'index, follow, max-image-preview:large, max-snippet:-1',
+  };
+};
+
+const elearningSeoFor = (
+  pathname: string,
+): { title: string; description: string; robots?: string } => {
+  if (pathname === '/elearning') {
+    return {
+      title: 'Elearning — Study Notes, Videos, CBT Practice & AI Study Help',
+      description:
+        'Learnwithuncletee Elearning: free study notes, video lessons, timed CBT practice, WAEC/NECO/JAMB past questions and Ask & Answer for JSS and SSS pupils.',
+    };
+  }
+  if (pathname.startsWith('/elearning/study/')) {
+    return {
+      title: 'Subject Study Notes',
+      description:
+        'Read lessons, key points, worksheets and video lessons for this subject by class.',
+    };
+  }
+  const sections: Array<[string, { title: string; description: string; robots?: string }]> = [
+    [
+      '/elearning/study',
+      {
+        title: 'Study Library',
+        description: 'Browse study notes and lessons by class and subject for JSS 1 to SSS 3.',
+      },
+    ],
+    [
+      '/elearning/lessons/',
+      {
+        title: 'Lesson Notes',
+        description:
+          'Read clear, exam-focused lesson notes with objectives, key points and practice links.',
+      },
+    ],
+    [
+      '/elearning/videos/',
+      {
+        title: 'Video Lesson',
+        description: 'Watch a video lesson with chapters and related practice.',
+      },
+    ],
+    [
+      '/elearning/videos',
+      {
+        title: 'Video Lessons',
+        description: 'Watch short video lessons for JSS and SSS subjects.',
+      },
+    ],
+    [
+      '/elearning/practice/',
+      {
+        title: 'CBT Practice',
+        description: 'Take a timed CBT practice set with instant scoring and explanations.',
+      },
+    ],
+    [
+      '/elearning/practice',
+      {
+        title: 'CBT Practice Centre',
+        description:
+          'Timed CBT practice for JAMB, WAEC, NECO and BECE with corrections and explanations.',
+      },
+    ],
+    [
+      '/elearning/past-questions',
+      {
+        title: 'Past Questions',
+        description: 'WAEC, NECO, JAMB and BECE past questions with answers and explanations.',
+      },
+    ],
+    [
+      '/elearning/questions/ask',
+      {
+        title: 'Ask a Question',
+        description: 'Post a question for Learnwithuncletee teachers and classmates.',
+      },
+    ],
+    [
+      '/elearning/questions/',
+      {
+        title: 'Question & Answers',
+        description: 'Answers from teachers, classmates and the AI Study Buddy.',
+      },
+    ],
+    [
+      '/elearning/questions',
+      {
+        title: 'Ask & Answer',
+        description:
+          'Ask academic and school-based questions and get answers from teachers and the AI Study Buddy.',
+      },
+    ],
+    [
+      '/elearning/leaderboard',
+      {
+        title: 'Leaderboard',
+        description:
+          'Top learners this week — earned through CBT practice and completed lessons.',
+      },
+    ],
+    [
+      '/elearning/news/',
+      {
+        title: 'Study Guide',
+        description: 'Practical study tips, exam guides and subject advice from Learnwithuncletee.',
+      },
+    ],
+    [
+      '/elearning/news',
+      {
+        title: 'News & Study Tips',
+        description: 'Exam updates, subject guides and study habits for secondary school pupils.',
+      },
+    ],
+    [
+      '/elearning/me',
+      {
+        title: 'My Learning',
+        description: 'Track your completed lessons, saved topics and CBT results.',
+        robots: 'noindex, follow',
+      },
+    ],
+    [
+      '/elearning/ai',
+      {
+        title: 'AI Study Buddy',
+        description: 'Ask the AI Study Buddy to explain topics, solve problems and quiz you.',
+      },
+    ],
+    [
+      '/elearning/search',
+      {
+        title: 'Search Elearning',
+        description:
+          'Search Elearning subjects, lessons, videos, past questions and study guides.',
+        robots: 'noindex, follow',
+      },
+    ],
+  ];
+  const match = sections.find(([prefix]) =>
+    pathname === prefix ||
+    pathname.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`),
+  );
+  if (match) return match[1];
+  return {
+    title: 'Elearning',
+    description:
+      'Learnwithuncletee Elearning — study notes, video lessons, CBT practice, past questions and AI study help for JSS and SSS pupils.',
   };
 };
 
@@ -282,7 +434,7 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
               itemListElement: items.slice(0, 10).map((item: any, index: number) => ({
                 '@type': 'ListItem',
                 position: index + 1,
-                url: `${SITE_URL}/news/${encodeURIComponent(item.id)}`,
+                url: `${SITE_URL}/news/${encodeURIComponent(item.slug || item.id)}`,
                 name: item.title,
                 ...(item.coverUrl ? { image: absoluteUrl(item.coverUrl) } : {}),
               })),
@@ -303,12 +455,15 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
 
   const newsMatch = pathname.match(/^\/news\/([^/]+)$/);
   if (newsMatch) {
-    const id = newsMatch[1];
-    const article = await getJson<{ data?: any }>(`/public-notices/${encodeURIComponent(id)}`);
+    const slugOrId = decodeURIComponent(newsMatch[1]);
+    const article = await getJson<{ data?: any }>(
+      `/public-notices/${encodeURIComponent(slugOrId)}`,
+    );
     if (article?.data) {
       const item = article.data;
       const articleImage = item.coverUrl || pageHero;
-      const articleUrl = `${SITE_URL}${pathname}`;
+      // Canonical URL always uses the slug (old UUID links still resolve).
+      const articleUrl = `${SITE_URL}/news/${encodeURIComponent(item.slug || slugOrId)}`;
       const articleDescription =
         item.description || excerptFromMarkdown(item.body) || fallback.description;
       seo = {
@@ -366,7 +521,7 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
           },
         ],
       };
-      seeds.push({ key: ['public-notice', id], value: { data: item } });
+      seeds.push({ key: ['public-notice', slugOrId], value: { data: item } });
     }
   }
 
@@ -429,6 +584,46 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
       description:
         'Get answers about admissions, programmes, school contact details and more, or send an enquiry and book a callback with Learnwithuncletee.',
       url: `${SITE_URL}/assistance`,
+    };
+  }
+
+  if (pathname === '/elearning' || pathname.startsWith('/elearning/')) {
+    const elearning = elearningSeoFor(pathname);
+    const breadcrumbItems: object[] = [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
+      { '@type': 'ListItem', position: 2, name: 'Elearning', item: `${SITE_URL}/elearning` },
+    ];
+    if (pathname !== '/elearning') {
+      breadcrumbItems.push({
+        '@type': 'ListItem',
+        position: 3,
+        name: elearning.title,
+        item: `${SITE_URL}${pathname}`,
+      });
+    }
+    seo = {
+      ...seo,
+      title: titleWithSite(elearning.title),
+      description: elearning.description,
+      url: `${SITE_URL}${pathname}`,
+      ...(elearning.robots ? { robots: elearning.robots } : {}),
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': pathname === '/elearning' ? 'CollectionPage' : 'WebPage',
+          name: titleWithSite(elearning.title),
+          description: elearning.description,
+          url: `${SITE_URL}${pathname}`,
+          inLanguage: 'en-NG',
+          isPartOf: { '@type': 'WebSite', name: 'Learnwithuncletee', url: SITE_URL },
+          about: { '@type': 'Thing', name: 'Secondary school elearning' },
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: breadcrumbItems,
+        },
+      ],
     };
   }
 
