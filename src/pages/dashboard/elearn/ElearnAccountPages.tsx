@@ -81,7 +81,6 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
   const config = ROLE_CONFIG[role];
   const { user: currentStaff } = useElearnStaff();
   const { data, loading, error, reload, setError } = useElearnStaffList<any>(config.endpoint);
-  const { data: classes } = useElearnStaffList<any>('/classes');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [open, setOpen] = useState(false);
@@ -92,7 +91,6 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
     password: '',
     status: 'ACTIVE',
     role: role as AccountRole,
-    classSlug: '',
   });
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -122,7 +120,7 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
     return data.filter((account) => {
       if (statusFilter !== 'ALL' && account.status !== statusFilter) return false;
       if (!q) return true;
-      return `${account.name} ${account.email} ${account.className ?? ''}`.toLowerCase().includes(q);
+      return `${account.name} ${account.email}`.toLowerCase().includes(q);
     });
   }, [data, query, statusFilter]);
 
@@ -130,7 +128,7 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ name: '', email: '', password: '', status: 'ACTIVE', role, classSlug: '' });
+    setForm({ name: '', email: '', password: '', status: 'ACTIVE', role });
     setFormError(null);
     setOpen(true);
   };
@@ -143,7 +141,6 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
       password: '',
       status: account.status ?? 'ACTIVE',
       role: account.role ?? role,
-      classSlug: account.classSlug ?? '',
     });
     setFormError(null);
     setOpen(true);
@@ -164,7 +161,6 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
           email: form.email,
           status: form.status,
           role: form.role,
-          classSlug: form.classSlug || null,
         };
         await elearnApi.patch('staff', `/accounts/${editing.id}`, payload);
         if (form.password) {
@@ -175,7 +171,6 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
           name: form.name,
           email: form.email,
           password: form.password,
-          classSlug: form.classSlug || undefined,
         };
         if (role === 'STUDENT') payload.status = form.status;
         await elearnApi.post('staff', config.endpoint, payload);
@@ -310,7 +305,6 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
                 </div>
                 <p className="mt-0.5 truncate text-[11px] font-semibold text-muted">
                   {account.email}
-                  {account.className ? ` · ${account.className}` : ''}
                   {account.role !== role ? ` · ${account.role}` : ''}
                 </p>
               </div>
@@ -390,14 +384,6 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
               </select>
             </Field>
           </div>
-          {(form.role === 'STUDENT' || role === 'STUDENT') && (
-            <Field label="Class">
-              <select value={form.classSlug} onChange={(e) => setForm({ ...form, classSlug: e.target.value })} className={inputCls}>
-                <option value="">No class</option>
-                {classes.map((cls) => <option key={cls.id} value={cls.slug}>{cls.name}</option>)}
-              </select>
-            </Field>
-          )}
         </form>
       </SlideOver>
 
@@ -469,120 +455,6 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
             </div>
           </section>
         )}
-      </SlideOver>
-    </div>
-  );
-};
-
-// ─── Classes ───────────────────────────────────────────────────────────────────
-
-export const ElearnClassesPage = () => {
-  const { data, loading, error, reload, setError } = useElearnStaffList<any>('/classes');
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<any | null>(null);
-  const [form, setForm] = useState({ name: '', slug: '', level: 'Senior', order: 0 });
-  const [saving, setSaving] = useState(false);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
-
-  const openCreate = () => {
-    setEditing(null);
-    setForm({ name: '', slug: '', level: 'Senior', order: data.length + 1 });
-    setFormError(null);
-    setOpen(true);
-  };
-  const openEdit = (cls: any) => {
-    setEditing(cls);
-    setForm({ name: cls.name ?? '', slug: cls.slug ?? '', level: cls.level ?? 'Senior', order: Number(cls.order) || 0 });
-    setFormError(null);
-    setOpen(true);
-  };
-  const save = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setFormError(null);
-    if (!form.name.trim()) return setFormError('Class name is required.');
-    setSaving(true);
-    try {
-      const payload = { ...form, order: Number(form.order) || 0 };
-      if (editing) await elearnApi.patch('staff', `/classes/${editing.id}`, payload);
-      else await elearnApi.post('staff', '/classes', payload);
-      setOpen(false);
-      await reload();
-    } catch (err: any) {
-      setFormError(err?.message ?? 'Could not save class.');
-    } finally {
-      setSaving(false);
-    }
-  };
-  const remove = async (cls: any) => {
-    if (!window.confirm(`Delete class “${cls.name}”?`)) return;
-    setBusyId(cls.id);
-    try {
-      await elearnApi.del('staff', `/classes/${cls.id}`);
-      await reload();
-    } catch (err: any) {
-      setError(err?.message ?? 'Could not delete class.');
-    } finally {
-      setBusyId(null);
-    }
-  };
-
-  return (
-    <div>
-      <PageHeader
-        title="Classes"
-        description="Class levels (JSS 1 – SSS 3) used to group subjects, lessons, videos, questions and students."
-        action={<button type="button" onClick={openCreate} className={btnPrimary}><Plus size={14} aria-hidden="true" /> Add class</button>}
-      />
-      <ErrorBanner message={error} />
-      {loading ? (
-        <LoadingBlock />
-      ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {data.map((cls) => (
-            <article key={cls.id} className="rounded border border-line bg-white p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-extrabold text-ink">{cls.name}</h3>
-                  <p className="text-[10px] font-semibold text-muted">/{cls.slug}</p>
-                </div>
-                <span className={`rounded px-2 py-0.5 text-[9px] font-extrabold uppercase ${cls.level === 'Junior' ? 'bg-sky-50 text-sky-800' : 'bg-violet-50 text-violet-800'}`}>{cls.level}</span>
-              </div>
-              <p className="mt-2 text-[10px] font-semibold text-muted">Order {cls.order}</p>
-              <div className="mt-3 flex gap-1.5 border-t border-line pt-3">
-                <button type="button" onClick={() => openEdit(cls)} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400"><Pencil size={11} aria-hidden="true" /> Edit</button>
-                <button type="button" onClick={() => remove(cls)} disabled={busyId === cls.id} className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50"><Trash2 size={11} aria-hidden="true" /> Delete</button>
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
-
-      <SlideOver
-        open={open}
-        onClose={() => setOpen(false)}
-        title={editing ? 'Edit class' : 'Add class'}
-        footer={
-          <>
-            <button type="button" onClick={() => setOpen(false)} className={btnGhost}>Cancel</button>
-            <button type="submit" form="class-form" disabled={saving} className={btnPrimary}>{saving ? 'Saving…' : editing ? 'Save changes' : 'Create class'}</button>
-          </>
-        }
-      >
-        <ErrorBanner message={formError} />
-        <form id="class-form" onSubmit={save} className="space-y-4">
-          <Field label="Name"><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputCls} placeholder="JSS 1" required /></Field>
-          <Field label="Slug (optional)"><input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} className={inputCls} placeholder="jss1" /></Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Level">
-              <select value={form.level} onChange={(e) => setForm({ ...form, level: e.target.value })} className={inputCls}>
-                <option value="Junior">Junior</option>
-                <option value="Senior">Senior</option>
-              </select>
-            </Field>
-            <Field label="Order"><input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: Number(e.target.value) })} className={inputCls} /></Field>
-          </div>
-        </form>
       </SlideOver>
     </div>
   );

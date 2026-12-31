@@ -88,7 +88,7 @@ export const MyLearningPage = () => {
       {user ? (
         <p className="mb-5 flex flex-wrap items-center gap-2 rounded border border-brand-200 bg-brand-50/70 px-4 py-3 text-xs leading-relaxed text-brand-900">
           <span>
-            Signed in as <strong>{user.name}</strong> ({user.email}){user.className ? ` · ${user.className}` : ''}. Progress syncs with the Elearn account.
+            Signed in as <strong>{user.name}</strong> ({user.email}). Progress syncs with the Elearn account.
           </span>
           {syncing && <span className="rounded bg-white px-2 py-0.5 text-[10px] font-extrabold text-brand-700">Syncing…</span>}
         </p>
@@ -259,13 +259,13 @@ export const MyLearningPage = () => {
 
       {/* CBT history */}
       <section className="mt-9">
-        <SectionTitle eyebrow="Practice history" title="Recent CBT results" action={{ label: 'Practice centre', to: '/elearning/practice' }} />
+        <SectionTitle eyebrow="Practice history" title="Recent CBT results" action={{ label: 'CBT Simulator', to: '/elearning/cbt' }} />
         {!hydrated ? (
           <div className="h-20 animate-pulse rounded border border-line bg-white" />
         ) : results.length === 0 ? (
           <EmptyState icon="flask-conical" title="No CBT attempts yet" message="Take a timed drill to see your score, corrections and explanations here.">
-            <Link to="/elearning/practice" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
-              Start CBT practice <ArrowRight size={14} aria-hidden="true" />
+            <Link to="/elearning/cbt" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
+              Start CBT <ArrowRight size={14} aria-hidden="true" />
             </Link>
           </EmptyState>
         ) : (
@@ -277,12 +277,26 @@ export const MyLearningPage = () => {
                   <span className="block truncate text-sm font-extrabold text-ink">{result.examTitle}</span>
                   <span className="mt-0.5 block text-[11px] text-muted">{result.score}/{result.total} correct · {result.date}</span>
                 </span>
-                <Link to={`/elearning/practice/${result.examId}/result`} state={result} className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line px-3 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
+                <Link
+                  to={
+                    result.mode
+                      ? `/elearning/cbt/session/${result.examId}/result`
+                      : `/elearning/practice/${result.examId}/result`
+                  }
+                  state={result}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line px-3 text-[11px] font-extrabold text-brand-800 hover:border-brand-400"
+                >
                   View corrections
                 </Link>
-                <Link to={`/elearning/practice/${result.examId}`} className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line px-3 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
-                  <RotateCcw size={12} aria-hidden="true" /> Retry
-                </Link>
+                {result.mode ? (
+                  <Link to="/elearning/cbt" className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line px-3 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
+                    <RotateCcw size={12} aria-hidden="true" /> New CBT
+                  </Link>
+                ) : (
+                  <Link to={`/elearning/practice/${result.examId}`} className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line px-3 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
+                    <RotateCcw size={12} aria-hidden="true" /> Retry
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

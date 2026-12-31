@@ -245,7 +245,7 @@ export const ElearnLeaderboardPage = () => {
   const [query, setQuery] = useState('');
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return data.filter((entry) => !q || `${entry.name} ${entry.className}`.toLowerCase().includes(q));
+    return data.filter((entry) => !q || `${entry.name}`.toLowerCase().includes(q));
   }, [data, query]);
 
   return (
@@ -260,7 +260,7 @@ export const ElearnLeaderboardPage = () => {
         }
       />
       <ErrorBanner message={error} />
-      <SearchField value={query} onChange={setQuery} placeholder="Search learners or classes…" className="mb-4 max-w-sm" />
+      <SearchField value={query} onChange={setQuery} placeholder="Search learners…" className="mb-4 max-w-sm" />
 
       {loading ? (
         <LoadingBlock />
@@ -271,12 +271,12 @@ export const ElearnLeaderboardPage = () => {
         </div>
       ) : (
         <div className="overflow-hidden rounded border border-line bg-white">
-          <div className="hidden grid-cols-[60px_1.5fr_1fr_auto_auto_auto] items-center gap-3 border-b border-line bg-cream px-4 py-2.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted md:grid">
-            <span>Rank</span><span>Learner</span><span>Class</span><span>CBTs</span><span>Accuracy</span><span>XP</span>
+          <div className="hidden grid-cols-[60px_1.5fr_auto_auto_auto] items-center gap-3 border-b border-line bg-cream px-4 py-2.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted md:grid">
+            <span>Rank</span><span>Learner</span><span>CBTs</span><span>Accuracy</span><span>XP</span>
           </div>
           <ol className="divide-y divide-line">
             {filtered.map((entry, index) => (
-              <li key={entry.userId ?? entry.name} className="grid grid-cols-[44px_1fr_auto] items-center gap-3 px-4 py-3 md:grid-cols-[60px_1.5fr_1fr_auto_auto_auto]">
+              <li key={entry.userId ?? entry.name} className="grid grid-cols-[44px_1fr_auto] items-center gap-3 px-4 py-3 md:grid-cols-[60px_1.5fr_auto_auto_auto]">
                 <span className={`flex h-8 w-8 items-center justify-center rounded text-xs font-extrabold ${index < 3 ? 'bg-amber-100 text-amber-800' : 'bg-cream text-muted'}`}>{index + 1}</span>
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 truncate text-xs font-extrabold text-ink">
@@ -284,10 +284,9 @@ export const ElearnLeaderboardPage = () => {
                     <ElearnIcon name={leaderboardIconKey(index)} size={14} className="shrink-0 text-brand-600" />
                   </span>
                   <span className="flex items-center gap-1 text-[10px] font-semibold text-muted md:hidden">
-                    {entry.className} · {entry.cbtCount} CBTs · {entry.accuracy}% accuracy · streak {entry.streak}d
+                    {entry.cbtCount} CBTs · {entry.accuracy}% accuracy · streak {entry.streak}d
                   </span>
                 </span>
-                <span className="hidden truncate text-xs font-semibold text-muted md:block">{entry.className}</span>
                 <span className="hidden text-xs font-semibold text-muted md:block">{entry.cbtCount}</span>
                 <span className="hidden items-center gap-1 text-xs font-semibold text-muted md:inline-flex">
                   {entry.accuracy}% · <Flame size={12} className="text-orange-500" aria-hidden="true" /> {entry.streak}d

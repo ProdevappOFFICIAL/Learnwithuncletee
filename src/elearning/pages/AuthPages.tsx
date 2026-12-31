@@ -8,8 +8,6 @@ import {
 import { resolveElearnRedirect, schoolSiteHref } from '@/elearning/hostUtils';
 import { ArrowRight, LogIn, UserPlus } from 'lucide-react';
 import { useElearnLearner } from '../auth/ElearnAuthContext';
-import { useElearnPublic, elearnKeys } from '../api';
-import type { ElearnBootstrap } from '../types';
 import { btnPrimary } from '@/components/elearn-admin/ElearnAdminUI';
 
 const fieldCls =
@@ -28,8 +26,8 @@ const AuthShell = ({
   subtitle: string;
   children: React.ReactNode;
 }) => (
-  <div className="mx-auto grid max-w-4xl gap-6 lg:grid-cols-[.9fr_1.1fr] lg:items-center">
-    <div className="relative overflow-hidden rounded bg-brand-900 p-6 text-white sm:p-8">
+  <div className="mx-auto grid min-h-[calc(100vh-220px)] max-w-5xl overflow-hidden rounded border border-line bg-white shadow-[0_24px_70px_-48px_rgba(5,46,26,0.55)] lg:grid-cols-[0.95fr_1.05fr]">
+    <div className="relative flex flex-col justify-center overflow-hidden bg-brand-900 p-8 text-white sm:p-11">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-70"
@@ -42,17 +40,17 @@ const AuthShell = ({
         <span className="flex h-12 w-12 items-center justify-center rounded bg-lime-accent text-brand-900">
           {icon}
         </span>
-        <p className="mt-4 text-[10px] font-extrabold uppercase tracking-[0.2em] text-lime-accent">{eyebrow}</p>
-        <h1 className="mt-1.5 font-display text-2xl font-extrabold leading-tight sm:text-3xl">{title}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-brand-50/80">{subtitle}</p>
-        <ul className="mt-5 space-y-2 text-xs font-semibold text-brand-50/75">
+        <p className="mt-6 text-[10px] font-extrabold uppercase tracking-[0.2em] text-lime-accent">{eyebrow}</p>
+        <h1 className="mt-2 font-display text-3xl font-extrabold leading-tight sm:text-4xl">{title}</h1>
+        <p className="mt-3 max-w-md text-sm leading-relaxed text-brand-50/80">{subtitle}</p>
+        <ul className="mt-8 space-y-3 text-xs font-semibold text-brand-50/75">
           <li>• Separate Elearn student account — not your school portal login.</li>
-          <li>• Sync lesson progress, bookmarks and CBT results across devices.</li>
-          <li>• Climb the leaderboard and ask teachers in Ask &amp; Answer.</li>
+          <li>• Sync lesson progress, bookmarks, CBT results and leaderboard XP across devices.</li>
+          <li>• Practise JAMB, WAEC, NECO and custom CBTs with detailed corrections.</li>
         </ul>
       </div>
     </div>
-    <div className="rounded border border-line bg-white p-5 sm:p-7">{children}</div>
+    <div className="flex flex-col justify-center p-6 sm:p-10 lg:p-12">{children}</div>
   </div>
 );
 
@@ -99,7 +97,7 @@ export const ElearnLoginPage = () => {
           {error}
         </p>
       )}
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-5">
         <label className="block text-[11px] font-extrabold text-ink">
           Email
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" className={fieldCls} required />
@@ -128,8 +126,7 @@ export const ElearnLoginPage = () => {
 export const ElearnRegisterPage = () => {
   const { user, register } = useElearnLearner();
   const navigate = useNavigate();
-  const { data: bootstrap } = useElearnPublic<ElearnBootstrap>(elearnKeys.bootstrap, '/bootstrap');
-  const [form, setForm] = useState({ name: '', email: '', classSlug: '', password: '', confirm: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingMessage, setPendingMessage] = useState<string | null>(null);
@@ -155,7 +152,6 @@ export const ElearnRegisterPage = () => {
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
-        ...(form.classSlug ? { classSlug: form.classSlug } : {}),
       });
       if (result.requiresApproval) {
         setPendingMessage(result.message);
@@ -200,26 +196,15 @@ export const ElearnRegisterPage = () => {
           {error}
         </p>
       )}
-      <form onSubmit={submit} className="space-y-4">
+      <form onSubmit={submit} className="space-y-5">
         <label className="block text-[11px] font-extrabold text-ink">
           Full name
           <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoComplete="name" placeholder="e.g. Tolu Adebayo" className={fieldCls} required />
         </label>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block text-[11px] font-extrabold text-ink">
-            Email
-            <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" placeholder="you@example.com" className={fieldCls} required />
-          </label>
-          <label className="block text-[11px] font-extrabold text-ink">
-            Class (optional)
-            <select value={form.classSlug} onChange={(e) => setForm({ ...form, classSlug: e.target.value })} className={fieldCls}>
-              <option value="">Select your class</option>
-              {(bootstrap?.classes ?? []).map((cls) => (
-                <option key={cls.slug} value={cls.slug}>{cls.name}</option>
-              ))}
-            </select>
-          </label>
-        </div>
+        <label className="block text-[11px] font-extrabold text-ink">
+          Email
+          <input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} autoComplete="email" placeholder="you@example.com" className={fieldCls} required />
+        </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block text-[11px] font-extrabold text-ink">
             Password

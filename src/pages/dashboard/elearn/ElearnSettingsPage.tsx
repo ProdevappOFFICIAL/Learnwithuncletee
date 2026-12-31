@@ -252,7 +252,7 @@ export const ElearnSettingsPage = () => {
       >
         <ErrorBanner message={milestoneError} />
         <form id="milestone-form" onSubmit={saveMilestone} className="space-y-4">
-          <Field label="Title"><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={inputCls} placeholder="SSS 3 Mock Examination" required /></Field>
+          <Field label="Title"><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={inputCls} placeholder="JAMB UTME 2027" required /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Exam body / label"><input value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} className={inputCls} /></Field>
             <Field label="Date text"><input value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={inputCls} placeholder="15 Feb 2027" /></Field>

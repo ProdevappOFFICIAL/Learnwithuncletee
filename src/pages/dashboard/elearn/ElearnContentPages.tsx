@@ -5,7 +5,6 @@ import { ElearnIcon, contentIconKey, subjectIconKey } from '@/elearning/icons';
 import {
   btnGhost,
   btnPrimary,
-  ClassChecks,
   ErrorBanner,
   Field,
   FilterTabs,
@@ -76,12 +75,10 @@ const emptySubject = {
   description: '',
   order: 0,
   status: 'PUBLISHED',
-  classSlugs: [] as string[],
 };
 
 export const ElearnSubjectsPage = () => {
   const { data, loading, error, reload, setError } = useElearnStaffList<any>('/subjects');
-  const { data: classes } = useElearnStaffList<any>('/classes');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
@@ -111,7 +108,6 @@ export const ElearnSubjectsPage = () => {
       description: subject.description ?? '',
       order: Number(subject.order) || 0,
       status: subject.status ?? 'PUBLISHED',
-      classSlugs: subject.classSlugs ?? [],
     });
     setFormError(null);
     setOpen(true);
@@ -141,7 +137,7 @@ export const ElearnSubjectsPage = () => {
     <div>
       <PageHeader
         title="Subjects"
-        description="Subjects group lessons, videos, questions and Q&A. Link each subject to the classes that study it."
+        description="Subjects group lessons, videos, past questions and Q&A. Every subject appears automatically in the Question Bank and Study library."
         action={
           <button type="button" onClick={openCreate} className={btnPrimary}>
             <Plus size={14} aria-hidden="true" /> Add subject
@@ -174,13 +170,6 @@ export const ElearnSubjectsPage = () => {
                 </div>
               </div>
               <p className="mt-2.5 line-clamp-2 flex-1 text-xs leading-relaxed text-muted">{subject.description || 'No description.'}</p>
-              <div className="mt-3 flex flex-wrap gap-1">
-                {(subject.classSlugs ?? []).map((slug: string) => (
-                  <span key={slug} className="rounded bg-cream px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-muted">
-                    {slug}
-                  </span>
-                ))}
-              </div>
               <div className="mt-3 border-t border-line pt-3">
                 <RowActions onEdit={() => openEdit(subject)} onDelete={() => remove(subject.id, subject.name)} busy={busyId === subject.id} />
               </div>
@@ -216,9 +205,8 @@ export const ElearnSubjectsPage = () => {
               </select>
             </Field>
           </div>
-          <Field label="Gradient classes"><input value={form.gradient} onChange={(e) => setForm({ ...form, gradient: e.target.value })} className={inputCls} placeholder="from-brand-500 to-teal-700" /></Field>
+          <Field label="Gradient"><input value={form.gradient} onChange={(e) => setForm({ ...form, gradient: e.target.value })} className={inputCls} placeholder="from-brand-500 to-teal-700" /></Field>
           <Field label="Description"><textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className={textareaCls} /></Field>
-          <Field label="Classes"><ClassChecks classes={classes} value={form.classSlugs} onChange={(classSlugs) => setForm({ ...form, classSlugs })} /></Field>
         </form>
       </SlideOver>
     </div>
@@ -231,7 +219,6 @@ const emptyLesson = {
   title: '',
   slug: '',
   subjectSlug: '',
-  classSlugs: [] as string[],
   summary: '',
   unit: '',
   durationMins: 15,
@@ -253,7 +240,6 @@ const parseResources = (value: string) =>
 export const ElearnLessonsPage = () => {
   const { data, loading, error, reload, setError } = useElearnStaffList<any>('/lessons');
   const { data: subjects } = useElearnStaffList<any>('/subjects');
-  const { data: classes } = useElearnStaffList<any>('/classes');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [open, setOpen] = useState(false);
@@ -290,7 +276,6 @@ export const ElearnLessonsPage = () => {
         title: detail.title ?? '',
         slug: detail.slug ?? '',
         subjectSlug: detail.subjectSlug ?? '',
-        classSlugs: detail.classSlugs ?? [],
         summary: detail.summary ?? '',
         unit: detail.unit ?? '',
         durationMins: Number(detail.durationMins) || 15,
@@ -368,9 +353,7 @@ export const ElearnLessonsPage = () => {
               <p className="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed text-muted">{lesson.summary || 'No summary.'}</p>
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-muted">
                 <span className="rounded bg-cream px-2 py-0.5">{lesson.durationMins} min</span>
-                {(lesson.classSlugs ?? []).map((slug: string) => (
-                  <span key={slug} className="rounded bg-cream px-2 py-0.5 uppercase">{slug}</span>
-                ))}
+                {lesson.unit && <span className="rounded bg-cream px-2 py-0.5">{lesson.unit}</span>}
                 <span className="ml-auto">/{lesson.slug}</span>
               </div>
               <div className="mt-3 border-t border-line pt-3">
@@ -414,7 +397,6 @@ export const ElearnLessonsPage = () => {
                 <Field label="Duration (min)"><input type="number" min={1} value={form.durationMins} onChange={(e) => setForm({ ...form, durationMins: Number(e.target.value) })} className={inputCls} /></Field>
               </div>
             </div>
-            <Field label="Classes"><ClassChecks classes={classes} value={form.classSlugs} onChange={(classSlugs) => setForm({ ...form, classSlugs })} /></Field>
             <Field label="Summary"><textarea value={form.summary} onChange={(e) => setForm({ ...form, summary: e.target.value })} rows={2} className={textareaCls} /></Field>
             <Field label="Learning objectives" hint="One objective per line."><textarea value={form.objectives} onChange={(e) => setForm({ ...form, objectives: e.target.value })} rows={3} className={textareaCls} /></Field>
             <Field label="Lesson notes" hint="Separate paragraphs with a blank line."><textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} rows={9} className={textareaCls} /></Field>
@@ -438,7 +420,6 @@ const emptyVideo = {
   title: '',
   slug: '',
   subjectSlug: '',
-  classSlugs: [] as string[],
   description: '',
   durationMins: 10,
   videoUrl: '',
@@ -452,7 +433,6 @@ const emptyVideo = {
 export const ElearnVideosPage = () => {
   const { data, loading, error, reload, setError } = useElearnStaffList<any>('/videos');
   const { data: subjects } = useElearnStaffList<any>('/subjects');
-  const { data: classes } = useElearnStaffList<any>('/classes');
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
@@ -483,7 +463,6 @@ export const ElearnVideosPage = () => {
         title: detail.title ?? '',
         slug: detail.slug ?? '',
         subjectSlug: detail.subjectSlug ?? '',
-        classSlugs: detail.classSlugs ?? [],
         description: detail.description ?? '',
         durationMins: Number(detail.durationMins) || 10,
         videoUrl: detail.videoUrl ?? '',
@@ -592,13 +571,12 @@ export const ElearnVideosPage = () => {
               <Field label="Order"><input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: Number(e.target.value) })} className={inputCls} /></Field>
             </div>
           </div>
-          <Field label="Classes"><ClassChecks classes={classes} value={form.classSlugs} onChange={(classSlugs) => setForm({ ...form, classSlugs })} /></Field>
           <Field label="Description"><textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className={textareaCls} /></Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Icon"><IconSelect value={form.icon} onChange={(icon) => setForm({ ...form, icon })} /></Field>
             <Field label="Video URL (optional)"><input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} className={inputCls} placeholder="https://…" /></Field>
           </div>
-          <Field label="Gradient classes"><input value={form.gradient} onChange={(e) => setForm({ ...form, gradient: e.target.value })} className={inputCls} /></Field>
+          <Field label="Gradient"><input value={form.gradient} onChange={(e) => setForm({ ...form, gradient: e.target.value })} className={inputCls} /></Field>
           <Field label="Chapters" hint="One per line: mm:ss | Chapter label"><textarea value={form.chapters} onChange={(e) => setForm({ ...form, chapters: e.target.value })} rows={4} className={textareaCls} placeholder="00:00 | Introduction" /></Field>
           <Field label="Status">
             <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className={inputCls}>
@@ -757,7 +735,7 @@ export const ElearnNewsPage = () => {
               </select>
             </Field>
           </div>
-          <Field label="Gradient classes"><input value={form.gradient} onChange={(e) => setForm({ ...form, gradient: e.target.value })} className={inputCls} /></Field>
+          <Field label="Gradient"><input value={form.gradient} onChange={(e) => setForm({ ...form, gradient: e.target.value })} className={inputCls} /></Field>
         </form>
       </SlideOver>
     </div>

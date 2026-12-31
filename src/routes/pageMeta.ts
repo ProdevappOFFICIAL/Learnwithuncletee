@@ -198,7 +198,6 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   entry(ROUTES.elearnVideos, 'Elearn Video Lessons'),
   entry(ROUTES.elearnNews, 'Elearn News & Tips'),
   entry(ROUTES.elearnQuestions, 'Elearn Question Bank'),
-  entry(ROUTES.elearnPastQuestions, 'Elearn Past Questions'),
   entry(ROUTES.elearnPracticeSets, 'Elearn Practice Sets'),
   entry(ROUTES.elearnAttempts, 'Elearn Attempts & Results'),
   entry(ROUTES.elearnQa, 'Elearn Ask & Answer'),
@@ -206,7 +205,6 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   entry(ROUTES.elearnAdmins, 'Elearn Admins'),
   entry(ROUTES.elearnMembers, 'Elearn Members'),
   entry(ROUTES.elearnStudents, 'Elearn Students'),
-  entry(ROUTES.elearnClasses, 'Elearn Classes'),
   entry(ROUTES.elearnSettings, 'Elearn Settings'),
 ];
 

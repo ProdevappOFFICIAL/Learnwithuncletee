@@ -1,7 +1,33 @@
-export interface SchoolClass {
+export type QuestionType = 'Objective' | 'Theory' | 'Practical';
+
+export interface ExamYear {
+  id: string;
+  examTypeId: string;
+  year: number;
+  questionCount?: number;
+}
+
+export interface SimulatorConfig {
+  subjectCount?: number;
+  mandatorySubjectSlugs?: string[];
+  questionsPerSubject?: number;
+  durationMins?: number;
+  instructions?: string;
+}
+
+export interface ExamType {
+  id: string;
   slug: string;
   name: string;
-  level: 'Junior' | 'Senior';
+  description: string;
+  icon: string;
+  order: number;
+  isActive: boolean;
+  showOnHome: boolean;
+  simulatorConfig?: SimulatorConfig | null;
+  yearCount?: number;
+  questionCount?: number;
+  years?: ExamYear[];
 }
 
 export interface ElearningSubject {
@@ -11,7 +37,9 @@ export interface ElearningSubject {
   icon?: string | null;
   gradient: string;
   description: string;
-  classSlugs: string[];
+  lessonCount?: number;
+  videoCount?: number;
+  questionCount?: number;
 }
 
 export interface LessonResource {
@@ -25,7 +53,6 @@ export interface Lesson {
   subjectSlug: string;
   subjectName?: string;
   subjectIcon?: string | null;
-  classSlugs: string[];
   title: string;
   summary: string;
   unit: string;
@@ -50,7 +77,6 @@ export interface VideoLesson {
   subjectName?: string;
   subjectIcon?: string | null;
   icon?: string | null;
-  classSlugs: string[];
   durationMins: number;
   views: number;
   description: string;
@@ -69,16 +95,25 @@ export interface PracticeQuestion {
   subjectSlug: string;
   subjectName?: string;
   subjectIcon?: string | null;
-  classSlugs?: string[];
-  kind?: 'PRACTICE' | 'PAST';
+  examTypeSlug?: string;
+  examTypeName?: string;
+  examYear?: number | null;
+  year?: number | null;
+  questionType?: QuestionType;
   topic: string;
   question: string;
   options: string[];
+  diagramUrl?: string | null;
   /** Omitted in the CBT room until the attempt is submitted. */
-  answer?: number;
+  answer?: number | null;
+  answerIndex?: number | null;
+  modelAnswer?: string;
   explanation?: string;
   difficulty?: string;
   chosen?: number | null;
+  order?: number;
+  sessionOrder?: number;
+  status?: string;
 }
 
 export interface PracticeExam {
@@ -87,7 +122,6 @@ export interface PracticeExam {
   body: 'JAMB' | 'WAEC' | 'NECO' | 'BECE' | 'School';
   description: string;
   subjectSlugs: string[];
-  classSlugs: string[];
   durationMins: number;
   difficulty: 'Easy' | 'Medium' | 'Hard';
   questionIds: string[];
@@ -103,16 +137,37 @@ export interface PracticeExamDetail extends PracticeExam {
 
 export interface PastQuestion {
   id: string;
-  examBody: 'JAMB' | 'WAEC' | 'NECO' | 'BECE';
-  year: number;
+  examTypeId?: string;
+  examTypeSlug: string;
+  examTypeName: string;
+  examYearId?: string;
+  examYear?: number | null;
+  year: number | null;
+  subjectId?: string;
   subjectSlug: string;
   subjectName?: string;
   subjectIcon?: string | null;
+  questionType: QuestionType;
   topic: string;
   question: string;
   options: string[];
-  answer: number;
+  answer?: number | null;
+  answerIndex?: number | null;
+  modelAnswer?: string;
   explanation: string;
+  diagramUrl?: string | null;
+  difficulty?: string;
+  order?: number;
+  status?: string;
+}
+
+export interface PastQuestionsResponse {
+  items: PastQuestion[];
+  meta: { total: number; page: number; limit: number; pages: number };
+  facets: {
+    examTypes: ExamType[];
+    topics: string[];
+  };
 }
 
 export interface QaAnswer {
@@ -151,7 +206,6 @@ export interface QaThread {
 export interface LeaderboardEntry {
   userId?: string;
   name: string;
-  className: string;
   xp: number;
   cbtCount: number;
   accuracy: number;
@@ -183,7 +237,7 @@ export interface UpcomingExam {
 }
 
 export interface ElearnHomeData {
-  classes: SchoolClass[];
+  examTypes: ExamType[];
   subjects: ElearningSubject[];
   lessons: Lesson[];
   videos: VideoLesson[];
@@ -197,13 +251,14 @@ export interface ElearnHomeData {
     lessons: number;
     videos: number;
     practiceSets: number;
+    questions: number;
     threads: number;
     articles: number;
   };
 }
 
 export interface ElearnBootstrap {
-  classes: SchoolClass[];
+  examTypes: ExamType[];
   subjects: ElearningSubject[];
   upcomingExams: UpcomingExam[];
   counts: {
@@ -211,6 +266,7 @@ export interface ElearnBootstrap {
     lessons: number;
     videos: number;
     practiceSets: number;
+    questions: number;
     pastQuestions: number;
     threads: number;
     articles: number;
@@ -228,15 +284,69 @@ export interface PracticeResult {
   id: string;
   examId: string;
   examTitle: string;
+  mode?: 'CUSTOM' | 'PRESET';
+  status?: string;
+  percent: number;
   score: number;
   total: number;
-  percent: number;
   timeSpentSec: number;
   date: string;
   answers: Record<string, number>;
   xpEarned?: number;
   saved?: boolean;
+  durationMins?: number;
   questions: PracticeQuestion[];
+  examType?: { id: string; slug: string; name: string; icon?: string } | null;
+  subjects?: Array<{ subjectId: string; subjectSlug: string; subjectName: string; subjectIcon?: string; count: number }>;
+  config?: {
+    examTypeSlug?: string;
+    examTypeName?: string;
+    yearStrategy?: string;
+    years?: number[];
+    maxPerYear?: number | null;
+    difficulty?: string | null;
+    topic?: string | null;
+    instructions?: string;
+  };
+}
+
+export interface CbtSessionQuestion extends PracticeQuestion {
+  order?: number;
+  chosenOption?: number | null;
+  flagged?: boolean;
+}
+
+export interface CbtSessionInProgress {
+  id: string;
+  mode: 'CUSTOM' | 'PRESET';
+  status: 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED';
+  examType: { id: string; slug: string; name: string; icon?: string };
+  durationMins: number;
+  questionCount: number;
+  startedAt: string;
+  expiresAt: string;
+  serverNow?: string;
+  subjects: Array<{ subjectId: string; subjectSlug: string; subjectName: string; subjectIcon?: string; count: number }>;
+  config: Record<string, unknown>;
+  instructions?: string;
+  questions: CbtSessionQuestion[];
+  result?: PracticeResult;
+}
+
+export interface CbtSessionStart {
+  id: string;
+  accessToken: string;
+  mode: 'CUSTOM' | 'PRESET';
+  status: 'IN_PROGRESS';
+  examType: { id: string; slug: string; name: string; icon?: string };
+  durationMins: number;
+  questionCount: number;
+  startedAt: string;
+  expiresAt: string;
+  subjects: Array<{ subjectId: string; subjectSlug: string; subjectName: string; subjectIcon?: string; count: number }>;
+  config: Record<string, unknown>;
+  instructions?: string;
+  questions: CbtSessionQuestion[];
 }
 
 export interface ElearnMeOverview {
@@ -244,8 +354,6 @@ export interface ElearnMeOverview {
     id: string;
     name: string;
     email: string;
-    classSlug?: string | null;
-    className?: string | null;
   };
   completedLessons: string[];
   bookmarks: string[];

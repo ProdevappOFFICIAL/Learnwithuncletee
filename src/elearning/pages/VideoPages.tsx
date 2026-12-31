@@ -16,9 +16,9 @@ import {
   RotateCcw,
   Search,
 } from 'lucide-react';
-import { elearnKeys, formatClassSlug, useElearnPublic } from '../api';
+import { elearnKeys, useElearnPublic } from '../api';
 import { ElearnIcon, contentIconKey } from '../icons';
-import type { ElearnBootstrap, ElearnVideoDetail, VideoLesson } from '../types';
+import type { ElearnVideoDetail, VideoLesson } from '../types';
 import { EmptyState, PageIntro, Pill, SectionTitle, VideoCard } from '../components/ElearningBits';
 import { useElearning } from '../state';
 
@@ -38,11 +38,8 @@ const parseClock = (value: string) => {
 
 export const VideosLibraryPage = () => {
   const [subjectFilter, setSubjectFilter] = useState('all');
-  const [classFilter, setClassFilter] = useState('all');
   const [query, setQuery] = useState('');
   const { data: videos = [], isPending, isError, refetch } = useElearnPublic<VideoLesson[]>(elearnKeys.videos, '/videos');
-  const { data: bootstrap } = useElearnPublic<ElearnBootstrap>(elearnKeys.bootstrap, '/bootstrap');
-  const classes = bootstrap?.classes ?? [];
 
   const videoSubjects = useMemo(() => {
     const map = new Map<string, { slug: string; name: string }>();
@@ -58,18 +55,17 @@ export const VideosLibraryPage = () => {
     const q = query.trim().toLowerCase();
     return videos.filter((video) => {
       if (subjectFilter !== 'all' && video.subjectSlug !== subjectFilter) return false;
-      if (classFilter !== 'all' && !video.classSlugs.includes(classFilter)) return false;
       if (q && !`${video.title} ${video.description}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [videos, subjectFilter, classFilter, query]);
+  }, [videos, subjectFilter, query]);
 
   return (
     <div>
       <PageIntro
         eyebrow="Video lessons"
         title="Watch topics explained step by step"
-        description="Short, focused video lessons from Learnwithuncletee teachers. Pick a subject or class to find the right topic."
+        description="Short, focused tutorial videos for UTME, WAEC, NECO and other exam candidates. Pick a subject to find the right topic."
       />
 
       <div className="mb-5 space-y-3">
@@ -106,30 +102,6 @@ export const VideosLibraryPage = () => {
             </button>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Class</span>
-          <button
-            type="button"
-            onClick={() => setClassFilter('all')}
-            className={`min-h-8 rounded px-3 text-[11px] font-extrabold transition ${
-              classFilter === 'all' ? 'bg-brand-100 text-brand-900' : 'border border-line bg-white text-muted hover:text-brand-800'
-            }`}
-          >
-            All
-          </button>
-          {classes.map((item) => (
-            <button
-              key={item.slug}
-              type="button"
-              onClick={() => setClassFilter(item.slug)}
-              className={`min-h-8 rounded px-3 text-[11px] font-extrabold transition ${
-                classFilter === item.slug ? 'bg-brand-100 text-brand-900' : 'border border-line bg-white text-muted hover:text-brand-800'
-              }`}
-            >
-              {item.name}
-            </button>
-          ))}
-        </div>
       </div>
 
       {isPending ? (
@@ -145,12 +117,11 @@ export const VideosLibraryPage = () => {
           </button>
         </EmptyState>
       ) : filtered.length === 0 ? (
-        <EmptyState icon="video" title="No videos match your filters" message="Try a different subject, class or keyword.">
+        <EmptyState icon="video" title="No videos match your filters" message="Try a different subject or keyword.">
           <button
             type="button"
             onClick={() => {
               setSubjectFilter('all');
-              setClassFilter('all');
               setQuery('');
             }}
             className="inline-flex min-h-10 items-center rounded bg-brand-900 px-4 text-xs font-extrabold text-white"
@@ -351,9 +322,6 @@ export const VideoWatchPage = () => {
           <article className="mt-4 rounded border border-line bg-white p-5 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <Pill tone="emerald">{video.subjectName || 'Video lesson'}</Pill>
-              {video.classSlugs.map((classSlug) => (
-                <Pill key={classSlug} tone="slate">{formatClassSlug(classSlug)}</Pill>
-              ))}
               {finished && <Pill tone="amber"><CheckCircle2 size={11} aria-hidden="true" /> Watched</Pill>}
             </div>
             <h1 className="mt-3 font-display text-2xl font-extrabold leading-tight text-ink sm:text-3xl">{video.title}</h1>
@@ -377,8 +345,8 @@ export const VideoWatchPage = () => {
                   <><Bookmark size={14} aria-hidden="true" /> Save for later</>
                 )}
               </button>
-              <Link to="/elearning/practice" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700">
-                Practise questions
+              <Link to="/elearning/cbt" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700">
+                Practise CBT
               </Link>
               <Link
                 to={`/elearning/ai?q=${encodeURIComponent(`Please explain "${video.title}" in simple terms with an example.`)}`}

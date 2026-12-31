@@ -438,7 +438,7 @@ export const buildAiReply = async (
     return {
       text:
         'Here’s how I can help:\n\n' +
-        '• Explain any JSS or SSS topic simply, with examples.\n' +
+        '• Explain any UTME, WAEC or NECO topic simply, with examples.\n' +
         '• Give step-by-step solutions to problems.\n' +
         '• Quiz you with practice questions and instant explanations.\n' +
         '• Suggest lessons, videos and past questions from the library.\n' +

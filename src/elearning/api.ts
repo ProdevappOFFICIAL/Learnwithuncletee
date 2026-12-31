@@ -13,7 +13,9 @@ export const elearnKeys = {
   video: (slug: string) => ['elearn-video', slug],
   practice: ['elearn-practice'] as const,
   practiceExam: (id: string) => ['elearn-practice-exam', id],
-  pastQuestions: ['elearn-past-questions'] as const,
+  examTypes: ['elearn-exam-types'] as const,
+  pastQuestions: (params: Record<string, string | number | undefined>) =>
+    ['elearn-past-questions', params] as const,
   qa: ['elearn-qa'] as const,
   qaThread: (slug: string) => ['elearn-qa-thread', slug],
   leaderboard: ['elearn-leaderboard'] as const,
@@ -39,10 +41,4 @@ export const useElearnPublic = <T,>(
     retry: false,
   });
 
-/** Formats a class slug like "jss2" → "JSS 2" for display. */
-export const formatClassSlug = (slug?: string | null) => {
-  const value = String(slug ?? '').trim();
-  const match = value.match(/^([a-z]+)(\d+)$/i);
-  if (!match) return value.toUpperCase();
-  return `${match[1].toUpperCase()} ${match[2]}`;
-};
+

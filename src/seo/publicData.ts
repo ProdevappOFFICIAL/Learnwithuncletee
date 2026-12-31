@@ -169,7 +169,7 @@ const elearningSeoFor = (
     return {
       title: 'Elearning — Study Notes, Videos, CBT Practice & AI Study Help',
       description:
-        'Learnwithuncletee Elearning: free study notes, video lessons, timed CBT practice, WAEC/NECO/JAMB past questions and Ask & Answer for JSS and SSS pupils.',
+        'Learnwithuncletee Elearning: free study notes, tutorial videos, JAMB CBT simulator, WAEC/NECO past questions and Ask & Answer for UTME and external candidates.',
     };
   }
   if (pathname === '/elearning/login' || pathname === '/elearning/register') {
@@ -184,7 +184,7 @@ const elearningSeoFor = (
     return {
       title: 'Subject Study Notes',
       description:
-        'Read lessons, key points, worksheets and video lessons for this subject by class.',
+        'Read lessons, key points, worked examples, tutorial videos and past questions for this subject.',
     };
   }
   const sections: Array<[string, { title: string; description: string; robots?: string }]> = [
@@ -192,7 +192,7 @@ const elearningSeoFor = (
       '/elearning/study',
       {
         title: 'Study Library',
-        description: 'Browse study notes and lessons by class and subject for JSS 1 to SSS 3.',
+        description: 'Browse study notes, syllabus lessons, tutorial videos and past questions by subject for UTME and WAEC candidates.',
       },
     ],
     [
@@ -214,7 +214,7 @@ const elearningSeoFor = (
       '/elearning/videos',
       {
         title: 'Video Lessons',
-        description: 'Watch short video lessons for JSS and SSS subjects.',
+        description: 'Watch short tutorial videos for UTME, WAEC and NECO subjects.',
       },
     ],
     [
@@ -316,7 +316,7 @@ const elearningSeoFor = (
   return {
     title: 'Elearning',
     description:
-      'Learnwithuncletee Elearning — study notes, video lessons, CBT practice, past questions and AI study help for JSS and SSS pupils.',
+      'Learnwithuncletee Elearning - study notes, tutorial videos, JAMB/WAEC/NECO CBT simulators, past questions and AI study help for UTME and external candidates.',
   };
 };
 
@@ -658,12 +658,24 @@ export async function buildPublicData(
     const slugOf = (index: number) => decodeURIComponent(segments[index] ?? '');
 
     // Fetch SSR seeds + dynamic metadata straight from the Elearn API.
+    if (pathname === '/elearning/cbt' || pathname.startsWith('/elearning/cbt/')) {
+      const [subjects, examTypes] = await Promise.all([
+        getElearnJson<any>('/public/elearn/subjects'),
+        getElearnJson<any>('/public/elearn/exam-types'),
+      ]);
+      if (subjects) seeds.push({ key: ['elearn-subjects'], value: subjects });
+      if (examTypes) seeds.push({ key: ['elearn-exam-types'], value: examTypes });
+    }
     if (pathname === '/elearning') {
       const home = await getElearnJson<any>('/public/elearn/home');
       if (home) seeds.push({ key: ['elearn-home'], value: home });
     } else if (pathname === '/elearning/study') {
-      const bootstrap = await getElearnJson<any>('/public/elearn/bootstrap');
+      const [bootstrap, subjects] = await Promise.all([
+        getElearnJson<any>('/public/elearn/bootstrap'),
+        getElearnJson<any>('/public/elearn/subjects'),
+      ]);
       if (bootstrap) seeds.push({ key: ['elearn-bootstrap'], value: bootstrap });
+      if (subjects) seeds.push({ key: ['elearn-subjects'], value: subjects });
     } else if (segments[1] === 'study' && segments[2]) {
       const slug = slugOf(2);
       const detail = await getElearnJson<any>(`/public/elearn/subjects/${encodeURIComponent(slug)}`);

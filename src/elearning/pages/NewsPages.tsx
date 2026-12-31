@@ -29,7 +29,7 @@ export const ElearningNewsPage = () => {
       <PageIntro
         eyebrow="News & study tips"
         title="Study smarter, not harder"
-        description="Exam updates, subject guides and practical study habits from Learnwithuncletee teachers — written for JSS and SSS pupils."
+        description="Exam updates, subject guides and practical study habits from Learnwithuncletee teachers — written for JAMB, WAEC and NECO candidates."
       />
 
       <div className="mb-5 flex flex-wrap gap-1.5" role="tablist" aria-label="Filter articles by category">

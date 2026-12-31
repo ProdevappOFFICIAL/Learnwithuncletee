@@ -121,10 +121,10 @@ export const SearchPage = () => {
           </section>
 
           <section className="grid gap-3 sm:grid-cols-3">
-            <Link to="/elearning/practice" className="group rounded border border-line bg-white p-4 transition hover:border-brand-300">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Practice</p>
+            <Link to="/elearning/cbt" className="group rounded border border-line bg-white p-4 transition hover:border-brand-300">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">CBT Simulator</p>
               <p className="mt-1 text-sm font-extrabold text-ink group-hover:text-brand-800">Timed CBT drills</p>
-              <p className="mt-1 text-xs text-muted">JAMB, WAEC, NECO & BECE style questions.</p>
+              <p className="mt-1 text-xs text-muted">JAMB, WAEC, NECO &amp; BECE style questions.</p>
             </Link>
             <Link to="/elearning/past-questions" className="group rounded border border-line bg-white p-4 transition hover:border-brand-300">
               <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Past questions</p>

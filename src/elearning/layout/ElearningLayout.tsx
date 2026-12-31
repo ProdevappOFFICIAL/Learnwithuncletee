@@ -32,7 +32,7 @@ const NAV_ITEMS = [
   { to: '/elearning', label: 'Home', icon: Home, end: true },
   { to: '/elearning/study', label: 'Study', icon: BookOpen },
   { to: '/elearning/videos', label: 'Videos', icon: PlayCircle },
-  { to: '/elearning/practice', label: 'Practice', icon: GraduationCap },
+  { to: '/elearning/cbt', label: 'CBT Simulator', icon: GraduationCap },
   { to: '/elearning/past-questions', label: 'Past Questions', icon: ClipboardList },
   { to: '/elearning/questions', label: 'Ask & Answer', icon: MessageSquare },
   { to: '/elearning/leaderboard', label: 'Leaderboard', icon: Trophy },
@@ -307,7 +307,7 @@ export const ElearningLayout = () => {
             <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-muted">
               <a href={schoolHref} className="hover:text-brand-700">School website</a>
               <Link to="/elearning/study" className="hover:text-brand-700">Study</Link>
-              <Link to="/elearning/practice" className="hover:text-brand-700">Practice</Link>
+              <Link to="/elearning/cbt" className="hover:text-brand-700">CBT Simulator</Link>
               <Link to="/elearning/questions" className="hover:text-brand-700">Ask &amp; Answer</Link>
             </div>
             <p className="w-full text-[11px] text-muted sm:w-auto">

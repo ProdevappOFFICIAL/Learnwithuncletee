@@ -27,8 +27,6 @@ export interface ElearnUser {
   role: 'ADMIN' | 'MEMBER' | 'STUDENT';
   status: 'PENDING' | 'ACTIVE' | 'SUSPENDED';
   avatarUrl?: string | null;
-  classSlug?: string | null;
-  className?: string | null;
   linkedFromSchool?: boolean;
   permissions?: string[];
 }
@@ -52,7 +50,6 @@ interface LearnerContextValue {
     name: string;
     email: string;
     password: string;
-    classSlug?: string;
   }) => Promise<{ requiresApproval: boolean; message: string }>;
   logout: () => Promise<void>;
 }
@@ -125,7 +122,7 @@ export const ElearnLearnerProvider = ({ children }: { children: ReactNode }) => 
   }, []);
 
   const register = useCallback(
-    async (input: { name: string; email: string; password: string; classSlug?: string }) => {
+    async (input: { name: string; email: string; password: string }) => {
       const res = await elearnApi.post<AuthPayload>(null, '/auth/register', input);
       if (res.data.requiresApproval) {
         return {

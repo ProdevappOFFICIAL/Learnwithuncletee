@@ -377,7 +377,7 @@ export const QaDetailPage = () => {
             <h2 className="font-display text-base font-extrabold text-ink">Your answer</h2>
             {user ? (
               <>
-                <p className="mt-1 text-xs text-muted">Answering as {user.name} ({user.className ?? 'Student'}).</p>
+                <p className="mt-1 text-xs text-muted">Answering as {user.name}.</p>
                 {submitted && (
                   <p className="mt-3 flex items-center gap-1.5 rounded border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-800">
                     <CheckCircle2 size={14} aria-hidden="true" /> Answer posted — thank you for helping!
@@ -567,7 +567,7 @@ export const QaAskPage = () => {
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-              <p className="text-[10px] leading-relaxed text-muted">Posting as {user.name} · {user.className ?? 'Student'}</p>
+              <p className="text-[10px] leading-relaxed text-muted">Posting as {user.name}</p>
               <button type="submit" disabled={posting} className="inline-flex min-h-11 items-center gap-1.5 rounded bg-brand-900 px-5 text-sm font-extrabold text-white hover:bg-brand-700 disabled:opacity-60">
                 <Send size={15} aria-hidden="true" /> {posting ? 'Posting…' : 'Post question'}
               </button>

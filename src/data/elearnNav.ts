@@ -1,7 +1,6 @@
 import {
   BarChart3,
   BookOpenCheck,
-  ClipboardList,
   FileQuestion,
   GraduationCap,
   Layers,
@@ -47,7 +46,7 @@ export const ELEARN_PERMISSIONS: ElearnPermissionDef[] = [
     key: 'content.subjects',
     label: 'Subjects',
     group: 'Content',
-    description: 'Create, edit and remove subjects and their class links.',
+    description: 'Create, edit and remove subjects shown across study and exam pages.',
   },
   {
     key: 'content.lessons',
@@ -69,9 +68,9 @@ export const ELEARN_PERMISSIONS: ElearnPermissionDef[] = [
   },
   {
     key: 'assessments.questions',
-    label: 'Question Bank & Past Questions',
+    label: 'Question Bank',
     group: 'Assessments',
-    description: 'Add and edit practice and past-exam questions with answers and explanations.',
+    description: 'Manage exam types, exam years and exam questions with explanations and diagrams.',
   },
   {
     key: 'assessments.practice',
@@ -119,13 +118,6 @@ export const ELEARN_PERMISSIONS: ElearnPermissionDef[] = [
     adminOnly: true,
   },
   {
-    key: 'classes.manage',
-    label: 'Classes',
-    group: 'Accounts',
-    description: 'Manage the JSS and SSS class levels.',
-    adminOnly: true,
-  },
-  {
     key: 'settings.manage',
     label: 'Settings',
     group: 'System',
@@ -165,12 +157,6 @@ export const ELEARN_NAV: ElearnNavItem[] = [
         permission: 'assessments.questions',
       },
       {
-        to: ROUTES.elearnPastQuestions,
-        label: 'Past Questions',
-        icon: ClipboardList,
-        permission: 'assessments.questions',
-      },
-      {
         to: ROUTES.elearnPracticeSets,
         label: 'Practice Sets',
         icon: ListChecks,
@@ -204,7 +190,6 @@ export const ELEARN_NAV: ElearnNavItem[] = [
       { to: ROUTES.elearnAdmins, label: 'Admins', icon: ShieldCheck, permission: 'accounts.admins' },
       { to: ROUTES.elearnMembers, label: 'Members', icon: UserCog, permission: 'accounts.members' },
       { to: ROUTES.elearnStudents, label: 'Students', icon: GraduationCap, permission: 'accounts.students' },
-      { to: ROUTES.elearnClasses, label: 'Classes', icon: Layers, permission: 'classes.manage' },
     ],
   },
   {

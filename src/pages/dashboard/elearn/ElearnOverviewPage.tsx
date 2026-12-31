@@ -224,7 +224,7 @@ export const ElearnOverviewPage = () => {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-extrabold text-ink">{student.name}</span>
                       <span className="block truncate text-[10px] text-muted">
-                        {student.className ?? 'No class'} · {student.email}
+                        {student.email}
                       </span>
                     </span>
                     <StatusPill status={student.status} />

@@ -386,7 +386,7 @@ export const AiBuddyPage = () => {
               {[
                 { label: 'Study notes library', to: '/elearning/study' },
                 { label: 'Video lessons', to: '/elearning/videos' },
-                { label: 'CBT practice centre', to: '/elearning/practice' },
+                { label: 'CBT simulator', to: '/elearning/cbt' },
                 { label: 'Past questions', to: '/elearning/past-questions' },
               ].map((item) => (
                 <Link

@@ -35,7 +35,7 @@ export const PracticeListPage = () => {
       <PageIntro
         eyebrow="CBT practice centre"
         title="Practice like it’s exam day"
-        description="Timed CBT drills for JAMB, WAEC, NECO, BECE and class tests. Submit to see your score, corrections and explanations instantly — grading happens on the Elearn server."
+        description="Curated timed CBT practice sets for JAMB, WAEC, NECO and BECE. Submit to see your score, corrections and explanations instantly — grading happens on the Elearn server."
       >
         <Link to="/elearning/ai" className="inline-flex min-h-10 items-center gap-1.5 rounded border border-brand-300 bg-brand-50 px-4 text-xs font-extrabold text-brand-800">
           Need help? Ask AI

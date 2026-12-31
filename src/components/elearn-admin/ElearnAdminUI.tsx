@@ -295,15 +295,21 @@ export const SlideOver = ({
 
 /** Small data hook for staff console lists. */
 export function useElearnStaffList<T = any>(
-  path: string,
+  path: string | null,
   query?: Record<string, string | number | boolean | undefined>,
 ) {
   const [data, setData] = useState<T[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(path));
   const [error, setError] = useState<string | null>(null);
   const queryKey = JSON.stringify(query ?? {});
 
   const reload = useCallback(async () => {
+    if (!path) {
+      setData([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       const res = await elearnApi.get<T[]>('staff', path, query);
@@ -323,40 +329,6 @@ export function useElearnStaffList<T = any>(
 
   return { data, setData, loading, error, setError, reload };
 }
-
-export const ClassChecks = ({
-  classes,
-  value,
-  onChange,
-}: {
-  classes: Array<{ slug: string; name: string }>;
-  value: string[];
-  onChange: (next: string[]) => void;
-}) => (
-  <div className="mt-1.5 flex flex-wrap gap-2">
-    {classes.length === 0 && <span className="text-[11px] font-normal text-muted">No classes yet.</span>}
-    {classes.map((cls) => {
-      const active = value.includes(cls.slug);
-      return (
-        <button
-          key={cls.slug}
-          type="button"
-          aria-pressed={active}
-          onClick={() =>
-            onChange(active ? value.filter((slug) => slug !== cls.slug) : [...value, cls.slug])
-          }
-          className={`min-h-9 rounded border px-3 py-1.5 text-xs font-bold transition ${
-            active
-              ? 'border-brand-500 bg-brand-500 text-white'
-              : 'border-line bg-white text-muted hover:border-brand-400 hover:text-brand-700'
-          }`}
-        >
-          {cls.name}
-        </button>
-      );
-    })}
-  </div>
-);
 
 export const splitLines = (value: string) =>
   value

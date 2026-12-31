@@ -127,6 +127,7 @@ interface RequestOptions {
   query?: Query;
   /** Set false for public endpoints that should not send a token. Defaults to true when a scope is given. */
   auth?: boolean;
+  headers?: Record<string, string>;
 }
 
 const refreshPromises: Partial<Record<ElearnScope, Promise<string>>> = {};
@@ -210,7 +211,7 @@ export async function elearnRequest<T = any>(
   }
 
   const send = async (token: string | null) => {
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', ...(opts.headers ?? {}) };
     if (auth && token) headers.Authorization = `Bearer ${token}`;
     return fetch(url.toString(), {
       method,

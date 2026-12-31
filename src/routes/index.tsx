@@ -27,13 +27,15 @@ const ElearnSubjectsPage = lazyNamed(() => import('@/pages/dashboard/elearn/Elea
 const ElearnLessonsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnContentPages'), 'ElearnLessonsPage');
 const ElearnVideosPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnContentPages'), 'ElearnVideosPage');
 const ElearnNewsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnContentPages'), 'ElearnNewsPage');
+const ElearnQuestionBankPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnQuestionBankPage');
+const ElearnExamYearsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnExamYearsPage');
+const ElearnExamSubjectsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnExamSubjectsPage');
 const ElearnQuestionsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnQuestionsPage');
 const ElearnPracticeSetsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnPracticeSetsPage');
 const ElearnAttemptsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnAttemptsPage');
 const ElearnQaPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnCommunityPages'), 'ElearnQaPage');
 const ElearnLeaderboardPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnCommunityPages'), 'ElearnLeaderboardPage');
 const ElearnAccountsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAccountPages'), 'ElearnAccountsPage');
-const ElearnClassesPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAccountPages'), 'ElearnClassesPage');
 const ElearnSettingsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnSettingsPage'), 'ElearnSettingsPage');
 
 const HomePage = lazyNamed(() => import('@/pages/HomePage'), 'HomePage');
@@ -366,8 +368,10 @@ const appRoutes = [
       { path: 'lessons', element: <ElearnLessonsPage /> },
       { path: 'videos', element: <ElearnVideosPage /> },
       { path: 'news', element: <ElearnNewsPage /> },
-      { path: 'questions', element: <ElearnQuestionsPage mode="bank" /> },
-      { path: 'past-questions', element: <ElearnQuestionsPage mode="past" /> },
+      { path: 'questions', element: <ElearnQuestionBankPage /> },
+      { path: 'questions/:examTypeId', element: <ElearnExamYearsPage /> },
+      { path: 'questions/:examTypeId/:yearId', element: <ElearnExamSubjectsPage /> },
+      { path: 'questions/:examTypeId/:yearId/:subjectSlug', element: <ElearnQuestionsPage /> },
       { path: 'practice-sets', element: <ElearnPracticeSetsPage /> },
       { path: 'attempts', element: <ElearnAttemptsPage /> },
       { path: 'qa', element: <ElearnQaPage /> },
@@ -375,7 +379,6 @@ const appRoutes = [
       { path: 'admins', element: <ElearnAccountsPage role="ADMIN" /> },
       { path: 'members', element: <ElearnAccountsPage role="MEMBER" /> },
       { path: 'students', element: <ElearnAccountsPage role="STUDENT" /> },
-      { path: 'classes', element: <ElearnClassesPage /> },
       { path: 'settings', element: <ElearnSettingsPage /> },
     ],
   },

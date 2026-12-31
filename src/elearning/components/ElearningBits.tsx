@@ -26,7 +26,6 @@ import type {
   QaThread,
   VideoLesson,
 } from '../types';
-import { formatClassSlug } from '../api';
 import {
   ElearnIcon,
   contentIconKey,
@@ -190,7 +189,10 @@ export const SubjectCard = ({ subject }: { subject: ElearningSubject }) => (
         {subject.description}
       </span>
       <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-brand-700">
-        {subject.classSlugs.length} classes <ChevronRight size={12} aria-hidden="true" />
+        {typeof subject.lessonCount === 'number'
+          ? `${subject.lessonCount} lessons · ${subject.questionCount ?? 0} past questions`
+          : 'Open subject'}{' '}
+        <ChevronRight size={12} aria-hidden="true" />
       </span>
     </span>
   </Link>
@@ -224,11 +226,7 @@ export const LessonCard = ({
       <span className="inline-flex items-center gap-1">
         <Clock size={11} aria-hidden="true" /> {lesson.durationMins} min
       </span>
-      {lesson.classSlugs.slice(0, 2).map((slug) => (
-        <span key={slug} className="rounded bg-cream px-1.5 py-0.5">
-          {formatClassSlug(slug)}
-        </span>
-      ))}
+      {lesson.unit && <span className="rounded bg-cream px-1.5 py-0.5">{lesson.unit}</span>}
       {bookmarked && (
         <span className="ml-auto inline-flex items-center gap-1 text-brand-700">
           <BookmarkCheck size={12} aria-hidden="true" /> Saved
@@ -353,34 +351,44 @@ export const PastQuestionCard = ({
 }) => (
   <article className="border border-line bg-white p-4">
     <div className="flex flex-wrap items-center gap-2">
-      <Pill tone="emerald">{item.examBody}</Pill>
-      <Pill tone="slate">{item.year}</Pill>
+      <Pill tone="emerald">{item.examTypeName || item.examTypeSlug}</Pill>
+      {item.year && <Pill tone="slate">{item.year}</Pill>}
+      {item.questionType && <Pill tone="sky">{item.questionType}</Pill>}
       <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
         <ElearnIcon name={subjectIconKey(item.subjectSlug, item.subjectIcon)} size={13} />
         {item.subjectName ?? item.subjectSlug}
       </span>
       <span className="ml-auto text-[10px] font-semibold text-muted">{item.topic}</span>
     </div>
-    <p className="mt-2.5 text-sm font-semibold leading-relaxed text-ink">{item.question}</p>
-    <ol className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
-      {item.options.map((option, index) => {
-        const isAnswer = open && index === item.answer;
-        return (
-          <li
-            key={option}
-            className={`flex items-start gap-2 rounded border px-2.5 py-1.5 text-xs ${
-              isAnswer
-                ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
-                : 'border-line bg-cream/40 text-ink'
-            }`}
-          >
-            <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span>
-            <span>{option}</span>
-            {isAnswer && <CheckCircle2 size={13} className="ml-auto shrink-0 text-brand-600" aria-hidden="true" />}
-          </li>
-        );
-      })}
-    </ol>
+    <p className="mt-2.5 whitespace-pre-line text-sm font-semibold leading-relaxed text-ink">{item.question}</p>
+    {item.diagramUrl && (
+      <img
+        src={item.diagramUrl}
+        alt={`Diagram for question on ${item.topic || item.subjectName || 'this topic'}`}
+        className="mt-3 max-h-64 w-auto max-w-full rounded border border-line bg-white object-contain"
+      />
+    )}
+    {item.options.length > 0 && (
+      <ol className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+        {item.options.map((option, index) => {
+          const isAnswer = open && index === (item.answer ?? item.answerIndex ?? -1);
+          return (
+            <li
+              key={`${index}-${option}`}
+              className={`flex items-start gap-2 rounded border px-2.5 py-1.5 text-xs ${
+                isAnswer
+                  ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
+                  : 'border-line bg-cream/40 text-ink'
+              }`}
+            >
+              <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span>
+              <span>{option}</span>
+              {isAnswer && <CheckCircle2 size={13} className="ml-auto shrink-0 text-brand-600" aria-hidden="true" />}
+            </li>
+          );
+        })}
+      </ol>
+    )}
     <div className="mt-3 flex flex-wrap items-center gap-2">
       <button
         type="button"
@@ -391,10 +399,31 @@ export const PastQuestionCard = ({
       </button>
     </div>
     {open && (
-      <p className="mt-2.5 border border-brand-200 bg-brand-50 px-3 py-2 text-xs leading-relaxed text-brand-900">
-        <span className="font-extrabold">Answer: {String.fromCharCode(65 + item.answer)}.</span>{' '}
-        {item.explanation}
-      </p>
+      <div className="mt-2.5 space-y-2 border border-brand-200 bg-brand-50 px-3 py-2 text-xs leading-relaxed text-brand-900">
+        {item.questionType === 'Objective' && typeof (item.answer ?? item.answerIndex) === 'number' ? (
+          <p>
+            <span className="font-extrabold">
+              Answer: {String.fromCharCode(65 + Number(item.answer ?? item.answerIndex))}.
+            </span>{' '}
+            {item.explanation}
+          </p>
+        ) : (
+          <>
+            {item.modelAnswer && (
+              <p>
+                <span className="font-extrabold">Model answer: </span>
+                {item.modelAnswer}
+              </p>
+            )}
+            {item.explanation && (
+              <p>
+                <span className="font-extrabold">Marking guide: </span>
+                {item.explanation}
+              </p>
+            )}
+          </>
+        )}
+      </div>
     )}
   </article>
 );
@@ -471,7 +500,7 @@ export const LeaderboardTable = ({
             />
           </span>
           <span className="block truncate text-[10px] font-semibold text-muted">
-            {entry.className} · {entry.cbtCount} CBTs · {entry.accuracy}% accuracy
+            {entry.cbtCount} CBTs · {entry.accuracy}% accuracy
           </span>
         </span>
         {!compact && (

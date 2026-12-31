@@ -8,10 +8,26 @@ import { ElearningLayout } from './layout/ElearningLayout';
 import { EmptyState } from './components/ElearningBits';
 import { ElearnLoginPage, ElearnRegisterPage } from './pages/AuthPages';
 import ElearningHomePage from './pages/HomePage';
-import { LessonPage, StudyLibraryPage, SubjectPage } from './pages/StudyPages';
+import {
+  LessonPage,
+  StudyLibraryPage,
+  SubjectPage,
+  SubjectPastQuestionsPage,
+  SubjectSyllabusPage,
+  SubjectVideosPage,
+} from './pages/StudyPages';
 import { PracticeListPage, PracticeResultPage, PracticeRoomPage } from './pages/PracticePages';
 import { VideoWatchPage, VideosLibraryPage } from './pages/VideoPages';
-import { PastQuestionsPage } from './pages/PastQuestionsPage';
+import PastQuestionsPage from './pages/PastQuestionsPage';
+import {
+  CbtCustomConfigurePage,
+  CbtPresetConfigurePage,
+  CbtPresetInstructionsPage,
+  CbtPresetSubjectsPage,
+  CbtResultPage,
+  CbtRoomPage,
+  CbtSubjectSelectPage,
+} from './pages/CbtPages';
 import { QaAskPage, QaDetailPage, QaFeedPage } from './pages/QaPages';
 import { LeaderboardPage } from './pages/LeaderboardPage';
 import { ElearningArticlePage, ElearningNewsPage } from './pages/NewsPages';
@@ -79,7 +95,7 @@ export const ElearningApp = () => (
             element={
               <WithMeta
                 title="Elearning — Study Notes, Videos, CBT Practice & AI Study Help"
-                description="Learnwithuncletee Elearning — free study notes, video lessons, CBT practice, past questions, Ask & Answer and AI study help for JSS 1 to SSS 3 pupils."
+                description="Learnwithuncletee Elearning - free study notes, video lessons, CBT simulators, past questions, Ask & Answer and AI study help for JAMB, WAEC, NECO and UTME candidates."
               >
                 <ElearningHomePage />
               </WithMeta>
@@ -112,7 +128,7 @@ export const ElearningApp = () => (
             element={
               <WithMeta
                 title="Study Library"
-                description="Browse JSS and SSS study notes by class and subject — Mathematics, English, Sciences, Economics, Government and more."
+                description="Browse UTME and WAEC study notes by subject - Mathematics, English, Sciences, Economics, Government and more."
               >
                 <StudyLibraryPage />
               </WithMeta>
@@ -123,9 +139,42 @@ export const ElearningApp = () => (
             element={
               <WithMeta
                 title="Subject Study Notes"
-                description="Lessons, key points, worksheets and video lessons for this subject, grouped by class."
+                description="Lessons, key points, worksheets and video lessons for this subject."
               >
                 <SubjectPage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="study/:subjectSlug/syllabus"
+            element={
+              <WithMeta
+                title="Subject Syllabus"
+                description="Lessons, key points and worked examples for this subject."
+              >
+                <SubjectSyllabusPage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="study/:subjectSlug/past-questions"
+            element={
+              <WithMeta
+                title="Subject Past Questions"
+                description="Browse past questions for this subject by exam type, year, question type and topic."
+              >
+                <SubjectPastQuestionsPage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="study/:subjectSlug/videos"
+            element={
+              <WithMeta
+                title="Subject Tutorial Videos"
+                description="Watch tutorial videos for this subject with worked examples."
+              >
+                <SubjectVideosPage />
               </WithMeta>
             }
           />
@@ -145,7 +194,7 @@ export const ElearningApp = () => (
             element={
               <WithMeta
                 title="Video Lessons"
-                description="Watch short video lessons for JSS and SSS subjects — filter by subject and class."
+                description="Watch short tutorial videos for UTME, WAEC and NECO subjects - filter by subject."
               >
                 <VideosLibraryPage />
               </WithMeta>
@@ -167,7 +216,7 @@ export const ElearningApp = () => (
             element={
               <WithMeta
                 title="CBT Practice Centre"
-                description="Timed CBT practice for JAMB, WAEC, NECO, BECE and class tests with instant scoring, corrections and explanations."
+                description="Timed CBT practice for JAMB, WAEC, NECO and BECE with instant scoring, corrections and explanations."
               >
                 <PracticeListPage />
               </WithMeta>
@@ -211,9 +260,86 @@ export const ElearningApp = () => (
             element={
               <WithMeta
                 title="Past Questions"
-                description="WAEC, NECO, JAMB and BECE past questions with answers and clear explanations, filtered by subject and year."
+                description="JAMB, WAEC, NECO and other past questions with diagrams, answers and explanations, filtered by subject, exam type, year, question type and topic."
               >
                 <PastQuestionsPage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="cbt"
+            element={
+              <WithMeta
+                title="CBT Simulator"
+                description="Create a custom CBT: choose subjects and question counts, exam type, time and advanced filters."
+              >
+                <CbtSubjectSelectPage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="cbt/custom/configure"
+            element={
+              <WithMeta
+                title="Configure Custom CBT"
+                description="Set exam type, time limit and advanced filters for your custom CBT."
+              >
+                <CbtCustomConfigurePage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="cbt/session/:sessionId"
+            element={
+              <WithMeta
+                title="CBT Session"
+                description="Answer timed CBT questions with question palette, flagging and auto-submit."
+              >
+                <CbtRoomPage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="cbt/session/:sessionId/result"
+            element={
+              <WithMeta
+                title="CBT Result"
+                description="Review your CBT score, corrections and explanations."
+              >
+                <CbtResultPage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="cbt/:examTypeSlug"
+            element={
+              <WithMeta
+                title="Exam CBT Simulator"
+                description="Choose your subjects for a fixed JAMB, WAEC, NECO or other exam simulator."
+              >
+                <CbtPresetSubjectsPage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="cbt/:examTypeSlug/configure"
+            element={
+              <WithMeta
+                title="Configure Exam CBT"
+                description="Configure exam year and advanced filters before starting a fixed CBT simulator."
+              >
+                <CbtPresetConfigurePage />
+              </WithMeta>
+            }
+          />
+          <Route
+            path="cbt/:examTypeSlug/instructions"
+            element={
+              <WithMeta
+                title="CBT Instructions"
+                description="Read the standard exam instructions before starting your CBT."
+              >
+                <CbtPresetInstructionsPage />
               </WithMeta>
             }
           />

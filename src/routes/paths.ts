@@ -113,7 +113,6 @@ export const ROUTES = {
   elearnVideos: '/dashboard/elearn/videos',
   elearnNews: '/dashboard/elearn/news',
   elearnQuestions: '/dashboard/elearn/questions',
-  elearnPastQuestions: '/dashboard/elearn/past-questions',
   elearnPracticeSets: '/dashboard/elearn/practice-sets',
   elearnAttempts: '/dashboard/elearn/attempts',
   elearnQa: '/dashboard/elearn/qa',
@@ -121,7 +120,6 @@ export const ROUTES = {
   elearnAdmins: '/dashboard/elearn/admins',
   elearnMembers: '/dashboard/elearn/members',
   elearnStudents: '/dashboard/elearn/students',
-  elearnClasses: '/dashboard/elearn/classes',
   elearnSettings: '/dashboard/elearn/settings',
   notFound: '*',
   

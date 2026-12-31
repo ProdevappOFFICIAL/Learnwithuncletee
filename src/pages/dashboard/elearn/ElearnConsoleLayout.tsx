@@ -325,10 +325,15 @@ export const ElearnConsoleLayout = () => {
             <span className="block truncate text-xs text-white/50">{user?.email}</span>
           </span>
         </div>
-        <Link to="/elearning" className={`${rowBase} ${rowIdle}`}>
+        <a
+          href="https://elearning.learnwithuncletee.org"
+          target="_blank"
+          rel="noreferrer"
+          className={`${rowBase} ${rowIdle}`}
+        >
           <ExternalLink size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
           <span className="truncate">Public Elearning</span>
-        </Link>
+        </a>
         <Link to={ROUTES.home} className={`${rowBase} ${rowIdle}`}>
           <LayoutDashboard size={18} strokeWidth={1.75} aria-hidden="true" className="shrink-0" />
           <span className="truncate">Back to website</span>
