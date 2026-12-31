@@ -109,6 +109,7 @@ export const ROUTES = {
   elearnStaffLogin: '/dashboard/elearn/login',
   elearnConsole: '/dashboard/elearn',
   elearnSubjects: '/dashboard/elearn/subjects',
+  elearnTopics: '/dashboard/elearn/topics',
   elearnLessons: '/dashboard/elearn/lessons',
   elearnVideos: '/dashboard/elearn/videos',
   elearnNews: '/dashboard/elearn/news',

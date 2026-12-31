@@ -23,8 +23,8 @@ import {
   SearchField,
   SlideOver,
   StatusPill,
-  useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
+import { ElearnBulkBar, ElearnPager, useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
 
 type AccountRole = 'ADMIN' | 'MEMBER' | 'STUDENT';
 
@@ -65,7 +65,7 @@ const STATUS_FILTERS = [
 const PRESETS: Array<{ label: string; keys: string[] }> = [
   {
     label: 'Content Editor',
-    keys: ['dashboard.view', 'content.subjects', 'content.lessons', 'content.videos', 'content.news', 'assessments.questions'],
+    keys: ['dashboard.view', 'content.subjects', 'content.topics', 'content.lessons', 'content.videos', 'content.news', 'assessments.questions'],
   },
   {
     label: 'Q&A Moderator',
@@ -80,9 +80,20 @@ const PRESETS: Array<{ label: string; keys: string[] }> = [
 export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
   const config = ROLE_CONFIG[role];
   const { user: currentStaff } = useElearnStaff();
-  const { data, loading, error, reload, setError } = useElearnStaffList<any>(config.endpoint);
+  const currentUserId = (currentStaff as any)?.id;
+  const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const list = useElearnPagedList<any>(
+    ['elearn-accounts', role, query, statusFilter],
+    config.endpoint,
+    { q: query || undefined, status: statusFilter === 'ALL' ? undefined : statusFilter },
+    { initialLimit: 10 },
+  );
+  const reload = list.invalidate;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   const [form, setForm] = useState({
@@ -115,16 +126,50 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
       .catch(() => {});
   }, [role]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return data.filter((account) => {
-      if (statusFilter !== 'ALL' && account.status !== statusFilter) return false;
-      if (!q) return true;
-      return `${account.name} ${account.email}`.toLowerCase().includes(q);
-    });
-  }, [data, query, statusFilter]);
+  useEffect(() => {
+    setSearchInput('');
+    setQuery('');
+    setStatusFilter('ALL');
+    setSelected(new Set());
+    setNotice(null);
+  }, [role]);
 
-  const currentUserId = (currentStaff as any)?.id;
+  const toggleSelected = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const selectableRows = list.rows.filter((account: any) => account.id !== currentUserId);
+  const allSelected = selectableRows.length > 0 && selectableRows.every((account: any) => selected.has(account.id));
+  const toggleAll = () => {
+    if (allSelected) setSelected(new Set());
+    else setSelected(new Set(selectableRows.map((account: any) => account.id)));
+  };
+  const runBulk = async (action: 'activate' | 'approve' | 'suspend' | 'delete') => {
+    if (selected.size === 0) return;
+    if (action === 'delete' && !window.confirm(`Delete ${selected.size} selected ${config.singular}(s)? This cannot be undone. Your own account and the last admin are protected.`)) return;
+    if (action === 'suspend' && !window.confirm(`Suspend ${selected.size} selected ${config.singular}(s)? They will be signed out everywhere.`)) return;
+    setBulkBusy(true);
+    setNotice(null);
+    try {
+      const res = await elearnApi.post<any>('staff', `${config.endpoint}/bulk`, { ids: [...selected], action });
+      const succeeded = res.data?.succeeded?.length ?? 0;
+      const failed: Array<{ id: string; message: string }> = res.data?.failed ?? [];
+      if (failed.length) {
+        setNotice(`${succeeded} updated · ${failed.length} skipped (${failed[0]?.message ?? 'not allowed'}).`);
+      } else {
+        setNotice(`${succeeded} ${config.singular}(s) updated.`);
+      }
+      setSelected(new Set());
+      await list.invalidate();
+    } catch (err: any) {
+      setNotice(err?.message ?? 'Bulk action failed.');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -186,12 +231,12 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
 
   const quickStatus = async (account: any, status: string) => {
     setBusyId(account.id);
-    setError(null);
+    setNotice(null);
     try {
       await elearnApi.patch('staff', `/accounts/${account.id}`, { status });
       await reload();
     } catch (err: any) {
-      setError(err?.message ?? 'Could not update status.');
+      setNotice(err?.message ?? 'Could not update status.');
     } finally {
       setBusyId(null);
     }
@@ -200,11 +245,17 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
   const remove = async (account: any) => {
     if (!window.confirm(`Delete ${account.name} (${account.email})? This cannot be undone.`)) return;
     setBusyId(account.id);
+    setNotice(null);
     try {
       await elearnApi.del('staff', `/accounts/${account.id}`);
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(account.id);
+        return next;
+      });
       await reload();
     } catch (err: any) {
-      setError(err?.message ?? 'Could not delete account.');
+      setNotice(err?.message ?? 'Could not delete account.');
     } finally {
       setBusyId(null);
     }
@@ -256,91 +307,188 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
         title={config.title}
         description={config.description}
         action={
-          <button type="button" onClick={openCreate} className={btnPrimary}>
-            <Plus size={14} aria-hidden="true" /> Add {config.singular}
-          </button>
+          <>
+            <button type="button" onClick={() => list.refetch()} className={btnGhost} disabled={list.isFetching}>
+              <RefreshCw size={13} className={list.isFetching ? 'animate-spin' : ''} aria-hidden="true" /> Refresh
+            </button>
+            <button type="button" onClick={openCreate} className={btnPrimary}>
+              <Plus size={14} aria-hidden="true" /> Add {config.singular}
+            </button>
+          </>
         }
       />
-      <ErrorBanner message={error} />
-      <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <SearchField value={query} onChange={setQuery} placeholder={`Search ${config.title.toLowerCase()}…`} className="md:max-w-sm md:flex-1" />
-        <div className="flex items-center gap-2">
-          <FilterTabs options={STATUS_FILTERS} value={statusFilter} onChange={setStatusFilter} label="Filter accounts by status" />
-          <button type="button" onClick={reload} className={btnGhost} disabled={loading} aria-label="Refresh accounts">
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+      <ErrorBanner message={list.isError ? `Could not load ${config.title.toLowerCase()}.` : null} />
+      {notice && (
+        <p role="status" className="mb-3 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-800">
+          {notice}
+        </p>
+      )}
+
+      <div className="mb-4 flex flex-col gap-3 rounded border border-line bg-white p-4 lg:flex-row lg:items-center lg:justify-between">
+        <form
+          className="flex flex-1 flex-col gap-2 sm:flex-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(searchInput.trim());
+            list.resetPage();
+          }}
+        >
+          <SearchField value={searchInput} onChange={setSearchInput} placeholder={`Search ${config.title.toLowerCase()}…`} className="sm:max-w-sm sm:flex-1" />
+          <button type="submit" className="min-h-10 rounded bg-brand-900 px-4 text-xs font-bold text-white hover:bg-brand-700">
+            Search
           </button>
+        </form>
+        <div className="flex flex-wrap items-center gap-2">
+          <FilterTabs
+            options={STATUS_FILTERS}
+            value={statusFilter}
+            onChange={(value) => {
+              setStatusFilter(value);
+              setSelected(new Set());
+              list.resetPage();
+            }}
+            label="Filter accounts by status"
+          />
+          {(searchInput || query || statusFilter !== 'ALL') && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('');
+                setQuery('');
+                setStatusFilter('ALL');
+                list.resetPage();
+              }}
+              className="min-h-10 rounded border border-line px-3 text-xs font-bold text-muted hover:text-ink"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
-      {loading ? (
+      <ElearnBulkBar count={selected.size} onClear={() => setSelected(new Set())}>
+        <button
+          type="button"
+          disabled={bulkBusy}
+          onClick={() => void runBulk('activate')}
+          className="rounded border border-line bg-white px-2.5 py-1 text-[10px] font-extrabold text-brand-800 hover:border-brand-400 disabled:opacity-50"
+        >
+          {role === 'STUDENT' ? 'Approve / activate' : 'Reactivate'}
+        </button>
+        <button
+          type="button"
+          disabled={bulkBusy}
+          onClick={() => void runBulk('suspend')}
+          className="rounded border border-line bg-white px-2.5 py-1 text-[10px] font-extrabold text-amber-800 hover:border-amber-400 disabled:opacity-50"
+        >
+          Suspend
+        </button>
+        <button
+          type="button"
+          disabled={bulkBusy}
+          onClick={() => void runBulk('delete')}
+          className="rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50"
+        >
+          Delete
+        </button>
+      </ElearnBulkBar>
+
+      {list.isPending ? (
         <LoadingBlock />
-      ) : filtered.length === 0 ? (
+      ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No {config.title.toLowerCase()} match your filters.
         </div>
       ) : (
-        <div className="space-y-2.5">
-          {filtered.map((account) => (
-            <article key={account.id} className="flex flex-wrap items-center gap-3 rounded border border-line bg-white px-4 py-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-900 text-[11px] font-extrabold text-lime-accent">
-                {String(account.name ?? '?').slice(0, 2).toUpperCase()}
-              </span>
-              <div className="min-w-0 flex-1">
+        <div className="overflow-hidden rounded border border-line bg-white">
+          {selectableRows.length > 1 && (
+            <div className="flex items-center gap-2 border-b border-line bg-cream px-4 py-2.5 text-[11px] font-semibold text-muted">
+              <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all accounts on this page" className="h-4 w-4 accent-brand-700" />
+              Select all on this page
+            </div>
+          )}
+          <div className={`space-y-2.5 p-3 transition-opacity ${list.isFetching ? 'opacity-60' : ''}`}>
+            {list.rows.map((account: any) => (
+              <article key={account.id} className="flex flex-wrap items-center gap-3 rounded border border-line bg-white px-3 py-3">
+                <input
+                  type="checkbox"
+                  checked={selected.has(account.id)}
+                  onChange={() => toggleSelected(account.id)}
+                  disabled={account.id === currentUserId}
+                  aria-label={`Select ${account.name}`}
+                  title={account.id === currentUserId ? 'You cannot run bulk actions on your own account.' : `Select ${account.name}`}
+                  className="h-4 w-4 shrink-0 accent-brand-700 disabled:opacity-30"
+                />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-900 text-[11px] font-extrabold text-lime-accent">
+                  {String(account.name ?? '?').slice(0, 2).toUpperCase()}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h3 className="truncate text-sm font-extrabold text-ink">{account.name}</h3>
+                    {account.id === currentUserId && (
+                      <span className="rounded bg-cream px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-muted">You</span>
+                    )}
+                    <StatusPill status={account.status} />
+                    {account.linkedFromSchool && (
+                      <span className="inline-flex items-center gap-0.5 rounded bg-brand-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-brand-800">
+                        <ShieldCheck size={10} aria-hidden="true" /> School-linked
+                      </span>
+                    )}
+                    {account.role === 'MEMBER' && (
+                      <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-sky-800">
+                        {(account.permissions ?? []).length} section{(account.permissions ?? []).length === 1 ? '' : 's'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-[11px] font-semibold text-muted">
+                    {account.email}
+                    {account.role !== role ? ` · ${account.role}` : ''}
+                  </p>
+                </div>
+
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h3 className="truncate text-sm font-extrabold text-ink">{account.name}</h3>
-                  {account.id === currentUserId && (
-                    <span className="rounded bg-cream px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-muted">You</span>
+                  {role === 'STUDENT' && account.status === 'PENDING' && (
+                    <button type="button" onClick={() => quickStatus(account, 'ACTIVE')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center gap-1 rounded border border-brand-300 bg-brand-50 px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-500 disabled:opacity-50">
+                      <CheckCircle2 size={11} aria-hidden="true" /> Approve
+                    </button>
                   )}
-                  <StatusPill status={account.status} />
-                  {account.linkedFromSchool && (
-                    <span className="inline-flex items-center gap-0.5 rounded bg-brand-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-brand-800">
-                      <ShieldCheck size={10} aria-hidden="true" /> School-linked
-                    </span>
+                  {role === 'MEMBER' && (
+                    <button type="button" onClick={() => openAccess(account)} className="inline-flex min-h-8 items-center gap-1 rounded border border-sky-200 bg-sky-50 px-2.5 text-[10px] font-extrabold text-sky-800 hover:border-sky-400">
+                      <KeyRound size={11} aria-hidden="true" /> Access
+                    </button>
                   )}
-                  {account.role === 'MEMBER' && (
-                    <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-sky-800">
-                      {(account.permissions ?? []).length} section{(account.permissions ?? []).length === 1 ? '' : 's'}
-                    </span>
+                  {account.status === 'ACTIVE' && account.id !== currentUserId && (
+                    <button type="button" onClick={() => quickStatus(account, 'SUSPENDED')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-amber-800 hover:border-amber-400 disabled:opacity-50">
+                      Suspend
+                    </button>
+                  )}
+                  {account.status === 'SUSPENDED' && (
+                    <button type="button" onClick={() => quickStatus(account, 'ACTIVE')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400 disabled:opacity-50">
+                      Reactivate
+                    </button>
+                  )}
+                  <button type="button" onClick={() => openEdit(account)} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400">
+                    <Pencil size={11} aria-hidden="true" /> Edit
+                  </button>
+                  {account.id !== currentUserId && (
+                    <button type="button" onClick={() => remove(account)} disabled={busyId === account.id} className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50">
+                      <Trash2 size={11} aria-hidden="true" />
+                    </button>
                   )}
                 </div>
-                <p className="mt-0.5 truncate text-[11px] font-semibold text-muted">
-                  {account.email}
-                  {account.role !== role ? ` · ${account.role}` : ''}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {role === 'STUDENT' && account.status === 'PENDING' && (
-                  <button type="button" onClick={() => quickStatus(account, 'ACTIVE')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center gap-1 rounded border border-brand-300 bg-brand-50 px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-500 disabled:opacity-50">
-                    <CheckCircle2 size={11} aria-hidden="true" /> Approve
-                  </button>
-                )}
-                {role === 'MEMBER' && (
-                  <button type="button" onClick={() => openAccess(account)} className="inline-flex min-h-8 items-center gap-1 rounded border border-sky-200 bg-sky-50 px-2.5 text-[10px] font-extrabold text-sky-800 hover:border-sky-400">
-                    <KeyRound size={11} aria-hidden="true" /> Access
-                  </button>
-                )}
-                {(role === 'MEMBER' || role === 'ADMIN') && account.status === 'ACTIVE' && account.id !== currentUserId && (
-                  <button type="button" onClick={() => quickStatus(account, 'SUSPENDED')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-amber-800 hover:border-amber-400 disabled:opacity-50">
-                    Suspend
-                  </button>
-                )}
-                {(role === 'MEMBER' || role === 'ADMIN') && account.status === 'SUSPENDED' && (
-                  <button type="button" onClick={() => quickStatus(account, 'ACTIVE')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400 disabled:opacity-50">
-                    Reactivate
-                  </button>
-                )}
-                <button type="button" onClick={() => openEdit(account)} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400">
-                  <Pencil size={11} aria-hidden="true" /> Edit
-                </button>
-                {account.id !== currentUserId && (
-                  <button type="button" onClick={() => remove(account)} disabled={busyId === account.id} className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50">
-                    <Trash2 size={11} aria-hidden="true" />
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
+              </article>
+            ))}
+          </div>
+          <ElearnPager
+            total={list.total}
+            page={list.page}
+            pageCount={list.pageCount}
+            limit={list.limit}
+            onPage={list.setPage}
+            onLimit={list.setLimit}
+            disabled={list.isFetching}
+            noun={`${config.singular}(s)`}
+          />
         </div>
       )}
 

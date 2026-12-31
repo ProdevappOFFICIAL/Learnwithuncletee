@@ -10,6 +10,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -32,6 +33,7 @@ import {
   textareaCls,
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
+import { ElearnBulkBar, ElearnPager, useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
 
 const inputClsSm =
   'min-h-10 rounded border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-brand-500';
@@ -542,7 +544,7 @@ export const ElearnExamSubjectsPage = () => {
 
 interface QuestionForm {
   questionType: 'Objective' | 'Theory' | 'Practical';
-  topic: string;
+  topicId: string;
   question: string;
   options: string[];
   answerIndex: number;
@@ -556,7 +558,7 @@ interface QuestionForm {
 
 const emptyQuestion: QuestionForm = {
   questionType: 'Objective',
-  topic: '',
+  topicId: '',
   question: '',
   options: ['', '', '', ''],
   answerIndex: 0,
@@ -622,16 +624,19 @@ export const ElearnQuestionsPage = () => {
       : null,
   );
   const subject = subjects.find((item: any) => item.slug === subjectSlug);
-  const { data, loading, error, reload, setError } = useElearnStaffList<any>(
-    examTypeId && yearId && subjectSlug
-      ? `/questions?examTypeId=${encodeURIComponent(examTypeId)}&examYearId=${encodeURIComponent(yearId)}&subject=${encodeURIComponent(subjectSlug)}`
-      : null,
+  const { data: topics = [], reload: reloadTopics } = useElearnStaffList<any>(
+    subjectSlug ? `/topics?subject=${encodeURIComponent(subjectSlug)}` : null,
   );
 
+  const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState('all');
   const [difficultyFilter, setDifficultyFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [topicFilter, setTopicFilter] = useState('');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   const [form, setForm] = useState<QuestionForm>({ ...emptyQuestion });
@@ -639,24 +644,66 @@ export const ElearnQuestionsPage = () => {
   const [uploading, setUploading] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [showNewTopic, setShowNewTopic] = useState(false);
+  const [newTopicName, setNewTopicName] = useState('');
+  const [creatingTopic, setCreatingTopic] = useState(false);
+  const [topicError, setTopicError] = useState<string | null>(null);
 
   const isWaec = examType?.slug === 'waec';
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return data.filter((item: any) => {
-      if (typeFilter !== 'all' && item.questionType !== typeFilter) return false;
-      if (difficultyFilter !== 'all' && item.difficulty !== difficultyFilter) return false;
-      if (statusFilter !== 'all' && item.status !== statusFilter) return false;
-      if (q && !`${item.question} ${item.topic} ${item.explanation} ${item.modelAnswer ?? ''}`.toLowerCase().includes(q)) return false;
-      return true;
+  const list = useElearnPagedList<any>(
+    ['elearn-questions', examTypeId ?? '', yearId ?? '', subjectSlug ?? '', query, typeFilter, difficultyFilter, statusFilter, topicFilter],
+    '/questions',
+    {
+      examTypeId,
+      examYearId: yearId,
+      subject: subjectSlug,
+      q: query || undefined,
+      questionType: typeFilter === 'all' ? undefined : typeFilter,
+      difficulty: difficultyFilter === 'all' ? undefined : difficultyFilter,
+      status: statusFilter === 'all' ? undefined : statusFilter,
+      topicId: topicFilter || undefined,
+    },
+    { initialLimit: 10 },
+  );
+
+  useEffect(() => {
+    setSelected(new Set());
+  }, [list.page, list.limit, query, typeFilter, difficultyFilter, statusFilter, topicFilter]);
+
+  const toggleSelected = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
     });
-  }, [data, query, typeFilter, difficultyFilter, statusFilter]);
+  const allSelected = list.rows.length > 0 && list.rows.every((row: any) => selected.has(row.id));
+  const toggleAll = () => {
+    if (allSelected) setSelected(new Set());
+    else setSelected(new Set(list.rows.map((row: any) => row.id)));
+  };
+
+  const resetFilters = () => {
+    setSearchInput('');
+    setQuery('');
+    setTypeFilter('all');
+    setDifficultyFilter('all');
+    setStatusFilter('all');
+    setTopicFilter('');
+    list.resetPage();
+  };
+  const hasFilters = Boolean(
+    searchInput || query || typeFilter !== 'all' || difficultyFilter !== 'all' || statusFilter !== 'all' || topicFilter,
+  );
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ ...emptyQuestion, order: data.length });
+    setForm({ ...emptyQuestion, order: list.total, topicId: topicFilter || '', status: 'PUBLISHED' });
     setFormError(null);
+    setShowNewTopic(false);
+    setNewTopicName('');
+    setTopicError(null);
     setOpen(true);
   };
 
@@ -664,7 +711,7 @@ export const ElearnQuestionsPage = () => {
     setEditing(item);
     setForm({
       questionType: (item.questionType as QuestionForm['questionType']) || 'Objective',
-      topic: item.topic ?? '',
+      topicId: item.topicId ?? topics.find((topic: any) => topic.name === item.topic)?.id ?? '',
       question: item.question ?? '',
       options: [...(item.options ?? []), '', '', '', ''].slice(0, Math.max(2, item.options?.length ?? 4)),
       answerIndex: Number(item.answer ?? item.answerIndex ?? 0) || 0,
@@ -676,7 +723,35 @@ export const ElearnQuestionsPage = () => {
       order: Number(item.order) || 0,
     });
     setFormError(null);
+    setShowNewTopic(false);
+    setNewTopicName('');
+    setTopicError(null);
     setOpen(true);
+  };
+
+  const createTopicInline = async () => {
+    const name = newTopicName.trim();
+    if (!name) {
+      setTopicError('Type a topic name first.');
+      return;
+    }
+    if (!subjectSlug) {
+      setTopicError('Subject is missing.');
+      return;
+    }
+    setCreatingTopic(true);
+    setTopicError(null);
+    try {
+      const res = await elearnApi.post<any>('staff', '/topics', { subjectSlug, name, status: 'PUBLISHED' });
+      await reloadTopics();
+      setForm((prev) => ({ ...prev, topicId: res.data.id }));
+      setNewTopicName('');
+      setShowNewTopic(false);
+    } catch (err: any) {
+      setTopicError(err?.message ?? 'Could not create topic.');
+    } finally {
+      setCreatingTopic(false);
+    }
   };
 
   const setOption = (index: number, value: string) => {
@@ -734,7 +809,7 @@ export const ElearnQuestionsPage = () => {
         examYearId: yearId,
         subjectSlug,
         questionType: form.questionType.toUpperCase(),
-        topic: form.topic.trim(),
+        topicId: form.topicId || null,
         question: form.question,
         options: isObjective ? trimmedOptions : [],
         answerIndex: isObjective ? form.answerIndex : null,
@@ -748,7 +823,7 @@ export const ElearnQuestionsPage = () => {
       if (editing) await elearnApi.patch('staff', `/questions/${editing.id}`, payload);
       else await elearnApi.post('staff', '/questions', payload);
       setOpen(false);
-      await reload();
+      await list.invalidate();
     } catch (err: any) {
       setFormError(err?.message ?? 'Could not save question.');
     } finally {
@@ -759,13 +834,42 @@ export const ElearnQuestionsPage = () => {
   const remove = async (item: any) => {
     if (!window.confirm('Delete this question? It will be removed from any practice set that uses it.')) return;
     setBusyId(item.id);
+    setNotice(null);
     try {
       await elearnApi.del('staff', `/questions/${item.id}`);
-      await reload();
+      setSelected((prev) => {
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
+      await list.invalidate();
     } catch (err: any) {
-      setError(err?.message ?? 'Could not delete question.');
+      setNotice(err?.message ?? 'Could not delete question.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const bulk = async (action: string, extra: Record<string, unknown> = {}, confirmMessage?: string) => {
+    if (selected.size === 0) return;
+    if (confirmMessage && !window.confirm(confirmMessage)) return;
+    setBulkBusy(true);
+    setNotice(null);
+    try {
+      const res = await elearnApi.post<any>('staff', '/questions/bulk', { ids: [...selected], action, ...extra });
+      const succeeded = res.data?.succeeded?.length ?? 0;
+      const failed: Array<{ id: string; message: string }> = res.data?.failed ?? [];
+      if (failed.length) {
+        setNotice(`${succeeded} updated · ${failed.length} skipped (${failed[0]?.message ?? 'not allowed'}).`);
+      } else {
+        setNotice(`${succeeded} question${succeeded === 1 ? '' : 's'} updated.`);
+      }
+      setSelected(new Set());
+      await list.invalidate();
+    } catch (err: any) {
+      setNotice(err?.message ?? 'Bulk action failed.');
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -775,6 +879,8 @@ export const ElearnQuestionsPage = () => {
       : type === 'Theory'
         ? 'bg-amber-100 text-amber-800'
         : 'bg-sky-100 text-sky-800';
+
+  const scanHref = `${ROUTES.elearnQuestions}/${examTypeId}/${yearId}/${subjectSlug}/scan`;
 
   return (
     <div>
@@ -794,114 +900,294 @@ export const ElearnQuestionsPage = () => {
             : 'Add objective questions for this exam type, year and subject. Objective questions are used by the CBT simulator and appear in Past Questions.'
         }
         action={
-          <button type="button" onClick={openCreate} className={btnPrimary}>
-            <Plus size={14} aria-hidden="true" /> Add question
-          </button>
+          <>
+            <Link to={scanHref} className={btnGhost}>
+              <Sparkles size={14} aria-hidden="true" /> Scan
+            </Link>
+            <button type="button" onClick={openCreate} className={btnPrimary}>
+              <Plus size={14} aria-hidden="true" /> Add question
+            </button>
+          </>
         }
       />
-      <ErrorBanner message={error} />
+      <ErrorBanner message={list.isError ? 'Could not load questions.' : null} />
+      {notice && (
+        <p role="status" className="mb-3 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-800">
+          {notice}
+        </p>
+      )}
 
-      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto]">
-        <SearchField value={query} onChange={setQuery} placeholder="Search questions, topics or explanations…" />
-        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className={inputClsSm} aria-label="Filter by question type">
-          <option value="all">All question types</option>
-          <option value="Objective">Objective</option>
-          {isWaec && <option value="Theory">Theory</option>}
-          {isWaec && <option value="Practical">Practical</option>}
-        </select>
-        <select value={difficultyFilter} onChange={(e) => setDifficultyFilter(e.target.value)} className={inputClsSm} aria-label="Filter by difficulty">
-          <option value="all">All difficulties</option>
-          <option value="Easy">Easy</option>
-          <option value="Medium">Medium</option>
-          <option value="Hard">Hard</option>
-        </select>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputClsSm} aria-label="Filter by status">
-          <option value="all">All statuses</option>
-          <option value="PUBLISHED">Published</option>
-          <option value="DRAFT">Draft</option>
-          <option value="ARCHIVED">Archived</option>
-        </select>
+      <div className="mb-4 rounded border border-line bg-white p-4">
+        <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+          <form
+            className="flex flex-1 flex-col gap-2 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setQuery(searchInput.trim());
+              list.resetPage();
+            }}
+          >
+            <SearchField value={searchInput} onChange={setSearchInput} placeholder="Search questions, topics or explanations…" className="sm:flex-1" />
+            <button type="submit" className="min-h-10 rounded bg-brand-900 px-4 text-xs font-bold text-white hover:bg-brand-700">
+              Search
+            </button>
+          </form>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:flex xl:flex-wrap">
+            <select
+              value={typeFilter}
+              onChange={(event) => {
+                setTypeFilter(event.target.value);
+                list.resetPage();
+              }}
+              className={inputClsSm}
+              aria-label="Filter by question type"
+            >
+              <option value="all">All question types</option>
+              <option value="Objective">Objective</option>
+              {isWaec && <option value="Theory">Theory</option>}
+              {isWaec && <option value="Practical">Practical</option>}
+            </select>
+            <select
+              value={difficultyFilter}
+              onChange={(event) => {
+                setDifficultyFilter(event.target.value);
+                list.resetPage();
+              }}
+              className={inputClsSm}
+              aria-label="Filter by difficulty"
+            >
+              <option value="all">All difficulties</option>
+              <option value="Easy">Easy</option>
+              <option value="Medium">Medium</option>
+              <option value="Hard">Hard</option>
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                list.resetPage();
+              }}
+              className={inputClsSm}
+              aria-label="Filter by status"
+            >
+              <option value="all">All statuses</option>
+              <option value="PUBLISHED">Published</option>
+              <option value="DRAFT">Draft</option>
+              <option value="ARCHIVED">Archived</option>
+            </select>
+            <select
+              value={topicFilter}
+              onChange={(event) => {
+                setTopicFilter(event.target.value);
+                list.resetPage();
+              }}
+              className={inputClsSm}
+              aria-label="Filter by topic"
+            >
+              <option value="">All topics</option>
+              {topics.map((topic: any) => (
+                <option key={topic.id} value={topic.id}>{topic.name}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {hasFilters && (
+          <div className="mt-2">
+            <button type="button" onClick={resetFilters} className="rounded border border-line px-3 py-2 text-[11px] font-bold text-muted hover:text-ink">
+              Reset filters
+            </button>
+          </div>
+        )}
       </div>
 
-      {loading ? (
+      <ElearnBulkBar count={selected.size} onClear={() => setSelected(new Set())}>
+        <button
+          type="button"
+          disabled={bulkBusy}
+          onClick={() => void bulk('status', { status: 'PUBLISHED' })}
+          className="rounded border border-line bg-white px-2.5 py-1 text-[10px] font-extrabold text-brand-800 hover:border-brand-400 disabled:opacity-50"
+        >
+          Publish
+        </button>
+        <button
+          type="button"
+          disabled={bulkBusy}
+          onClick={() => void bulk('status', { status: 'DRAFT' })}
+          className="rounded border border-line bg-white px-2.5 py-1 text-[10px] font-extrabold text-brand-800 hover:border-brand-400 disabled:opacity-50"
+        >
+          Draft
+        </button>
+        <button
+          type="button"
+          disabled={bulkBusy}
+          onClick={() => void bulk('status', { status: 'ARCHIVED' })}
+          className="rounded border border-line bg-white px-2.5 py-1 text-[10px] font-extrabold text-brand-800 hover:border-brand-400 disabled:opacity-50"
+        >
+          Archive
+        </button>
+        <select
+          value=""
+          disabled={bulkBusy}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (!value) return;
+            void bulk('difficulty', { difficulty: value });
+          }}
+          aria-label="Set difficulty for selected questions"
+          className="min-h-7 rounded border border-line bg-white px-2 text-[10px] font-extrabold text-brand-800"
+        >
+          <option value="">Set difficulty…</option>
+          <option value="EASY">Easy</option>
+          <option value="MEDIUM">Medium</option>
+          <option value="HARD">Hard</option>
+        </select>
+        <select
+          value=""
+          disabled={bulkBusy}
+          onChange={(event) => {
+            const value = event.target.value;
+            if (!value) return;
+            if (value === '__none__') void bulk('topic', { topicId: null });
+            else void bulk('topic', { topicId: value });
+          }}
+          aria-label="Assign topic to selected questions"
+          className="min-h-7 max-w-[180px] rounded border border-line bg-white px-2 text-[10px] font-extrabold text-brand-800"
+        >
+          <option value="">Set topic…</option>
+          <option value="__none__">No topic</option>
+          {topics.map((topic: any) => (
+            <option key={topic.id} value={topic.id}>{topic.name}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          disabled={bulkBusy}
+          onClick={() =>
+            void bulk(
+              'delete',
+              {},
+              `Delete ${selected.size} selected question${selected.size === 1 ? '' : 's'}? They will be removed from any practice sets using them.`,
+            )
+          }
+          className="rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50"
+        >
+          Delete
+        </button>
+      </ElearnBulkBar>
+
+      {list.isPending ? (
         <LoadingBlock />
-      ) : filtered.length === 0 ? (
+      ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
-          No questions here yet.{' '}
-          <button type="button" onClick={openCreate} className="font-extrabold text-brand-700 underline">
-            Add the first question
-          </button>
+          {hasFilters ? 'No questions match your filters. ' : 'No questions here yet. '}
+          {!hasFilters && (
+            <>
+              <button type="button" onClick={openCreate} className="font-extrabold text-brand-700 underline">
+                Add the first question
+              </button>
+              {' or '}
+            </>
+          )}
+          <Link to={scanHref} className="font-extrabold text-brand-700 underline">
+            scan question pages with AI
+          </Link>
           .
         </div>
       ) : (
-        <div className="space-y-3">
-          {filtered.map((item: any) => (
-            <article key={item.id} className="rounded border border-line bg-white p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${typeBadgeTone(item.questionType)}`}>
-                  {item.questionType}
-                </span>
-                <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-700">
-                  <ElearnIcon name={subjectIconKey(item.subjectSlug, item.subjectIcon)} size={13} />
-                  {item.topic || 'General'}
-                </span>
-                <span className="ml-auto flex items-center gap-2">
-                  <StatusPill status={item.status} />
-                  <span className="text-[10px] font-bold text-muted">{item.difficulty}</span>
-                </span>
-              </div>
-              <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start">
-                <div className="min-w-0 flex-1">
-                  <p className="whitespace-pre-line text-sm font-bold leading-relaxed text-ink">{item.question}</p>
-                  {item.questionType === 'Objective' ? (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {(item.options ?? []).map((option: string, index: number) => (
-                        <span
-                          key={index}
-                          className={`rounded border px-2 py-1 text-[11px] ${
-                            index === (item.answer ?? item.answerIndex)
-                              ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
-                              : 'border-line bg-cream text-muted'
-                          }`}
-                        >
-                          <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span> {option}
-                        </span>
-                      ))}
-                    </div>
-                  ) : (
-                    item.modelAnswer && (
-                      <p className="mt-2 line-clamp-2 whitespace-pre-line rounded border border-line bg-cream/60 px-3 py-2 text-[11px] text-muted">
-                        <span className="font-extrabold text-ink">Model answer: </span>
-                        {item.modelAnswer}
+        <>
+          {list.rows.length > 1 && (
+            <label className="mb-2 flex items-center gap-2 px-1 text-[11px] font-semibold text-muted">
+              <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all questions on this page" className="h-4 w-4 accent-brand-700" />
+              Select all on this page
+            </label>
+          )}
+          <div className={`space-y-3 transition-opacity ${list.isFetching ? 'opacity-60' : ''}`}>
+            {list.rows.map((item: any) => (
+              <article key={item.id} className="rounded border border-line bg-white p-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(item.id)}
+                    onChange={() => toggleSelected(item.id)}
+                    aria-label={`Select question: ${String(item.question ?? '').slice(0, 60)}`}
+                    className="h-4 w-4 accent-brand-700"
+                  />
+                  <span className={`rounded px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${typeBadgeTone(item.questionType)}`}>
+                    {item.questionType}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-700">
+                    <ElearnIcon name={subjectIconKey(item.subjectSlug, item.subjectIcon)} size={13} />
+                    {item.topic || 'No topic'}
+                  </span>
+                  <span className="ml-auto flex items-center gap-2">
+                    <StatusPill status={item.status} />
+                    <span className="text-[10px] font-bold text-muted">{item.difficulty}</span>
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-start">
+                  <div className="min-w-0 flex-1">
+                    <p className="whitespace-pre-line text-sm font-bold leading-relaxed text-ink">{item.question}</p>
+                    {item.questionType === 'Objective' ? (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {(item.options ?? []).map((option: string, index: number) => (
+                          <span
+                            key={index}
+                            className={`rounded border px-2 py-1 text-[11px] ${
+                              index === (item.answer ?? item.answerIndex)
+                                ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
+                                : 'border-line bg-cream text-muted'
+                            }`}
+                          >
+                            <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span> {option}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      item.modelAnswer && (
+                        <p className="mt-2 line-clamp-2 whitespace-pre-line rounded border border-line bg-cream/60 px-3 py-2 text-[11px] text-muted">
+                          <span className="font-extrabold text-ink">Model answer: </span>
+                          {item.modelAnswer}
+                        </p>
+                      )
+                    )}
+                    {item.explanation && (
+                      <p className="mt-1.5 line-clamp-2 text-[11px] text-muted">
+                        <span className="font-bold text-ink">Explanation: </span>
+                        {item.explanation}
                       </p>
-                    )
-                  )}
-                  {item.explanation && (
-                    <p className="mt-1.5 line-clamp-2 text-[11px] text-muted">
-                      <span className="font-bold text-ink">Explanation: </span>
-                      {item.explanation}
-                    </p>
+                    )}
+                  </div>
+                  {item.diagramUrl && (
+                    <img
+                      src={item.diagramUrl}
+                      alt="Question diagram"
+                      className="h-20 w-28 shrink-0 rounded border border-line bg-white object-contain p-1"
+                    />
                   )}
                 </div>
-                {item.diagramUrl && (
-                  <img
-                    src={item.diagramUrl}
-                    alt="Question diagram"
-                    className="h-20 w-28 shrink-0 rounded border border-line bg-white object-contain p-1"
-                  />
-                )}
-              </div>
-              <div className="mt-3 flex items-center justify-end gap-1.5 border-t border-line pt-3">
-                <button type="button" onClick={() => openEdit(item)} className={btnGhost}>
-                  <Pencil size={12} aria-hidden="true" /> Edit
-                </button>
-                <button type="button" onClick={() => remove(item)} disabled={busyId === item.id} className={btnDanger}>
-                  <Trash2 size={12} aria-hidden="true" /> Delete
-                </button>
-              </div>
-            </article>
-          ))}
-        </div>
+                <div className="mt-3 flex items-center justify-end gap-1.5 border-t border-line pt-3">
+                  <button type="button" onClick={() => openEdit(item)} className={btnGhost}>
+                    <Pencil size={12} aria-hidden="true" /> Edit
+                  </button>
+                  <button type="button" onClick={() => remove(item)} disabled={busyId === item.id} className={btnDanger}>
+                    <Trash2 size={12} aria-hidden="true" /> Delete
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+          <ElearnPager
+            className="mt-3 rounded border border-line bg-white"
+            total={list.total}
+            page={list.page}
+            pageCount={list.pageCount}
+            limit={list.limit}
+            onPage={list.setPage}
+            onLimit={list.setLimit}
+            disabled={list.isFetching}
+            noun="question(s)"
+          />
+        </>
       )}
 
       <SlideOver
@@ -955,9 +1241,49 @@ export const ElearnQuestionsPage = () => {
           )}
 
           <div className="grid gap-3 sm:grid-cols-[1fr_120px]">
-            <Field label="Topic">
-              <input value={form.topic} onChange={(e) => setForm({ ...form, topic: e.target.value })} className={inputCls} placeholder="e.g. Quadratic Equations" />
-            </Field>
+            <div>
+              <p className="text-xs font-bold text-ink">Topic</p>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                <select
+                  value={form.topicId}
+                  onChange={(e) => setForm({ ...form, topicId: e.target.value })}
+                  className={`${inputCls} mt-0 min-w-0 flex-1`}
+                >
+                  <option value="">No topic</option>
+                  {topics.map((topic: any) => (
+                    <option key={topic.id} value={topic.id}>{topic.name}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowNewTopic((value) => !value);
+                    setTopicError(null);
+                  }}
+                  className={btnGhost}
+                >
+                  <Plus size={13} aria-hidden="true" /> New topic
+                </button>
+              </div>
+              {showNewTopic && (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <input
+                    value={newTopicName}
+                    onChange={(event) => setNewTopicName(event.target.value)}
+                    placeholder="e.g. Quadratic Equations"
+                    className={`${inputCls} mt-0 min-w-0 flex-1`}
+                    maxLength={120}
+                  />
+                  <button type="button" onClick={() => void createTopicInline()} disabled={creatingTopic} className={btnGhost}>
+                    {creatingTopic ? 'Adding…' : 'Create & select'}
+                  </button>
+                </div>
+              )}
+              {topicError && <p className="mt-1 text-[11px] font-semibold text-rose-700">{topicError}</p>}
+              <p className="mt-1 text-[10px] text-muted">
+                Topics belong to {subject?.name ?? 'this subject'} and are shared across all exam years. Manage them on the Topics page.
+              </p>
+            </div>
             <Field label="Order">
               <input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: Number(e.target.value) })} className={inputCls} />
             </Field>
@@ -1373,19 +1699,74 @@ export const ElearnPracticeSetsPage = () => {
 // ─── Attempts & results ────────────────────────────────────────────────────────
 
 export const ElearnAttemptsPage = () => {
-  const { data, loading, error, reload } = useElearnStaffList<any>('/attempts');
+  const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
+  const [kindFilter, setKindFilter] = useState('ALL');
+  const [minScore, setMinScore] = useState('');
+  const [maxScore, setMaxScore] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return data.filter(
-      (attempt: any) =>
-        !q ||
-        `${attempt.studentName} ${attempt.studentEmail} ${attempt.examTitle} ${attempt.examBody}`
-          .toLowerCase()
-          .includes(q),
-    );
-  }, [data, query]);
+  const list = useElearnPagedList<any>(
+    ['elearn-attempts', query, kindFilter, minScore, maxScore, fromDate],
+    '/attempts',
+    {
+      q: query || undefined,
+      kind: kindFilter === 'ALL' ? undefined : kindFilter,
+      minPercent: minScore === '' ? undefined : Number(minScore),
+      maxPercent: maxScore === '' ? undefined : Number(maxScore),
+      from: fromDate || undefined,
+    },
+    { initialLimit: 10 },
+  );
+
+  useEffect(() => {
+    setSelected(new Set());
+  }, [list.page, list.limit, query, kindFilter, minScore, maxScore, fromDate]);
+
+  const toggle = (id: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const allSelected = list.rows.length > 0 && list.rows.every((row: any) => selected.has(row.id));
+  const toggleAll = () => {
+    if (allSelected) setSelected(new Set());
+    else setSelected(new Set(list.rows.map((row: any) => row.id)));
+  };
+
+  const hasFilters = Boolean(searchInput || query || kindFilter !== 'ALL' || minScore !== '' || maxScore !== '' || fromDate);
+  const resetFilters = () => {
+    setSearchInput('');
+    setQuery('');
+    setKindFilter('ALL');
+    setMinScore('');
+    setMaxScore('');
+    setFromDate('');
+    list.resetPage();
+  };
+
+  const bulkDelete = async () => {
+    if (selected.size === 0) return;
+    if (!window.confirm(`Delete ${selected.size} selected attempt(s) and their saved results? This cannot be undone.`)) return;
+    setBulkBusy(true);
+    setNotice(null);
+    try {
+      const res = await elearnApi.post<any>('staff', '/attempts/bulk', { ids: [...selected], action: 'delete' });
+      const deleted = res.data?.deleted ?? res.data?.succeeded?.length ?? 0;
+      setNotice(`${deleted} attempt${deleted === 1 ? '' : 's'} deleted.`);
+      setSelected(new Set());
+      await list.invalidate();
+    } catch (err: any) {
+      setNotice(err?.message ?? 'Could not delete selected attempts.');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   return (
     <div>
@@ -1393,29 +1774,135 @@ export const ElearnAttemptsPage = () => {
         title="Attempts & Results"
         description="Every saved practice set attempt and CBT simulator session, graded on the Elearn API. Scores, XP and time are written server-side."
         action={
-          <button type="button" onClick={reload} className={btnGhost} disabled={loading}>
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} aria-hidden="true" /> Refresh
+          <button type="button" onClick={() => list.refetch()} className={btnGhost} disabled={list.isFetching}>
+            <RefreshCw size={13} className={list.isFetching ? 'animate-spin' : ''} aria-hidden="true" /> Refresh
           </button>
         }
       />
-      <ErrorBanner message={error} />
-      <SearchField value={query} onChange={setQuery} placeholder="Search by student, email or exam…" className="mb-4 max-w-md" />
+      <ErrorBanner message={list.isError ? 'Could not load attempts.' : null} />
+      {notice && (
+        <p role="status" className="mb-3 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-800">
+          {notice}
+        </p>
+      )}
 
-      {loading ? (
+      <div className="mb-4 rounded border border-line bg-white p-4">
+        <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
+          <form
+            className="flex flex-1 flex-col gap-2 sm:flex-row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              setQuery(searchInput.trim());
+              list.resetPage();
+            }}
+          >
+            <SearchField value={searchInput} onChange={setSearchInput} placeholder="Search by student, email or exam…" className="sm:flex-1" />
+            <button type="submit" className="min-h-10 rounded bg-brand-900 px-4 text-xs font-bold text-white hover:bg-brand-700">
+              Search
+            </button>
+          </form>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={kindFilter}
+              onChange={(event) => {
+                setKindFilter(event.target.value);
+                list.resetPage();
+              }}
+              aria-label="Filter attempts by type"
+              className="min-h-10 rounded border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-brand-500"
+            >
+              <option value="ALL">All attempt types</option>
+              <option value="CBT">CBT simulator</option>
+              <option value="PRACTICE">Practice sets</option>
+            </select>
+            <label className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
+              Min %
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={minScore}
+                onChange={(event) => {
+                  setMinScore(event.target.value);
+                  list.resetPage();
+                }}
+                aria-label="Minimum score percent"
+                className="min-h-10 w-16 rounded border border-line bg-white px-2 text-xs font-semibold text-ink outline-none focus:border-brand-500"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
+              Max %
+              <input
+                type="number"
+                min={0}
+                max={100}
+                value={maxScore}
+                onChange={(event) => {
+                  setMaxScore(event.target.value);
+                  list.resetPage();
+                }}
+                aria-label="Maximum score percent"
+                className="min-h-10 w-16 rounded border border-line bg-white px-2 text-xs font-semibold text-ink outline-none focus:border-brand-500"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1 text-[11px] font-bold text-muted">
+              From
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(event) => {
+                  setFromDate(event.target.value);
+                  list.resetPage();
+                }}
+                aria-label="Submitted on or after"
+                className="min-h-10 rounded border border-line bg-white px-2 text-xs font-semibold text-ink outline-none focus:border-brand-500"
+              />
+            </label>
+            {hasFilters && (
+              <button type="button" onClick={resetFilters} className="min-h-10 rounded border border-line px-3 text-xs font-bold text-muted hover:text-ink">
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <ElearnBulkBar count={selected.size} onClear={() => setSelected(new Set())}>
+        <button
+          type="button"
+          disabled={bulkBusy}
+          onClick={() => void bulkDelete()}
+          className="rounded border border-rose-200 bg-rose-50 px-2.5 py-1 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50"
+        >
+          Delete selected attempts
+        </button>
+      </ElearnBulkBar>
+
+      {list.isPending ? (
         <LoadingBlock />
-      ) : filtered.length === 0 ? (
+      ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           <BarChart3 size={22} className="mx-auto mb-2 text-muted/60" aria-hidden="true" />
-          No CBT attempts yet. When students submit a practice set or CBT simulator, their results appear here.
+          {hasFilters
+            ? 'No attempts match your filters.'
+            : 'No CBT attempts yet. When students submit a practice set or CBT simulator, their results appear here.'}
         </div>
       ) : (
         <div className="overflow-hidden rounded border border-line bg-white">
-          <div className="hidden grid-cols-[1.4fr_1.4fr_auto_auto_auto] gap-3 border-b border-line bg-cream px-4 py-2.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted md:grid">
-            <span>Student</span><span>CBT</span><span>Score</span><span>Time</span><span>Date</span>
+          <div className="hidden grid-cols-[24px_1.4fr_1.4fr_auto_auto_auto] items-center gap-3 border-b border-line bg-cream px-4 py-2.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted md:grid">
+            <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all attempts on this page" className="h-4 w-4 accent-brand-700" />
+            <span>Student</span><span>Exam</span><span>Score</span><span>Time</span><span>Date</span>
           </div>
-          <ul className="divide-y divide-line">
-            {filtered.map((attempt: any) => (
-              <li key={attempt.id} className="grid gap-2 px-4 py-3 md:grid-cols-[1.4fr_1.4fr_auto_auto_auto] md:items-center md:gap-3">
+          <ul className={`divide-y divide-line transition-opacity ${list.isFetching ? 'opacity-60' : ''}`}>
+            {list.rows.map((attempt: any) => (
+              <li key={attempt.id} className="grid gap-2 px-4 py-3 md:grid-cols-[24px_1.4fr_1.4fr_auto_auto_auto] md:items-center md:gap-3">
+                <input
+                  type="checkbox"
+                  checked={selected.has(attempt.id)}
+                  onChange={() => toggle(attempt.id)}
+                  aria-label={`Select ${attempt.studentName}'s attempt`}
+                  className="h-4 w-4 accent-brand-700"
+                />
                 <div className="min-w-0">
                   <p className="truncate text-xs font-extrabold text-ink">{attempt.studentName}</p>
                   <p className="truncate text-[10px] text-muted">{attempt.studentEmail || 'Guest'}</p>
@@ -1437,6 +1924,16 @@ export const ElearnAttemptsPage = () => {
               </li>
             ))}
           </ul>
+          <ElearnPager
+            total={list.total}
+            page={list.page}
+            pageCount={list.pageCount}
+            limit={list.limit}
+            onPage={list.setPage}
+            onLimit={list.setLimit}
+            disabled={list.isFetching}
+            noun="attempt(s)"
+          />
         </div>
       )}
     </div>

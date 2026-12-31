@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { ElearnLink as Link } from '@/elearning/host';
 import {
@@ -17,19 +17,13 @@ import {
   Search,
 } from 'lucide-react';
 import { elearnKeys, useElearnPublic } from '../api';
-import { ElearnIcon, contentIconKey } from '../icons';
 import type { ElearnVideoDetail, VideoLesson } from '../types';
 import { EmptyState, PageIntro, Pill, SectionTitle, VideoCard } from '../components/ElearningBits';
+import { ElearnVideoPlayer, formatPlayerClock, type VideoPlayerHandle } from '../components/ElearnVideoPlayer';
+import { parseVideoUrl } from '../videoEmbed';
 import { useElearning } from '../state';
 
 const videoProgressKey = (slug: string) => `lwu_elearning_video_${slug}`;
-
-const formatClock = (totalSeconds: number) => {
-  const safe = Math.max(0, Math.floor(totalSeconds));
-  const minutes = Math.floor(safe / 60);
-  const seconds = safe % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-};
 
 const parseClock = (value: string) => {
   const [minutes = 0, seconds = 0] = value.split(':').map((part) => Number(part) || 0);
@@ -147,18 +141,26 @@ export const VideoWatchPage = () => {
     slug ? `/videos/${encodeURIComponent(slug)}` : null,
   );
   const { bookmarks, toggleBookmark } = useElearning();
+  const playerRef = useRef<VideoPlayerHandle | null>(null);
 
   const [playing, setPlaying] = useState(false);
+  const [finished, setFinished] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [savedResume, setSavedResume] = useState(0);
   const [hydratedSlug, setHydratedSlug] = useState<string | null>(null);
 
-  const totalSeconds = (video?.durationMins ?? 0) * 60;
+  const parsedUrl = useMemo(() => parseVideoUrl(video?.videoUrl), [video?.videoUrl]);
+  const playable = Boolean(parsedUrl && parsedUrl.kind !== 'unknown');
 
   // Load saved playback position whenever the video changes.
   useEffect(() => {
     setPlaying(false);
+    setFinished(false);
     if (!video) {
       setElapsed(0);
+      setDuration(0);
+      setSavedResume(0);
       setHydratedSlug(null);
       return;
     }
@@ -170,7 +172,10 @@ export const VideoWatchPage = () => {
     } catch {
       /* storage unavailable */
     }
-    setElapsed(Number.isFinite(stored) ? Math.min(Math.max(0, Math.round(stored)), total) : 0);
+    const safe = Number.isFinite(stored) ? Math.min(Math.max(0, Math.round(stored)), total) : 0;
+    setDuration(total);
+    setElapsed(safe >= total && total > 0 ? 0 : safe);
+    setSavedResume(safe >= total && total > 0 ? 0 : safe);
     setHydratedSlug(video.slug);
   }, [video]);
 
@@ -183,21 +188,6 @@ export const VideoWatchPage = () => {
       /* ignore */
     }
   }, [elapsed, hydratedSlug, video]);
-
-  // Advance the demo player while playing.
-  useEffect(() => {
-    if (!playing || !video) return;
-    const total = video.durationMins * 60;
-    const id = window.setInterval(() => {
-      setElapsed((prev) => Math.min(total, prev + 1));
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [playing, video]);
-
-  // Stop at the end of the video.
-  useEffect(() => {
-    if (video && totalSeconds > 0 && elapsed >= totalSeconds && playing) setPlaying(false);
-  }, [elapsed, playing, totalSeconds, video]);
 
   if (isPending) {
     return (
@@ -223,17 +213,29 @@ export const VideoWatchPage = () => {
 
   const bookmarkId = `video:${video.slug}`;
   const bookmarked = bookmarks.includes(bookmarkId);
+  const fallbackTotal = video.durationMins * 60;
+  const effectiveDuration = duration > 0 ? duration : fallbackTotal;
   const chapters = video.chapters.map((chapter) => ({
     ...chapter,
-    seconds: Math.min(totalSeconds, chapter.atSeconds ?? parseClock(chapter.at)),
+    seconds: Math.min(
+      effectiveDuration > 0 ? effectiveDuration : Number.POSITIVE_INFINITY,
+      chapter.atSeconds ?? parseClock(chapter.at),
+    ),
   }));
   const activeChapterIndex = chapters.reduce(
-    (active, chapter, chapterIndex) => (chapter.seconds <= elapsed ? chapterIndex : active),
+    (active, chapter, chapterIndex) => (chapter.seconds <= elapsed + 1 ? chapterIndex : active),
     0,
   );
-  const percent = totalSeconds > 0 ? Math.min(100, (elapsed / totalSeconds) * 100) : 0;
-  const finished = totalSeconds > 0 && elapsed >= totalSeconds;
+  const percent = effectiveDuration > 0 ? Math.min(100, (elapsed / effectiveDuration) * 100) : 0;
+  const watched = finished || (effectiveDuration > 0 && elapsed >= effectiveDuration - 1 && elapsed > 0);
   const related = video.related ?? [];
+
+  const seekTo = (seconds: number) => {
+    if (!playable) return;
+    setFinished(false);
+    setElapsed(seconds);
+    playerRef.current?.seek(seconds, true);
+  };
 
   return (
     <div>
@@ -243,86 +245,85 @@ export const VideoWatchPage = () => {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
-          <section className={`relative overflow-hidden rounded bg-gradient-to-br ${video.gradient} text-white`} aria-label="Video player preview">
-            <div className="relative flex aspect-video items-center justify-center">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 opacity-60"
-                style={{
-                  backgroundImage:
-                    'radial-gradient(circle at 20% 20%, rgba(255,255,255,.25), transparent 45%), radial-gradient(circle at 80% 85%, rgba(0,0,0,.35), transparent 50%)',
-                }}
-              />
-              <ElearnIcon
-                name={contentIconKey(video.icon ?? video.subjectIcon, 'video')}
-                size={72}
-                strokeWidth={1.4}
-                className="relative text-white"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  if (finished) setElapsed(0);
-                  setPlaying((value) => !value);
-                }}
-                aria-label={playing ? 'Pause video' : finished ? 'Replay video' : 'Play video'}
-                className="absolute inset-0 flex items-center justify-center bg-black/0 transition hover:bg-black/10 focus-visible:bg-black/10"
-              >
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 text-brand-900 shadow-lg transition hover:scale-105">
-                  {playing ? <Pause size={26} aria-hidden="true" /> : finished ? <RotateCcw size={24} aria-hidden="true" /> : <Play size={26} className="ml-1" aria-hidden="true" />}
-                </span>
-              </button>
-              <span className="absolute left-4 top-4 rounded bg-black/45 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide backdrop-blur">
-                Preview lesson · {playing ? 'Playing' : finished ? 'Finished' : 'Paused'}
-              </span>
-            </div>
+          <section className="overflow-hidden rounded border border-line bg-white" aria-label="Video player">
+            <ElearnVideoPlayer
+              ref={playerRef}
+              url={video.videoUrl}
+              title={video.title}
+              gradient={video.gradient}
+              icon={video.icon ?? 'video'}
+              subjectIcon={video.subjectIcon}
+              initialSeek={savedResume}
+              onTime={(seconds, total, isPlaying) => {
+                setElapsed(seconds);
+                setPlaying(isPlaying);
+                if (total > 0) setDuration(total);
+                if (isPlaying) setFinished(false);
+              }}
+              onEnded={() => {
+                setPlaying(false);
+                setFinished(true);
+              }}
+            />
 
-            <div className="relative bg-black/35 px-4 pb-4 pt-3 backdrop-blur sm:px-5">
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (finished) setElapsed(0);
-                    setPlaying((value) => !value);
-                  }}
-                  aria-label={playing ? 'Pause' : 'Play'}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-brand-900 hover:bg-lime-accent"
-                >
-                  {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} className="ml-0.5" aria-hidden="true" />}
-                </button>
-                <span className="shrink-0 text-[11px] font-bold tabular-nums">{formatClock(elapsed)} / {formatClock(totalSeconds)}</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={totalSeconds}
-                  step={1}
-                  value={Math.min(elapsed, totalSeconds)}
-                  onChange={(event) => setElapsed(Number(event.target.value))}
-                  aria-label="Seek video"
-                  className="h-1.5 w-full cursor-pointer accent-lime-accent"
-                />
+            {playable && (
+              <div className="bg-brand-900 px-4 pb-4 pt-3 text-white sm:px-5">
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => playerRef.current?.toggle()}
+                    aria-label={playing ? 'Pause video' : 'Play video'}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-brand-900 hover:bg-lime-accent"
+                  >
+                    {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} className="ml-0.5" aria-hidden="true" />}
+                  </button>
+                  <span className="shrink-0 text-[11px] font-bold tabular-nums">
+                    {formatPlayerClock(elapsed)} / {formatPlayerClock(effectiveDuration)}
+                  </span>
+                  <div className="ml-auto flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-white/70">
+                    {finished ? 'Finished' : playing ? 'Playing' : 'Paused'}
+                  </div>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded bg-white/20">
+                  <div className="h-full rounded bg-lime-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
+                </div>
               </div>
-              <div className="mt-2 h-1 overflow-hidden rounded bg-white/25">
-                <div className="h-full rounded bg-lime-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
-              </div>
-            </div>
+            )}
           </section>
 
-          <p className="mt-2 text-[11px] text-muted">
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted">
             {video.videoUrl ? (
               <a href={video.videoUrl} target="_blank" rel="noreferrer" className="font-bold text-brand-800 underline">
-                Open video stream
+                Open video on original site
               </a>
             ) : (
-              'Preview player — the video stream link will be added by the Elearn team.'
-            )}{' '}
-            Playback progress is saved on this device.
-          </p>
+              <span>The video stream link has not been added yet.</span>
+            )}
+            <span>Playback progress is saved on this device.</span>
+            {playable && savedResume > 5 && (
+              <span className="inline-flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => seekTo(savedResume)}
+                  className="rounded border border-brand-200 bg-brand-50 px-2 py-0.5 font-extrabold text-brand-800 hover:border-brand-400"
+                >
+                  Resume at {formatPlayerClock(savedResume)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => seekTo(0)}
+                  className="inline-flex items-center gap-1 rounded border border-line bg-white px-2 py-0.5 font-extrabold text-muted hover:text-ink"
+                >
+                  <RotateCcw size={11} aria-hidden="true" /> Start over
+                </button>
+              </span>
+            )}
+          </div>
 
           <article className="mt-4 rounded border border-line bg-white p-5 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <Pill tone="emerald">{video.subjectName || 'Video lesson'}</Pill>
-              {finished && <Pill tone="amber"><CheckCircle2 size={11} aria-hidden="true" /> Watched</Pill>}
+              {watched && <Pill tone="amber"><CheckCircle2 size={11} aria-hidden="true" /> Watched</Pill>}
             </div>
             <h1 className="mt-3 font-display text-2xl font-extrabold leading-tight text-ink sm:text-3xl">{video.title}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-muted">
@@ -371,12 +372,14 @@ export const VideoWatchPage = () => {
                     <li key={`${chapter.at}-${chapter.label}`}>
                       <button
                         type="button"
-                        onClick={() => setElapsed(chapter.seconds)}
-                        className={`flex w-full items-center gap-2.5 rounded px-2.5 py-2 text-left text-xs transition ${
-                          active ? 'bg-brand-50 font-extrabold text-brand-900' : 'text-ink hover:bg-cream'
+                        disabled={!playable}
+                        onClick={() => seekTo(chapter.seconds)}
+                        title={playable ? `Jump to ${chapter.at}` : 'Chapter seeking becomes available once a video is attached'}
+                        className={`flex w-full items-center gap-2.5 rounded px-2.5 py-2 text-left text-xs transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                          active && playable ? 'bg-brand-50 font-extrabold text-brand-900' : 'text-ink hover:bg-cream'
                         }`}
                       >
-                        <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${active ? 'bg-brand-900 text-white' : 'bg-cream text-muted'}`}>
+                        <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${active && playable ? 'bg-brand-900 text-white' : 'bg-cream text-muted'}`}>
                           {chapter.at}
                         </span>
                         <span className="min-w-0 flex-1 leading-snug">{chapter.label}</span>
@@ -385,6 +388,11 @@ export const VideoWatchPage = () => {
                   );
                 })}
               </ol>
+              {!playable && (
+                <p className="mt-3 border-t border-line pt-3 text-[11px] text-muted">
+                  Chapter seeking is enabled when the video is playable.
+                </p>
+              )}
             </section>
           )}
 

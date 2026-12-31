@@ -10,6 +10,7 @@ import {
   Newspaper,
   Settings,
   ShieldCheck,
+  Tags,
   Trophy,
   UserCog,
   Users,
@@ -47,6 +48,12 @@ export const ELEARN_PERMISSIONS: ElearnPermissionDef[] = [
     label: 'Subjects',
     group: 'Content',
     description: 'Create, edit and remove subjects shown across study and exam pages.',
+  },
+  {
+    key: 'content.topics',
+    label: 'Topics',
+    group: 'Content',
+    description: 'Create, edit and remove subject-scoped question topics.',
   },
   {
     key: 'content.lessons',
@@ -141,6 +148,7 @@ export const ELEARN_NAV: ElearnNavItem[] = [
     icon: BookOpenCheck,
     children: [
       { to: ROUTES.elearnSubjects, label: 'Subjects', icon: Layers, permission: 'content.subjects' },
+      { to: ROUTES.elearnTopics, label: 'Topics', icon: Tags, permission: 'content.topics' },
       { to: ROUTES.elearnLessons, label: 'Lessons', icon: BookOpenCheck, permission: 'content.lessons' },
       { to: ROUTES.elearnVideos, label: 'Video Lessons', icon: Video, permission: 'content.videos' },
       { to: ROUTES.elearnNews, label: 'News & Tips', icon: Newspaper, permission: 'content.news' },

@@ -42,6 +42,21 @@ export interface ElearningSubject {
   questionCount?: number;
 }
 
+export interface Topic {
+  id: string;
+  subjectId: string;
+  subjectSlug?: string;
+  subjectName?: string;
+  name: string;
+  slug: string;
+  description: string;
+  order: number;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | string;
+  questionCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface LessonResource {
   label: string;
   type: string;
@@ -100,7 +115,9 @@ export interface PracticeQuestion {
   examYear?: number | null;
   year?: number | null;
   questionType?: QuestionType;
+  topicId?: string | null;
   topic: string;
+  topicSlug?: string;
   question: string;
   options: string[];
   diagramUrl?: string | null;
@@ -148,7 +165,9 @@ export interface PastQuestion {
   subjectName?: string;
   subjectIcon?: string | null;
   questionType: QuestionType;
+  topicId?: string | null;
   topic: string;
+  topicSlug?: string;
   question: string;
   options: string[];
   answer?: number | null;
@@ -223,7 +242,8 @@ export interface ElearningArticle {
   readMins: number;
   icon?: string | null;
   gradient: string;
-  body: string[];
+  coverUrl?: string | null;
+  body: string;
   status?: string;
 }
 

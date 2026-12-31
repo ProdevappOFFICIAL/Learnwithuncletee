@@ -6,6 +6,7 @@ import { elearnKeys, useElearnPublic } from '../api';
 import { ElearnIcon, contentIconKey } from '../icons';
 import type { ElearningArticle } from '../types';
 import { ArticleCard, EmptyState, PageIntro, Pill, SectionTitle } from '../components/ElearningBits';
+import { ArticleBody } from '@/components/news/ArticleBody';
 
 export const ElearningNewsPage = () => {
   const [category, setCategory] = useState('All');
@@ -67,9 +68,13 @@ export const ElearningNewsPage = () => {
         <>
           {featured && (
             <Link to={`/elearning/news/${featured.slug}`} className="group mb-6 grid overflow-hidden rounded border border-line bg-white transition hover:border-brand-300 lg:grid-cols-[.9fr_1.1fr]">
-              <div className={`relative flex min-h-52 items-center justify-center bg-gradient-to-br ${featured.gradient}`}>
-                <ElearnIcon name={contentIconKey(featured.icon, 'newspaper')} size={52} strokeWidth={1.5} className="text-white" />
-                <span className="absolute left-4 top-4 rounded bg-black/35 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white backdrop-blur">Featured guide</span>
+              <div className={`relative flex min-h-52 items-center justify-center overflow-hidden bg-gradient-to-br ${featured.gradient}`}>
+                {featured.coverUrl ? (
+                  <img src={featured.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]" />
+                ) : (
+                  <ElearnIcon name={contentIconKey(featured.icon, 'newspaper')} size={52} strokeWidth={1.5} className="text-white" />
+                )}
+                <span className="absolute left-4 top-4 rounded bg-black/55 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white backdrop-blur">Featured guide</span>
               </div>
               <div className="flex flex-col justify-center p-5 sm:p-7">
                 <div className="flex flex-wrap items-center gap-2">
@@ -160,7 +165,18 @@ export const ElearningArticlePage = () => {
       </Link>
 
       <article className="overflow-hidden rounded border border-line bg-white">
-        <header className={`relative flex min-h-44 flex-col justify-end bg-gradient-to-br p-5 text-white sm:min-h-56 sm:p-8 ${article.gradient}`}>
+        <header
+          className={`relative flex min-h-44 flex-col justify-end overflow-hidden bg-gradient-to-br p-5 text-white sm:min-h-56 sm:p-8 ${article.coverUrl ? 'bg-brand-900' : article.gradient}`}
+          style={
+            article.coverUrl
+              ? {
+                  backgroundImage: `linear-gradient(90deg, rgba(4,46,26,.94) 0%, rgba(4,58,33,.72) 55%, rgba(4,58,33,.28) 100%), url(${article.coverUrl})`,
+                  backgroundPosition: 'center',
+                  backgroundSize: 'cover',
+                }
+              : undefined
+          }
+        >
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 opacity-60"
@@ -185,10 +201,12 @@ export const ElearningArticlePage = () => {
 
         <div className="p-5 sm:p-8">
           <p className="border-l-4 border-brand-400 bg-brand-50/60 px-4 py-3 text-sm font-semibold leading-relaxed text-brand-900">{article.excerpt}</p>
-          <div className="mt-5 space-y-4">
-            {article.body.map((paragraph, index) => (
-              <p key={index} className="text-[15px] leading-8 text-ink/90">{paragraph}</p>
-            ))}
+          <div className="mt-5">
+            {article.body.trim() ? (
+              <ArticleBody markdown={article.body} />
+            ) : (
+              <p className="text-sm text-muted">This article has no body content yet.</p>
+            )}
           </div>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <p className="text-[11px] text-muted">Found this helpful? Share it with a classmate.</p>

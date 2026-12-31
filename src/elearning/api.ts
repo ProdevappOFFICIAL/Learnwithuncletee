@@ -14,6 +14,7 @@ export const elearnKeys = {
   practice: ['elearn-practice'] as const,
   practiceExam: (id: string) => ['elearn-practice-exam', id],
   examTypes: ['elearn-exam-types'] as const,
+  topics: (subjectSlug: string) => ['elearn-topics', subjectSlug] as const,
   pastQuestions: (params: Record<string, string | number | undefined>) =>
     ['elearn-past-questions', params] as const,
   qa: ['elearn-qa'] as const,

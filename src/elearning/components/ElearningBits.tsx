@@ -32,6 +32,7 @@ import {
   leaderboardIconKey,
   subjectIconKey,
 } from '../icons';
+import { parseVideoUrl } from '../videoEmbed';
 
 export const SectionTitle = ({
   eyebrow,
@@ -241,13 +242,23 @@ export const VideoCard = ({ video, progress }: { video: VideoLesson; progress?: 
     to={`/elearning/videos/${video.slug}`}
     className="group flex h-full flex-col overflow-hidden border border-line bg-white transition hover:border-brand-500"
   >
-    <div className={`relative flex aspect-video items-center justify-center bg-gradient-to-br ${video.gradient}`}>
-      <ElearnIcon
-        name={contentIconKey(video.icon ?? video.subjectIcon, video.subjectIcon ? subjectIconKey(video.subjectSlug, video.subjectIcon) : 'video')}
-        size={40}
-        strokeWidth={1.6}
-        className="text-white"
-      />
+    <div className={`relative flex aspect-video items-center justify-center overflow-hidden bg-gradient-to-br ${video.gradient}`}>
+      {parseVideoUrl(video.videoUrl)?.thumbnailUrl && (
+        <img
+          src={parseVideoUrl(video.videoUrl)?.thumbnailUrl}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+          loading="lazy"
+        />
+      )}
+      {!parseVideoUrl(video.videoUrl)?.thumbnailUrl && (
+        <ElearnIcon
+          name={contentIconKey(video.icon ?? video.subjectIcon, video.subjectIcon ? subjectIconKey(video.subjectSlug, video.subjectIcon) : 'video')}
+          size={40}
+          strokeWidth={1.6}
+          className="text-white"
+        />
+      )}
       <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/15">
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-brand-800 transition group-hover:scale-110">
           <PlayCircle size={22} aria-hidden="true" />
@@ -319,8 +330,12 @@ export const ArticleCard = ({ article }: { article: ElearningArticle }) => (
     to={`/elearning/news/${article.slug}`}
     className="group flex h-full flex-col overflow-hidden border border-line bg-white transition hover:border-brand-500"
   >
-    <div className={`flex h-28 items-center justify-center bg-gradient-to-br ${article.gradient}`}>
-      <ElearnIcon name={contentIconKey(article.icon, 'newspaper')} size={32} strokeWidth={1.6} className="text-white" />
+    <div className={`relative flex h-28 items-center justify-center overflow-hidden bg-gradient-to-br ${article.gradient}`}>
+      {article.coverUrl ? (
+        <img src={article.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" loading="lazy" />
+      ) : (
+        <ElearnIcon name={contentIconKey(article.icon, 'newspaper')} size={32} strokeWidth={1.6} className="text-white" />
+      )}
     </div>
     <div className="flex flex-1 flex-col p-4">
       <div className="flex flex-wrap items-center gap-x-2 text-[10px] font-bold uppercase tracking-wide text-brand-700">

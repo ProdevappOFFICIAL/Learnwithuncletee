@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BadgeCheck,
   Bot,
@@ -26,6 +26,7 @@ import {
   StatusPill,
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
+import { ElearnBulkBar, ElearnPager, useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
 
 const QA_STATUS_FILTERS = [
   { value: 'ALL', label: 'All' },
@@ -240,13 +241,86 @@ export const ElearnQaPage = () => {
   );
 };
 
+const LEADERBOARD_SORTS = [
+  { value: 'xp', label: 'XP' },
+  { value: 'accuracy', label: 'Accuracy' },
+  { value: 'streak', label: 'Streak' },
+  { value: 'cbt', label: 'CBTs written' },
+];
+
 export const ElearnLeaderboardPage = () => {
-  const { data, loading, error, reload } = useElearnStaffList<any>('/leaderboard');
+  const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return data.filter((entry) => !q || `${entry.name}`.toLowerCase().includes(q));
-  }, [data, query]);
+  const [minCbt, setMinCbt] = useState('');
+  const [sort, setSort] = useState('xp');
+  const [order, setOrder] = useState('desc');
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const list = useElearnPagedList<any>(
+    ['elearn-leaderboard', query, minCbt, sort, order],
+    '/leaderboard',
+    {
+      q: query || undefined,
+      minCbt: minCbt === '' ? undefined : Number(minCbt),
+      sort,
+      order,
+    },
+    { initialLimit: 10 },
+  );
+
+  // Selection is page-scoped (bulk actions act on the visible rows).
+  useEffect(() => {
+    setSelected(new Set());
+  }, [list.page, list.limit, query, minCbt, sort, order]);
+
+  const toggle = (key: string) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  const rowKey = (entry: any, index: number) => String(entry.userId ?? `${entry.name}-${index}`);
+  const selectedRows = list.rows.filter((entry: any, index: number) => selected.has(rowKey(entry, index)));
+  const allSelected = list.rows.length > 0 && list.rows.every((entry: any, index: number) => selected.has(rowKey(entry, index)));
+  const toggleAll = () => {
+    if (allSelected) setSelected(new Set());
+    else setSelected(new Set(list.rows.map((entry: any, index: number) => rowKey(entry, index))));
+  };
+
+  const exportSelected = () => {
+    if (selectedRows.length === 0) return;
+    const header = ['Rank', 'Learner', 'CBTs', 'Accuracy (%)', 'Streak (days)', 'XP'];
+    const lines = selectedRows.map((entry: any) => {
+      const index = list.rows.indexOf(entry);
+      const rank = (list.page - 1) * list.limit + index + 1;
+      const escape = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
+      return [rank, entry.name, entry.cbtCount, entry.accuracy, entry.streak, entry.xp].map(escape).join(',');
+    });
+    const blob = new Blob([[header.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `elearn-leaderboard-${sort}-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    setNotice(`${selectedRows.length} learner${selectedRows.length === 1 ? '' : 's'} exported to CSV.`);
+  };
+
+  const copyNames = async () => {
+    if (selectedRows.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(selectedRows.map((entry: any) => entry.name).join('\n'));
+      setNotice(`${selectedRows.length} learner name${selectedRows.length === 1 ? '' : 's'} copied.`);
+    } catch {
+      setNotice('Clipboard is not available in this browser.');
+    }
+  };
+
+  const hasFilters = Boolean(searchInput || query || minCbt !== '' || sort !== 'xp' || order !== 'desc');
 
   return (
     <div>
@@ -254,47 +328,164 @@ export const ElearnLeaderboardPage = () => {
         title="Leaderboard"
         description="XP is computed from saved CBT attempts and completed lessons — no manual editing, so rankings can't be gamed from the client."
         action={
-          <button type="button" onClick={reload} className={btnGhost} disabled={loading}>
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} aria-hidden="true" /> Refresh
+          <button type="button" onClick={() => list.refetch()} className={btnGhost} disabled={list.isFetching}>
+            <RefreshCw size={13} className={list.isFetching ? 'animate-spin' : ''} aria-hidden="true" /> Refresh
           </button>
         }
       />
-      <ErrorBanner message={error} />
-      <SearchField value={query} onChange={setQuery} placeholder="Search learners…" className="mb-4 max-w-sm" />
+      <ErrorBanner message={list.isError ? 'Could not load the leaderboard.' : null} />
+      {notice && (
+        <p role="status" className="mb-3 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-800">
+          {notice}
+        </p>
+      )}
 
-      {loading ? (
+      <div className="mb-4 flex flex-col gap-2 rounded border border-line bg-white p-4 lg:flex-row lg:items-center">
+        <form
+          className="flex flex-1 flex-col gap-2 sm:flex-row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setQuery(searchInput.trim());
+            list.resetPage();
+          }}
+        >
+          <SearchField value={searchInput} onChange={setSearchInput} placeholder="Search learners…" className="sm:max-w-xs sm:flex-1" />
+          <button type="submit" className="min-h-10 rounded bg-brand-900 px-4 text-xs font-bold text-white hover:bg-brand-700">
+            Search
+          </button>
+        </form>
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-muted">
+            Min CBTs
+            <input
+              type="number"
+              min={0}
+              value={minCbt}
+              onChange={(event) => {
+                setMinCbt(event.target.value);
+                list.resetPage();
+              }}
+              aria-label="Minimum CBTs written"
+              className="min-h-10 w-20 rounded border border-line bg-white px-2 text-xs font-semibold text-ink outline-none focus:border-brand-500"
+              placeholder="0"
+            />
+          </label>
+          <select
+            value={sort}
+            onChange={(event) => {
+              setSort(event.target.value);
+              list.resetPage();
+            }}
+            aria-label="Sort leaderboard by"
+            className="min-h-10 rounded border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-brand-500"
+          >
+            {LEADERBOARD_SORTS.map((option) => (
+              <option key={option.value} value={option.value}>Sort: {option.label}</option>
+            ))}
+          </select>
+          <select
+            value={order}
+            onChange={(event) => {
+              setOrder(event.target.value);
+              list.resetPage();
+            }}
+            aria-label="Sort direction"
+            className="min-h-10 rounded border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-brand-500"
+          >
+            <option value="desc">Highest first</option>
+            <option value="asc">Lowest first</option>
+          </select>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('');
+                setQuery('');
+                setMinCbt('');
+                setSort('xp');
+                setOrder('desc');
+                list.resetPage();
+              }}
+              className="min-h-10 rounded border border-line px-3 text-xs font-bold text-muted hover:text-ink"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+      </div>
+
+      <ElearnBulkBar count={selected.size} onClear={() => setSelected(new Set())}>
+        <button
+          type="button"
+          onClick={exportSelected}
+          className="rounded border border-line bg-white px-2.5 py-1 text-[10px] font-extrabold text-brand-800 hover:border-brand-400"
+        >
+          Export selected (CSV)
+        </button>
+        <button
+          type="button"
+          onClick={() => void copyNames()}
+          className="rounded border border-line bg-white px-2.5 py-1 text-[10px] font-extrabold text-brand-800 hover:border-brand-400"
+        >
+          Copy names
+        </button>
+      </ElearnBulkBar>
+
+      {list.isPending ? (
         <LoadingBlock />
-      ) : filtered.length === 0 ? (
+      ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           <Trophy size={22} className="mx-auto mb-2 text-muted/60" aria-hidden="true" />
-          No ranked learners yet. XP appears once students complete lessons or submit CBTs.
+          No ranked learners match your filters yet. XP appears once students complete lessons or submit CBTs.
         </div>
       ) : (
         <div className="overflow-hidden rounded border border-line bg-white">
-          <div className="hidden grid-cols-[60px_1.5fr_auto_auto_auto] items-center gap-3 border-b border-line bg-cream px-4 py-2.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted md:grid">
+          <div className="hidden grid-cols-[28px_60px_1.5fr_auto_auto_auto] items-center gap-3 border-b border-line bg-cream px-4 py-2.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted md:grid">
+            <input type="checkbox" checked={allSelected} onChange={toggleAll} aria-label="Select all learners on this page" className="h-4 w-4 accent-brand-700" />
             <span>Rank</span><span>Learner</span><span>CBTs</span><span>Accuracy</span><span>XP</span>
           </div>
-          <ol className="divide-y divide-line">
-            {filtered.map((entry, index) => (
-              <li key={entry.userId ?? entry.name} className="grid grid-cols-[44px_1fr_auto] items-center gap-3 px-4 py-3 md:grid-cols-[60px_1.5fr_auto_auto_auto]">
-                <span className={`flex h-8 w-8 items-center justify-center rounded text-xs font-extrabold ${index < 3 ? 'bg-amber-100 text-amber-800' : 'bg-cream text-muted'}`}>{index + 1}</span>
-                <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 truncate text-xs font-extrabold text-ink">
-                    {entry.name}
-                    <ElearnIcon name={leaderboardIconKey(index)} size={14} className="shrink-0 text-brand-600" />
+          <ol className={`divide-y divide-line transition-opacity ${list.isFetching ? 'opacity-60' : ''}`}>
+            {list.rows.map((entry: any, index: number) => {
+              const key = rowKey(entry, index);
+              const rank = (list.page - 1) * list.limit + index + 1;
+              return (
+                <li key={key} className="grid grid-cols-[24px_44px_1fr_auto] items-center gap-3 px-4 py-3 md:grid-cols-[28px_60px_1.5fr_auto_auto_auto]">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(key)}
+                    onChange={() => toggle(key)}
+                    aria-label={`Select ${entry.name}`}
+                    className="h-4 w-4 accent-brand-700"
+                  />
+                  <span className={`flex h-8 w-8 items-center justify-center rounded text-xs font-extrabold ${rank <= 3 ? 'bg-amber-100 text-amber-800' : 'bg-cream text-muted'}`}>{rank}</span>
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 truncate text-xs font-extrabold text-ink">
+                      {entry.name}
+                      <ElearnIcon name={leaderboardIconKey(index)} size={14} className="shrink-0 text-brand-600" />
+                    </span>
+                    <span className="flex items-center gap-1 text-[10px] font-semibold text-muted md:hidden">
+                      {entry.cbtCount} CBTs · {entry.accuracy}% accuracy · streak {entry.streak}d
+                    </span>
                   </span>
-                  <span className="flex items-center gap-1 text-[10px] font-semibold text-muted md:hidden">
-                    {entry.cbtCount} CBTs · {entry.accuracy}% accuracy · streak {entry.streak}d
+                  <span className="hidden text-xs font-semibold text-muted md:block">{entry.cbtCount}</span>
+                  <span className="hidden items-center gap-1 text-xs font-semibold text-muted md:inline-flex">
+                    {entry.accuracy}% · <Flame size={12} className="text-orange-500" aria-hidden="true" /> {entry.streak}d
                   </span>
-                </span>
-                <span className="hidden text-xs font-semibold text-muted md:block">{entry.cbtCount}</span>
-                <span className="hidden items-center gap-1 text-xs font-semibold text-muted md:inline-flex">
-                  {entry.accuracy}% · <Flame size={12} className="text-orange-500" aria-hidden="true" /> {entry.streak}d
-                </span>
-                <span className="text-right text-sm font-extrabold text-brand-800">{Number(entry.xp).toLocaleString()} <span className="text-[9px] font-extrabold uppercase text-muted">XP</span></span>
-              </li>
-            ))}
+                  <span className="text-right text-sm font-extrabold text-brand-800">{Number(entry.xp).toLocaleString()} <span className="text-[9px] font-extrabold uppercase text-muted">XP</span></span>
+                </li>
+              );
+            })}
           </ol>
+          <ElearnPager
+            total={list.total}
+            page={list.page}
+            pageCount={list.pageCount}
+            limit={list.limit}
+            onPage={list.setPage}
+            onLimit={list.setLimit}
+            disabled={list.isFetching}
+            noun="learner(s)"
+          />
         </div>
       )}
     </div>
