@@ -324,15 +324,29 @@ const elearningSeoFor = (
  * ELEARN_API_URL / PUBLIC_ENV__ELEARN_API_URL from the environment; local
  * development falls back to http://localhost:4100/api.
  */
+const normaliseElearnApiUrl = (value: string): string => {
+  const cleaned = value.trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  try {
+    const url = new URL(cleaned);
+    const path = url.pathname.replace(/\/+$/, '');
+    if (!path || path === '/') url.pathname = '/api';
+    else if (!/\/api$/i.test(path)) url.pathname = `${path}/api`;
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return /\/api$/i.test(cleaned) ? cleaned : `${cleaned}/api`;
+  }
+};
+
 const ELEARN_API_URL = (() => {
-  const configured = (
+  const configured = normaliseElearnApiUrl(
     process.env.ELEARN_API_URL ||
-    process.env.PUBLIC_ENV__ELEARN_API_URL ||
-    process.env.VITE_ELEARN_API_URL ||
-    ''
-  ).trim();
+      process.env.PUBLIC_ENV__ELEARN_API_URL ||
+      process.env.VITE_ELEARN_API_URL ||
+      '',
+  );
   const fallback = process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4100/api';
-  return (configured || fallback).replace(/\/$/, '');
+  return configured || fallback;
 })();
 
 async function getElearnJson<T>(path: string): Promise<T | null> {

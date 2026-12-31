@@ -8,31 +8,19 @@ const isOwnerPath = (pathname: string) =>
 
 /**
  * Client-side guard for the private app shell. The public SSR pages check the
- * same status server-side; this covers open SPA tabs and owner-only routes.
+ * same status server-side on every reload; this checks once when the app boots
+ * (page load / reload) and does not poll in real time or react to focus/events.
  */
 export const SiteShutdownGate = ({ children }: { children: ReactNode }) => {
   const [status, setStatus] = useState<SiteStatus | null>(null);
 
   useEffect(() => {
     let active = true;
-    const check = async () => {
-      const next = await fetchPublicSiteStatus();
+    void fetchPublicSiteStatus().then((next) => {
       if (active) setStatus(next);
-    };
-    void check();
-    const timer = window.setInterval(() => {
-      void check();
-    }, 15_000);
-    const onShutdown = () => {
-      void check();
-    };
-    window.addEventListener('lwu:site-shutdown', onShutdown);
-    window.addEventListener('focus', onShutdown);
+    });
     return () => {
       active = false;
-      window.clearInterval(timer);
-      window.removeEventListener('lwu:site-shutdown', onShutdown);
-      window.removeEventListener('focus', onShutdown);
     };
   }, []);
 

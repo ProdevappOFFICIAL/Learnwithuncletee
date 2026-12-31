@@ -26,15 +26,27 @@ const API_URL = (() => {
   return `${origin}/${raw}`;
 })();
 
+const normaliseElearnApiUrl = (value: string): string => {
+  const cleaned = value.trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  try {
+    const url = new URL(cleaned);
+    const path = url.pathname.replace(/\/+$/, '');
+    if (!path || path === '/') url.pathname = '/api';
+    else if (!/\/api$/i.test(path)) url.pathname = `${path}/api`;
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return /\/api$/i.test(cleaned) ? cleaned : `${cleaned}/api`;
+  }
+};
+
 const ELEARN_API_URL = (() => {
-  const configured = (
+  const configured = normaliseElearnApiUrl(
     process.env.ELEARN_API_URL ||
-    process.env.PUBLIC_ENV__ELEARN_API_URL ||
-    process.env.VITE_ELEARN_API_URL ||
-    ''
-  )
-    .trim()
-    .replace(/\/$/, '');
+      process.env.PUBLIC_ENV__ELEARN_API_URL ||
+      process.env.VITE_ELEARN_API_URL ||
+      '',
+  );
   const fallback = process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4100/api';
   return configured || fallback;
 })();

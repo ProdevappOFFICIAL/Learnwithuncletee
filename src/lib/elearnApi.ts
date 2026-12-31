@@ -13,10 +13,30 @@
 
 export type ElearnScope = 'learner' | 'staff';
 
-const configuredBase = (
+/**
+ * The Elearn API mounts every route under `/api`. Accept an env value with or
+ * without that suffix (e.g. `https://api.example.com` or
+ * `https://api.example.com/api`) and normalise it to the `/api` base.
+ */
+const ensureApiSuffix = (value: string): string => {
+  const cleaned = value.trim().replace(/\/+$/, '');
+  if (!cleaned) return '';
+  try {
+    const url = new URL(cleaned);
+    const path = url.pathname.replace(/\/+$/, '');
+    if (!path || path === '/') url.pathname = '/api';
+    else if (!/\/api$/i.test(path)) url.pathname = `${path}/api`;
+    return url.toString().replace(/\/$/, '');
+  } catch {
+    return /\/api$/i.test(cleaned) ? cleaned : `${cleaned}/api`;
+  }
+};
+
+const configuredBase = ensureApiSuffix(
   (import.meta.env.PUBLIC_ENV__ELEARN_API_URL as string | undefined) ??
-  (import.meta.env.VITE_ELEARN_API_URL as string | undefined)
-)?.trim().replace(/\/$/, '');
+    (import.meta.env.VITE_ELEARN_API_URL as string | undefined) ??
+    '',
+);
 
 if (!configuredBase && import.meta.env.PROD && typeof window !== 'undefined') {
   console.error(
