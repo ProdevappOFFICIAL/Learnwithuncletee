@@ -186,7 +186,18 @@ export async function elearnRequest<T = any>(
     throw new ElearnApiError(0, 'Elearn API URL is not configured.');
   }
   const { method = 'GET', body, query, auth = scope !== null } = opts;
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  let normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  // Staff-scope calls are Elearn console endpoints, hosted under
+  // `/api/admin/elearn/*` on api-elearn. Auth endpoints (`/auth/me`, etc.) stay
+  // at `/api/auth/*`. Callers pass short console paths like `/subjects`.
+  if (
+    scope === 'staff' &&
+    !normalizedPath.startsWith('/auth/') &&
+    normalizedPath !== '/admin/elearn' &&
+    !normalizedPath.startsWith('/admin/elearn/')
+  ) {
+    normalizedPath = `/admin/elearn${normalizedPath}`;
+  }
   // `/auth/me` is a protected session check — allow the silent refresh path
   // for it; credential/refresh endpoints themselves must never be retried.
   const isAuthEndpoint =
