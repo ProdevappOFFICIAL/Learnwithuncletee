@@ -8,7 +8,6 @@ export interface ElearningSubject {
   id?: string;
   slug: string;
   name: string;
-  emoji?: string;
   icon?: string | null;
   gradient: string;
   description: string;
@@ -25,7 +24,6 @@ export interface Lesson {
   slug: string;
   subjectSlug: string;
   subjectName?: string;
-  subjectEmoji?: string;
   subjectIcon?: string | null;
   classSlugs: string[];
   title: string;
@@ -56,7 +54,6 @@ export interface VideoLesson {
   durationMins: number;
   views: number;
   description: string;
-  emoji?: string;
   gradient: string;
   videoUrl?: string | null;
   status?: string;
@@ -71,7 +68,6 @@ export interface PracticeQuestion {
   id: string;
   subjectSlug: string;
   subjectName?: string;
-  subjectEmoji?: string;
   subjectIcon?: string | null;
   classSlugs?: string[];
   kind?: 'PRACTICE' | 'PAST';
@@ -111,7 +107,6 @@ export interface PastQuestion {
   year: number;
   subjectSlug: string;
   subjectName?: string;
-  subjectEmoji?: string;
   subjectIcon?: string | null;
   topic: string;
   question: string;
@@ -161,7 +156,6 @@ export interface LeaderboardEntry {
   cbtCount: number;
   accuracy: number;
   streak: number;
-  badge: string;
   tone: string;
 }
 
@@ -173,7 +167,6 @@ export interface ElearningArticle {
   category: string;
   date: string;
   readMins: number;
-  emoji?: string;
   icon?: string | null;
   gradient: string;
   body: string[];
@@ -186,7 +179,6 @@ export interface UpcomingExam {
   body: string;
   date: string;
   daysLeft: number;
-  emoji?: string;
   icon?: string | null;
 }
 

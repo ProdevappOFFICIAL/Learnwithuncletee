@@ -109,7 +109,7 @@ export const AiBuddyPage = () => {
     } catch {
       reply = {
         text: 'Sorry — I could not reach the Elearn library just now. Please try again in a moment.',
-        links: [{ label: ' Study notes', to: '/elearning/study' }],
+        links: [{ label: 'Study notes', to: '/elearning/study' }],
         nextQuiz: quiz,
       };
     }
@@ -383,10 +383,10 @@ export const AiBuddyPage = () => {
             </p>
             <div className="mt-2 space-y-1.5">
               {[
-                { label: ' Study notes library', to: '/elearning/study' },
-                { label: ' Video lessons', to: '/elearning/videos' },
-                { label: ' CBT practice centre', to: '/elearning/practice' },
-                { label: ' Past questions', to: '/elearning/past-questions' },
+                { label: 'Study notes library', to: '/elearning/study' },
+                { label: 'Video lessons', to: '/elearning/videos' },
+                { label: 'CBT practice centre', to: '/elearning/practice' },
+                { label: 'Past questions', to: '/elearning/past-questions' },
               ].map((item) => (
                 <Link
                   key={item.to}

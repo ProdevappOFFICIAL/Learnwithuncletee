@@ -99,7 +99,7 @@ export const ElearningLayout = () => {
           isCollapsed ? 'justify-center px-2 py-4' : 'justify-between gap-2 px-4 py-4'
         }`}
       >
-        <ElearnBrand showName={!isCollapsed} size={isCollapsed ? 'md' : 'md'} />
+        <ElearnBrand showName={!isCollapsed} size="md" />
         {!isCollapsed && !isMobile && (
           <button
             type="button"
@@ -210,17 +210,17 @@ export const ElearningLayout = () => {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
-          <div className="flex min-h-[68px] items-center gap-3 px-4 sm:px-6">
+          <div className="flex min-h-[64px] items-center gap-2 px-4 sm:min-h-[68px] sm:gap-3 sm:px-6">
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
               aria-label="Open navigation menu"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50 lg:hidden"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50 sm:h-10 sm:w-10 lg:hidden"
             >
               <Menu size={18} aria-hidden="true" />
             </button>
 
-            <div className="min-w-0 lg:hidden">
+            <div className="hidden min-w-0 sm:block lg:hidden">
               <ElearnBrand size="sm" />
             </div>
 
@@ -241,11 +241,11 @@ export const ElearningLayout = () => {
               </label>
             </form>
 
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
               <Link
                 to="/elearning/search"
                 aria-label="Search Elearning"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-brand-800 hover:border-brand-500 md:hidden"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-brand-800 hover:border-brand-500 sm:h-10 sm:w-10 md:hidden"
               >
                 <Search size={17} aria-hidden="true" />
               </Link>
@@ -270,13 +270,15 @@ export const ElearningLayout = () => {
                 <>
                   <Link
                     to="/elearning/login"
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded border border-line bg-white px-3 text-sm font-bold text-brand-800 transition hover:border-brand-500 sm:px-4"
+                    aria-label="Log In"
+                    className="inline-flex h-9 w-9 items-center justify-center rounded border border-line bg-white text-sm font-bold text-brand-800 transition hover:border-brand-500 sm:h-10 sm:w-auto sm:gap-1.5 sm:px-3 md:px-4"
                   >
-                    <LogIn size={15} aria-hidden="true" className="hidden sm:block" /> Log In
+                    <LogIn size={15} aria-hidden="true" />
+                    <span className="hidden sm:inline">Log In</span>
                   </Link>
                   <Link
                     to="/elearning/register"
-                    className="inline-flex min-h-10 items-center rounded bg-brand-900 px-3 text-sm font-bold text-white transition hover:bg-brand-700 sm:px-4"
+                    className="inline-flex h-9 items-center rounded bg-brand-900 px-2.5 text-xs font-bold text-white transition hover:bg-brand-700 sm:h-10 sm:px-4 sm:text-sm"
                   >
                     Create Account
                   </Link>

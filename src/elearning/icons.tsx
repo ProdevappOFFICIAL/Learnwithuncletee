@@ -3,6 +3,7 @@ import {
   Award,
   BarChart3,
   Book,
+  Bookmark,
   BookMarked,
   BookOpen,
   Bot,
@@ -68,6 +69,7 @@ export const ELEARN_ICONS: Record<string, LucideIcon> = {
   sprout: Sprout,
   'graduation-cap': GraduationCap,
   book: Book,
+  bookmark: Bookmark,
   video: Video,
   'play-circle': PlayCircle,
   newspaper: Newspaper,
@@ -109,6 +111,7 @@ export const ELEARN_ICONS: Record<string, LucideIcon> = {
 /** Options offered by the admin icon pickers. */
 export const ELEARN_ICON_OPTIONS: Array<{ key: string; label: string }> = [
   { key: 'book-open', label: 'Open book' },
+  { key: 'bookmark', label: 'Bookmark' },
   { key: 'calculator', label: 'Calculator' },
   { key: 'microscope', label: 'Microscope' },
   { key: 'atom', label: 'Atom' },
