@@ -172,7 +172,7 @@ export const ElearnStaffLoginPage = () => {
             className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-lime-300 px-5 text-sm font-extrabold text-emerald-950 transition hover:bg-white disabled:opacity-60"
           >
             <ShieldCheck size={16} aria-hidden="true" />
-            {busy ? 'Signing in…' : 'Open Elearn Console'}
+            {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
 

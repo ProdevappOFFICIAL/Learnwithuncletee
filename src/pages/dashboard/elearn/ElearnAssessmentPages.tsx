@@ -188,7 +188,7 @@ export const ElearnQuestionsPage = ({ mode = 'bank' }: { mode?: 'bank' | 'past' 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-1 flex-col gap-2 sm:flex-row">
           <SearchField value={query} onChange={setQuery} placeholder="Search questions or topics…" className="sm:max-w-xs sm:flex-1" />
-          <select value={subjectFilter} onChange={(e) => setSubjectFilter(e.target.value)} className="min-h-10 rounded-full border border-line bg-white px-4 text-xs font-bold text-ink outline-none focus:border-emerald-500">
+          <select value={subjectFilter} onChange={(e) => setSubjectFilter(e.target.value)} className="min-h-10 rounded border border-line bg-white px-4 text-xs font-bold text-ink outline-none focus:border-brand-500">
             <option value="all">All subjects</option>
             {subjects.map((subject) => <option key={subject.id} value={subject.slug}>{subject.name}</option>)}
           </select>
@@ -210,18 +210,18 @@ export const ElearnQuestionsPage = ({ mode = 'bank' }: { mode?: 'bank' | 'past' 
       {loading ? (
         <LoadingBlock />
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
+        <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No questions match your filters.
         </div>
       ) : (
         <div className="space-y-3">
           {filtered.map((item) => (
-            <article key={item.id} className="rounded-2xl border border-line bg-white p-4">
+            <article key={item.id} className="rounded border border-line bg-white p-4">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded-full px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${item.kind === 'PAST' ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                <span className={`rounded px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${item.kind === 'PAST' ? 'bg-amber-100 text-amber-800' : 'bg-brand-100 text-brand-800'}`}>
                   {item.kind === 'PAST' ? `${item.examBody ?? 'Past'} ${item.examYear ?? ''}` : 'Practice'}
                 </span>
-                <span className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">{item.subjectEmoji} {item.subjectName} · {item.topic || 'General'}</span>
+                <span className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">{item.subjectEmoji} {item.subjectName} · {item.topic || 'General'}</span>
                 <span className="ml-auto flex items-center gap-2">
                   <StatusPill status={item.status} />
                   <span className="text-[10px] font-bold text-muted">{item.difficulty}</span>
@@ -232,10 +232,10 @@ export const ElearnQuestionsPage = ({ mode = 'bank' }: { mode?: 'bank' | 'past' 
                 {(item.options ?? []).map((option: string, index: number) => (
                   <span
                     key={index}
-                    className={`rounded-lg border px-2 py-1 text-[11px] ${
+                    className={`rounded border px-2 py-1 text-[11px] ${
                       index === item.answer
-                        ? 'border-emerald-300 bg-emerald-50 font-bold text-emerald-900'
-                        : 'border-line bg-[#fbfdfc] text-muted'
+                        ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
+                        : 'border-line bg-cream text-muted'
                     }`}
                   >
                     <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span> {option}
@@ -245,7 +245,7 @@ export const ElearnQuestionsPage = ({ mode = 'bank' }: { mode?: 'bank' | 'past' 
               <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                 <div className="flex flex-wrap gap-1">
                   {(item.classSlugs ?? []).map((slug: string) => (
-                    <span key={slug} className="rounded-full bg-cream px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-muted">{slug}</span>
+                    <span key={slug} className="rounded bg-cream px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-muted">{slug}</span>
                   ))}
                 </div>
                 <div className="flex gap-1.5">
@@ -345,10 +345,10 @@ export const ElearnQuestionsPage = ({ mode = 'bank' }: { mode?: 'bank' | 'past' 
                     onClick={() => setForm({ ...form, answerIndex: index })}
                     aria-label={`Mark option ${String.fromCharCode(65 + index)} as correct`}
                     aria-pressed={form.answerIndex === index}
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-xs font-extrabold transition ${
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded border text-xs font-extrabold transition ${
                       form.answerIndex === index
-                        ? 'border-emerald-600 bg-emerald-600 text-white'
-                        : 'border-line bg-white text-muted hover:border-emerald-400'
+                        ? 'border-brand-600 bg-brand-600 text-white'
+                        : 'border-line bg-white text-muted hover:border-brand-400'
                     }`}
                   >
                     {String.fromCharCode(65 + index)}
@@ -357,7 +357,7 @@ export const ElearnQuestionsPage = ({ mode = 'bank' }: { mode?: 'bank' | 'past' 
                     value={option}
                     onChange={(e) => setOption(index, e.target.value)}
                     placeholder={`Option ${String.fromCharCode(65 + index)}`}
-                    className="min-h-10 flex-1 rounded-xl border border-line bg-[#f7faf8] px-3 text-sm outline-none focus:border-emerald-500 focus:bg-white"
+                    className="min-h-10 flex-1 rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500 focus:bg-white"
                   />
                   {form.options.length > 2 && (
                     <button
@@ -372,7 +372,7 @@ export const ElearnQuestionsPage = ({ mode = 'bank' }: { mode?: 'bank' | 'past' 
                         });
                       }}
                       aria-label={`Remove option ${String.fromCharCode(65 + index)}`}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-muted hover:border-rose-300 hover:text-rose-600"
+                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-muted hover:border-rose-300 hover:text-rose-600"
                     >
                       <X size={14} aria-hidden="true" />
                     </button>
@@ -381,7 +381,7 @@ export const ElearnQuestionsPage = ({ mode = 'bank' }: { mode?: 'bank' | 'past' 
               ))}
             </div>
             {form.options.length < 6 && (
-              <button type="button" onClick={() => setForm({ ...form, options: [...form.options, ''] })} className="mt-2 inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-emerald-300 px-3 text-[11px] font-extrabold text-emerald-800 hover:bg-emerald-50">
+              <button type="button" onClick={() => setForm({ ...form, options: [...form.options, ''] })} className="mt-2 inline-flex min-h-8 items-center gap-1 rounded border border-dashed border-brand-300 px-3 text-[11px] font-extrabold text-brand-800 hover:bg-brand-50">
                 <Plus size={12} aria-hidden="true" /> Add option
               </button>
             )}
@@ -549,22 +549,22 @@ export const ElearnPracticeSetsPage = () => {
       {loading ? (
         <LoadingBlock />
       ) : data.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No practice sets yet. Build your first CBT set.</div>
+        <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No practice sets yet. Build your first CBT set.</div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data.map((exam) => (
-            <article key={exam.id} className="flex flex-col rounded-2xl border border-line bg-white p-4">
+            <article key={exam.id} className="flex flex-col rounded border border-line bg-white p-4">
               <div className="flex items-center justify-between gap-2">
-                <span className="rounded-full bg-emerald-900 px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">{exam.body}</span>
+                <span className="rounded bg-brand-900 px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">{exam.body}</span>
                 <StatusPill status={exam.status} />
               </div>
               <h3 className="mt-2.5 text-sm font-extrabold leading-snug text-ink">{exam.title}</h3>
               <p className="mt-1.5 line-clamp-2 flex-1 text-xs leading-relaxed text-muted">{exam.description || 'No description.'}</p>
               <div className="mt-3 flex flex-wrap gap-1.5 text-[10px] font-bold text-muted">
-                <span className="rounded-full bg-cream px-2 py-0.5">{exam.questionCount} questions</span>
-                <span className="rounded-full bg-cream px-2 py-0.5">{exam.durationMins} min</span>
-                <span className="rounded-full bg-cream px-2 py-0.5">{exam.difficulty}</span>
-                <span className="rounded-full bg-cream px-2 py-0.5">{exam.attempts} attempts</span>
+                <span className="rounded bg-cream px-2 py-0.5">{exam.questionCount} questions</span>
+                <span className="rounded bg-cream px-2 py-0.5">{exam.durationMins} min</span>
+                <span className="rounded bg-cream px-2 py-0.5">{exam.difficulty}</span>
+                <span className="rounded bg-cream px-2 py-0.5">{exam.attempts} attempts</span>
               </div>
               <div className="mt-3 flex gap-1.5 border-t border-line pt-3">
                 <button type="button" onClick={() => openEdit(exam)} className={btnGhost}><Pencil size={12} aria-hidden="true" /> Edit</button>
@@ -611,7 +611,7 @@ export const ElearnPracticeSetsPage = () => {
             </Field>
           </div>
 
-          <div className="rounded-2xl border border-line bg-[#fbfdfc] p-3">
+          <div className="rounded border border-line bg-cream p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] font-extrabold text-ink">Questions ({form.questionIds.length} selected)</p>
               {form.questionIds.length > 0 && (
@@ -619,10 +619,10 @@ export const ElearnPracticeSetsPage = () => {
               )}
             </div>
             {form.questionIds.length > 0 && (
-              <ol className="mt-2 space-y-1 rounded-xl border border-emerald-100 bg-white p-2">
+              <ol className="mt-2 space-y-1 rounded border border-brand-100 bg-white p-2">
                 {form.questionIds.map((id, index) => (
                   <li key={id} className="flex items-start gap-2 text-[11px] text-ink">
-                    <span className="font-extrabold text-emerald-700">{index + 1}.</span>
+                    <span className="font-extrabold text-brand-700">{index + 1}.</span>
                     <span className="min-w-0 flex-1 line-clamp-1">{metaById[id]?.question ?? 'Question'}</span>
                     <button type="button" onClick={() => toggleQuestion(id)} aria-label="Remove question" className="text-muted hover:text-rose-600"><X size={12} aria-hidden="true" /></button>
                   </li>
@@ -632,7 +632,7 @@ export const ElearnPracticeSetsPage = () => {
             <SearchField value={optionSearch} onChange={setOptionSearch} placeholder="Find questions by text, topic or subject…" className="mt-3" />
             <div className="mt-2 max-h-64 space-y-1.5 overflow-y-auto pr-1">
               {visibleOptions.length === 0 && (
-                <p className="rounded-xl border border-dashed border-line bg-white px-3 py-4 text-center text-[11px] text-muted">No questions found. Add questions in the Question Bank first.</p>
+                <p className="rounded border border-dashed border-line bg-white px-3 py-4 text-center text-[11px] text-muted">No questions found. Add questions in the Question Bank first.</p>
               )}
               {visibleOptions.map((option) => {
                 const selected = form.questionIds.includes(option.id);
@@ -642,15 +642,15 @@ export const ElearnPracticeSetsPage = () => {
                     type="button"
                     onClick={() => toggleQuestion(option.id)}
                     aria-pressed={selected}
-                    className={`flex w-full items-start gap-2.5 rounded-xl border px-3 py-2 text-left text-xs transition ${
-                      selected ? 'border-emerald-400 bg-emerald-50' : 'border-line bg-white hover:border-emerald-300'
+                    className={`flex w-full items-start gap-2.5 rounded border px-3 py-2 text-left text-xs transition ${
+                      selected ? 'border-brand-400 bg-brand-50' : 'border-line bg-white hover:border-brand-300'
                     }`}
                   >
-                    <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[9px] font-extrabold ${selected ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-line bg-white text-transparent'}`}>
+                    <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[9px] font-extrabold ${selected ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-white text-transparent'}`}>
                       ✓
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
+                      <span className="block text-[10px] font-extrabold uppercase tracking-wide text-brand-700">
                         {option.subjectName} · {option.topic || 'General'} {option.examBody ? `· ${option.examBody} ${option.examYear ?? ''}` : ''}
                       </span>
                       <span className="mt-0.5 line-clamp-2 block text-xs font-semibold text-ink">{option.question}</span>
@@ -694,13 +694,13 @@ export const ElearnAttemptsPage = () => {
       {loading ? (
         <LoadingBlock />
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
+        <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           <BarChart3 size={22} className="mx-auto mb-2 text-muted/60" aria-hidden="true" />
           No CBT attempts yet. When students submit a practice set, their results appear here.
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-line bg-white">
-          <div className="hidden grid-cols-[1.4fr_1.4fr_auto_auto_auto] gap-3 border-b border-line bg-[#fbfdfc] px-4 py-2.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted md:grid">
+        <div className="overflow-hidden rounded border border-line bg-white">
+          <div className="hidden grid-cols-[1.4fr_1.4fr_auto_auto_auto] gap-3 border-b border-line bg-cream px-4 py-2.5 text-[9px] font-extrabold uppercase tracking-[0.14em] text-muted md:grid">
             <span>Student</span><span>CBT set</span><span>Score</span><span>Time</span><span>Date</span>
           </div>
           <ul className="divide-y divide-line">
@@ -712,10 +712,10 @@ export const ElearnAttemptsPage = () => {
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-ink">{attempt.examTitle}</p>
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-700">{attempt.examBody === 'SCHOOL' ? 'School' : attempt.examBody}</p>
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-brand-700">{attempt.examBody === 'SCHOOL' ? 'School' : attempt.examBody}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${attempt.percent >= 70 ? 'bg-emerald-100 text-emerald-800' : attempt.percent >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
+                  <span className={`rounded px-2.5 py-0.5 text-[10px] font-extrabold ${attempt.percent >= 70 ? 'bg-brand-100 text-brand-800' : attempt.percent >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
                     {attempt.percent}%
                   </span>
                   <span className="text-[10px] font-semibold text-muted">{attempt.score}/{attempt.total}</span>

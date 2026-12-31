@@ -26,7 +26,7 @@ const STATUS_FILTERS = [
   { value: 'DRAFT', label: 'Drafts' },
 ];
 
-const DEFAULT_GRADIENT = 'from-emerald-500 to-teal-700';
+const DEFAULT_GRADIENT = 'from-brand-500 to-teal-700';
 
 const RowActions = ({
   onEdit,
@@ -38,10 +38,10 @@ const RowActions = ({
   busy?: boolean;
 }) => (
   <div className="flex items-center gap-1.5">
-    <button type="button" onClick={onEdit} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-white px-2.5 text-[10px] font-extrabold text-emerald-800 hover:border-emerald-400">
+    <button type="button" onClick={onEdit} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400">
       <Pencil size={11} aria-hidden="true" /> Edit
     </button>
-    <button type="button" onClick={onDelete} disabled={busy} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50">
+    <button type="button" onClick={onDelete} disabled={busy} className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50">
       <Trash2 size={11} aria-hidden="true" /> Delete
     </button>
   </div>
@@ -152,15 +152,15 @@ export const ElearnSubjectsPage = () => {
       {loading ? (
         <LoadingBlock />
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
+        <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No subjects match your search.
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((subject) => (
-            <article key={subject.id} className="flex flex-col rounded-2xl border border-line bg-white p-4">
+            <article key={subject.id} className="flex flex-col rounded border border-line bg-white p-4">
               <div className="flex items-start gap-3">
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-xl ${subject.gradient}`} aria-hidden="true">
+                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded bg-gradient-to-br text-xl ${subject.gradient}`} aria-hidden="true">
                   {subject.emoji}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -174,7 +174,7 @@ export const ElearnSubjectsPage = () => {
               <p className="mt-2.5 line-clamp-2 flex-1 text-xs leading-relaxed text-muted">{subject.description || 'No description.'}</p>
               <div className="mt-3 flex flex-wrap gap-1">
                 {(subject.classSlugs ?? []).map((slug: string) => (
-                  <span key={slug} className="rounded-full bg-cream px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-muted">
+                  <span key={slug} className="rounded bg-cream px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-muted">
                     {slug}
                   </span>
                 ))}
@@ -214,7 +214,7 @@ export const ElearnSubjectsPage = () => {
               </select>
             </Field>
           </div>
-          <Field label="Gradient classes"><input value={form.gradient} onChange={(e) => setForm({ ...form, gradient: e.target.value })} className={inputCls} placeholder="from-emerald-500 to-teal-700" /></Field>
+          <Field label="Gradient classes"><input value={form.gradient} onChange={(e) => setForm({ ...form, gradient: e.target.value })} className={inputCls} placeholder="from-brand-500 to-teal-700" /></Field>
           <Field label="Description"><textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={3} className={textareaCls} /></Field>
           <Field label="Classes"><ClassChecks classes={classes} value={form.classSlugs} onChange={(classSlugs) => setForm({ ...form, classSlugs })} /></Field>
         </form>
@@ -348,23 +348,23 @@ export const ElearnLessonsPage = () => {
       {loading ? (
         <LoadingBlock />
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No lessons found.</div>
+        <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No lessons found.</div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           {filtered.map((lesson) => (
-            <article key={lesson.id} className="flex flex-col rounded-2xl border border-line bg-white p-4">
+            <article key={lesson.id} className="flex flex-col rounded border border-line bg-white p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">{lesson.subjectEmoji} {lesson.subjectName}</p>
+                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">{lesson.subjectEmoji} {lesson.subjectName}</p>
                   <h3 className="mt-1 text-sm font-extrabold leading-snug text-ink">{lesson.title}</h3>
                 </div>
                 <StatusPill status={lesson.status} />
               </div>
               <p className="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed text-muted">{lesson.summary || 'No summary.'}</p>
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5 text-[10px] font-semibold text-muted">
-                <span className="rounded-full bg-cream px-2 py-0.5">{lesson.durationMins} min</span>
+                <span className="rounded bg-cream px-2 py-0.5">{lesson.durationMins} min</span>
                 {(lesson.classSlugs ?? []).map((slug: string) => (
-                  <span key={slug} className="rounded-full bg-cream px-2 py-0.5 uppercase">{slug}</span>
+                  <span key={slug} className="rounded bg-cream px-2 py-0.5 uppercase">{slug}</span>
                 ))}
                 <span className="ml-auto">/{lesson.slug}</span>
               </div>
@@ -532,15 +532,15 @@ export const ElearnVideosPage = () => {
       {loading ? (
         <LoadingBlock />
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No video lessons yet.</div>
+        <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No video lessons yet.</div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((video) => (
-            <article key={video.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white">
+            <article key={video.id} className="flex flex-col overflow-hidden rounded border border-line bg-white">
               <div className={`flex h-28 items-center justify-center bg-gradient-to-br text-4xl ${video.gradient}`} aria-hidden="true">{video.emoji}</div>
               <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">{video.subjectName}</p>
+                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">{video.subjectName}</p>
                   <StatusPill status={video.status} />
                 </div>
                 <h3 className="mt-1 text-sm font-extrabold leading-snug text-ink">{video.title}</h3>
@@ -612,7 +612,7 @@ const emptyArticle = {
   excerpt: '',
   category: 'Study Skills',
   emoji: '📚',
-  gradient: 'from-emerald-600 to-teal-800',
+  gradient: 'from-brand-600 to-teal-800',
   readMins: 3,
   status: 'DRAFT',
   body: '',
@@ -652,7 +652,7 @@ export const ElearnNewsPage = () => {
         excerpt: detail.excerpt ?? '',
         category: detail.category ?? 'Study Skills',
         emoji: detail.emoji ?? '📚',
-        gradient: detail.gradient ?? 'from-emerald-600 to-teal-800',
+        gradient: detail.gradient ?? 'from-brand-600 to-teal-800',
         readMins: Number(detail.readMins) || 3,
         status: detail.status ?? 'DRAFT',
         body: (detail.body ?? []).join('\n\n'),
@@ -695,15 +695,15 @@ export const ElearnNewsPage = () => {
       {loading ? (
         <LoadingBlock />
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No articles yet.</div>
+        <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No articles yet.</div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((article) => (
-            <article key={article.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-white">
+            <article key={article.id} className="flex flex-col overflow-hidden rounded border border-line bg-white">
               <div className={`flex h-20 items-center justify-center bg-gradient-to-br text-3xl ${article.gradient}`} aria-hidden="true">{article.emoji}</div>
               <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-center justify-between gap-2">
-                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">{article.category}</p>
+                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">{article.category}</p>
                   <StatusPill status={article.status} />
                 </div>
                 <h3 className="mt-1 text-sm font-extrabold leading-snug text-ink">{article.title}</h3>

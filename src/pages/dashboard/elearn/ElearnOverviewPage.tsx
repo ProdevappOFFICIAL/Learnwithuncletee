@@ -30,11 +30,11 @@ import {
 } from '@/components/elearn-admin/ElearnAdminUI';
 
 const STAT_DEFS = [
-  { key: 'students', label: 'Students', icon: GraduationCap, tone: 'bg-emerald-50 text-emerald-800', to: ROUTES.elearnStudents, permission: 'accounts.students' },
+  { key: 'students', label: 'Students', icon: GraduationCap, tone: 'bg-brand-50 text-brand-800', to: ROUTES.elearnStudents, permission: 'accounts.students' },
   { key: 'members', label: 'Members', icon: UserCog, tone: 'bg-sky-50 text-sky-800', to: ROUTES.elearnMembers, permission: 'accounts.members' },
   { key: 'admins', label: 'Admins', icon: ShieldCheck, tone: 'bg-violet-50 text-violet-800', to: ROUTES.elearnAdmins, permission: 'accounts.admins' },
   { key: 'subjects', label: 'Subjects', icon: Layers, tone: 'bg-amber-50 text-amber-800', to: ROUTES.elearnSubjects, permission: 'content.subjects' },
-  { key: 'lessonsPublished', label: 'Published lessons', icon: BookOpenCheck, tone: 'bg-emerald-50 text-emerald-800', to: ROUTES.elearnLessons, permission: 'content.lessons' },
+  { key: 'lessonsPublished', label: 'Published lessons', icon: BookOpenCheck, tone: 'bg-brand-50 text-brand-800', to: ROUTES.elearnLessons, permission: 'content.lessons' },
   { key: 'videosPublished', label: 'Published videos', icon: Video, tone: 'bg-rose-50 text-rose-800', to: ROUTES.elearnVideos, permission: 'content.videos' },
   { key: 'questions', label: 'Questions in bank', icon: FileQuestion, tone: 'bg-cyan-50 text-cyan-800', to: ROUTES.elearnQuestions, permission: 'assessments.questions' },
   { key: 'practiceSets', label: 'Practice sets', icon: ListChecks, tone: 'bg-indigo-50 text-indigo-800', to: ROUTES.elearnPracticeSets, permission: 'assessments.practice' },
@@ -104,15 +104,15 @@ export const ElearnOverviewPage = () => {
                 <Link
                   key={item.key}
                   to={item.to}
-                  className="group rounded-2xl border border-line bg-white p-4 transition hover:-translate-y-0.5 hover:border-emerald-300"
+                  className="group rounded border border-line bg-white p-4 transition hover:-translate-y-0.5 hover:border-brand-300"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${item.tone}`}>
+                    <span className={`flex h-9 w-9 items-center justify-center rounded ${item.tone}`}>
                       <Icon size={17} aria-hidden="true" />
                     </span>
                     <ArrowRight
                       size={14}
-                      className="text-muted/50 transition group-hover:translate-x-0.5 group-hover:text-emerald-700"
+                      className="text-muted/50 transition group-hover:translate-x-0.5 group-hover:text-brand-700"
                       aria-hidden="true"
                     />
                   </div>
@@ -122,7 +122,7 @@ export const ElearnOverviewPage = () => {
                   <p className="mt-1.5 text-[11px] font-bold text-muted">
                     {item.label}
                     {item.key === 'students' && stats.pendingStudents > 0 && (
-                      <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-800">
+                      <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-extrabold text-amber-800">
                         {stats.pendingStudents} pending
                       </span>
                     )}
@@ -138,7 +138,7 @@ export const ElearnOverviewPage = () => {
               subtitle={`Average score across all attempts: ${stats.averageScore ?? 0}%`}
               action={
                 can('assessments.attempts') ? (
-                  <Link to={ROUTES.elearnAttempts} className="text-[11px] font-extrabold text-emerald-700 hover:text-emerald-900">
+                  <Link to={ROUTES.elearnAttempts} className="text-[11px] font-extrabold text-brand-700 hover:text-brand-900">
                     View all
                   </Link>
                 ) : undefined
@@ -151,9 +151,9 @@ export const ElearnOverviewPage = () => {
                   {data.recentAttempts.map((attempt: any) => (
                     <li key={attempt.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                       <span
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded text-[11px] font-extrabold ${
                           attempt.percent >= 70
-                            ? 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-brand-100 text-brand-800'
                             : attempt.percent >= 50
                               ? 'bg-amber-100 text-amber-800'
                               : 'bg-rose-100 text-rose-800'
@@ -178,7 +178,7 @@ export const ElearnOverviewPage = () => {
               subtitle="Latest Ask & Answer threads"
               action={
                 can('community.qa') ? (
-                  <Link to={ROUTES.elearnQa} className="text-[11px] font-extrabold text-emerald-700 hover:text-emerald-900">
+                  <Link to={ROUTES.elearnQa} className="text-[11px] font-extrabold text-brand-700 hover:text-brand-900">
                     Moderate
                   </Link>
                 ) : undefined
@@ -189,7 +189,7 @@ export const ElearnOverviewPage = () => {
               ) : (
                 <ul className="space-y-3">
                   {data.recentThreads.map((thread: any) => (
-                    <li key={thread.id} className="rounded-xl border border-line bg-[#fbfdfc] px-3 py-2.5">
+                    <li key={thread.id} className="rounded border border-line bg-cream px-3 py-2.5">
                       <div className="flex items-start justify-between gap-2">
                         <p className="line-clamp-2 text-xs font-extrabold leading-snug text-ink">{thread.title}</p>
                         <StatusPill status={thread.status} />
@@ -209,7 +209,7 @@ export const ElearnOverviewPage = () => {
               title="Newest students"
               action={
                 can('accounts.students') ? (
-                  <Link to={ROUTES.elearnStudents} className="text-[11px] font-extrabold text-emerald-700 hover:text-emerald-900">
+                  <Link to={ROUTES.elearnStudents} className="text-[11px] font-extrabold text-brand-700 hover:text-brand-900">
                     Manage students
                   </Link>
                 ) : undefined
@@ -217,8 +217,8 @@ export const ElearnOverviewPage = () => {
             >
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {data.recentStudents.map((student: any) => (
-                  <div key={student.id} className="flex items-center gap-2.5 rounded-xl border border-line bg-[#fbfdfc] px-3 py-2">
-                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-900 text-[10px] font-extrabold text-lime-300">
+                  <div key={student.id} className="flex items-center gap-2.5 rounded border border-line bg-cream px-3 py-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-brand-900 text-[10px] font-extrabold text-lime-accent">
                       {student.name.slice(0, 2).toUpperCase()}
                     </span>
                     <span className="min-w-0 flex-1">

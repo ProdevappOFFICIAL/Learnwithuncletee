@@ -261,7 +261,7 @@ export const ElearnStaffProvider = ({ children }: { children: ReactNode }) => {
             setUser(null);
             setPermissions([]);
             setStatus('error');
-            setError(err?.message ?? 'Could not open the Elearn console for this admin account.');
+            setError(err?.message ?? 'Could not load the admin workspace for this account.');
           }
           return;
         }

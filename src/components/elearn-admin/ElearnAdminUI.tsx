@@ -1,25 +1,36 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { AlertCircle, Loader2, Search, X } from 'lucide-react';
+import { AlertCircle, Search, X } from 'lucide-react';
 import { elearnApi } from '@/lib/elearnApi';
 
-export const inputCls =
-  'mt-1 min-h-11 w-full rounded-xl border border-line bg-[#f7faf8] px-3.5 text-sm text-ink outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-[#d9fdd3]';
-export const textareaCls =
-  'mt-1 w-full rounded-xl border border-line bg-[#f7faf8] px-3.5 py-2.5 text-sm text-ink outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-[#d9fdd3]';
-export const btnPrimary =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white transition hover:bg-emerald-700 disabled:opacity-50';
-export const btnLime =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-lime-300 px-4 text-xs font-extrabold text-emerald-950 transition hover:bg-lime-200 disabled:opacity-50';
-export const btnGhost =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-xs font-extrabold text-emerald-800 transition hover:border-emerald-400 disabled:opacity-50';
-export const btnDanger =
-  'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3.5 text-xs font-extrabold text-rose-700 transition hover:border-rose-400 disabled:opacity-50';
+/**
+ * Elearn admin primitives styled with the same design language as the school
+ * admin pages: flat square cards, brand green actions, square inputs, muted
+ * uppercase labels and the school modal layout.
+ */
 
 export const inputBase =
-  'w-full rounded-xl border border-line bg-[#f7faf8] px-3.5 text-sm text-ink outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-[#d9fdd3]';
+  'w-full rounded border border-line bg-white px-3 text-sm font-medium text-ink outline-none transition focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+
+export const inputCls =
+  'mt-1.5 min-h-11 w-full rounded border border-line bg-white px-3 text-sm font-medium text-ink outline-none transition focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+
+export const textareaCls =
+  'mt-1.5 w-full rounded border border-line bg-white px-3 py-2.5 text-sm font-medium text-ink outline-none transition focus:border-brand-500 focus:ring-1 focus:ring-brand-500';
+
+export const btnPrimary =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded bg-brand-500 px-4 py-2 text-sm font-bold text-white transition hover:bg-brand-700 disabled:opacity-60';
+
+export const btnLime =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded border border-line bg-lime-accent px-4 py-2 text-sm font-bold text-brand-900 transition hover:bg-white disabled:opacity-60';
+
+export const btnGhost =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded border border-line bg-white px-4 py-2 text-sm font-bold text-ink transition hover:border-brand-500 hover:text-brand-700 disabled:opacity-50';
+
+export const btnDanger =
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-bold text-rose-700 transition hover:border-rose-400 disabled:opacity-50';
 
 export const PageHeader = ({
-  eyebrow = 'Elearn console',
+  eyebrow,
   title,
   description,
   action,
@@ -31,11 +42,15 @@ export const PageHeader = ({
 }) => (
   <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div className="min-w-0 max-w-2xl">
-      <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-700">{eyebrow}</p>
-      <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-[1.7rem]">
+      {eyebrow && (
+        <p className="inline-flex items-center border-l-2 border-brand-500 pl-3 text-xs font-bold uppercase tracking-widest text-brand-700">
+          {eyebrow}
+        </p>
+      )}
+      <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
         {title}
       </h1>
-      {description && <p className="mt-1.5 text-sm leading-relaxed text-muted">{description}</p>}
+      {description && <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>}
     </div>
     {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
   </div>
@@ -54,17 +69,17 @@ export const SectionCard = ({
   children: ReactNode;
   className?: string;
 }) => (
-  <section className={`rounded-2xl border border-line bg-white ${className}`}>
+  <section className={`border border-line bg-white ${className}`}>
     {(title || action) && (
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div className="min-w-0">
-          {title && <h2 className="text-sm font-extrabold text-ink">{title}</h2>}
-          {subtitle && <p className="mt-0.5 text-[11px] text-muted">{subtitle}</p>}
+          {title && <h2 className="font-display text-base font-extrabold text-ink">{title}</h2>}
+          {subtitle && <p className="mt-0.5 text-xs text-muted">{subtitle}</p>}
         </div>
         {action}
       </div>
     )}
-    <div className="p-4 sm:p-5">{children}</div>
+    <div className="p-5">{children}</div>
   </section>
 );
 
@@ -79,7 +94,7 @@ export const FilterTabs = <T extends string>({
   onChange: (value: T) => void;
   label?: string;
 }) => (
-  <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={label}>
+  <div className="flex flex-wrap gap-2" role="tablist" aria-label={label}>
     {options.map((option) => (
       <button
         key={option.value}
@@ -87,10 +102,10 @@ export const FilterTabs = <T extends string>({
         role="tab"
         aria-selected={value === option.value}
         onClick={() => onChange(option.value)}
-        className={`min-h-9 rounded-full px-3.5 text-xs font-extrabold transition ${
+        className={`min-h-10 rounded px-3.5 py-2 text-xs font-bold transition ${
           value === option.value
-            ? 'bg-emerald-900 text-white'
-            : 'border border-line bg-white text-muted hover:border-emerald-300 hover:text-emerald-800'
+            ? 'bg-brand-900 text-white'
+            : 'border border-line bg-white text-muted hover:border-brand-500 hover:text-brand-700'
         }`}
       >
         {option.label}
@@ -113,7 +128,7 @@ export const SearchField = ({
   <label className={`relative block min-w-0 ${className}`}>
     <Search
       size={15}
-      className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
+      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
       aria-hidden="true"
     />
     <input
@@ -121,7 +136,7 @@ export const SearchField = ({
       onChange={(event) => onChange(event.target.value)}
       placeholder={placeholder}
       aria-label={placeholder}
-      className="min-h-10 w-full rounded-full border border-line bg-white pl-9 pr-4 text-sm outline-none focus:border-emerald-500"
+      className="min-h-10 w-full rounded border border-line bg-white pl-9 pr-3 text-sm font-medium outline-none focus:border-brand-500"
     />
   </label>
 );
@@ -137,10 +152,10 @@ export const Field = ({
   children: ReactNode;
   className?: string;
 }) => (
-  <label className={`block text-[11px] font-extrabold text-ink ${className}`}>
+  <label className={`block text-xs font-bold text-ink ${className}`}>
     {label}
     {children}
-    {hint && <span className="mt-1 block text-[10px] font-semibold text-muted">{hint}</span>}
+    {hint && <span className="mt-1 block text-[11px] font-normal text-muted">{hint}</span>}
   </label>
 );
 
@@ -148,15 +163,15 @@ export const StatusPill = ({ status }: { status?: string | null }) => {
   const raw = String(status ?? '').toUpperCase();
   const tone =
     raw === 'ACTIVE' || raw === 'PUBLISHED' || raw === 'ANSWERED'
-      ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+      ? 'border-brand-200 bg-brand-100 text-brand-800'
       : raw === 'PENDING' || raw === 'DRAFT' || raw === 'OPEN'
-        ? 'border-amber-200 bg-amber-50 text-amber-800'
+        ? 'border-amber-200 bg-amber-100 text-amber-800'
         : raw === 'SUSPENDED' || raw === 'HIDDEN'
-          ? 'border-rose-200 bg-rose-50 text-rose-800'
+          ? 'border-rose-200 bg-rose-100 text-rose-800'
           : 'border-line bg-cream text-muted';
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${tone}`}
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${tone}`}
     >
       {raw ? raw.charAt(0) + raw.slice(1).toLowerCase() : '—'}
     </span>
@@ -167,18 +182,22 @@ export const ErrorBanner = ({ message }: { message?: string | null }) =>
   message ? (
     <p
       role="alert"
-      className="mb-4 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700"
+      className="mb-4 flex items-start gap-2 border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
     >
-      <AlertCircle size={14} className="mt-0.5 shrink-0" aria-hidden="true" /> {message}
+      <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" /> {message}
     </p>
   ) : null;
 
 export const LoadingBlock = ({ label = 'Loading…' }: { label?: string }) => (
-  <div className="flex items-center justify-center gap-2 rounded-2xl border border-line bg-white px-4 py-10 text-xs font-semibold text-muted">
-    <Loader2 size={15} className="animate-spin" aria-hidden="true" /> {label}
+  <div className="space-y-3" role="status" aria-label={label}>
+    {Array.from({ length: 4 }).map((_, index) => (
+      <div key={index} className="lw-shimmer h-12 rounded" />
+    ))}
+    <span className="sr-only">{label}</span>
   </div>
 );
 
+/** Centred modal matching the school DashboardUI Modal styling. */
 export const SlideOver = ({
   open,
   onClose,
@@ -207,39 +226,44 @@ export const SlideOver = ({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[70] flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
       <button
         type="button"
-        aria-label="Close panel"
+        aria-label="Close dialog"
         onClick={onClose}
-        className="absolute inset-0 bg-emerald-950/45 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-brand-900/60"
       />
-      <aside
-        className={`relative mt-auto flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-white shadow-2xl sm:mt-0 sm:h-full sm:max-h-none sm:rounded-none sm:rounded-l-3xl ${
-          wide ? 'sm:max-w-3xl' : 'sm:max-w-xl'
+      <div
+        className={`relative flex max-h-[calc(100vh-2rem)] w-full flex-col border border-line bg-white shadow-xl ${
+          wide ? 'max-w-4xl' : 'max-w-2xl'
         }`}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
+        <div className="flex items-start justify-between gap-3 border-b border-line px-5 py-4">
           <div className="min-w-0">
-            <h2 className="font-display text-lg font-extrabold text-ink">{title}</h2>
+            <h3 className="font-display text-base font-extrabold text-ink">{title}</h3>
             {description && <p className="mt-0.5 text-xs leading-relaxed text-muted">{description}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-line text-muted hover:border-emerald-300 hover:text-emerald-800"
+            aria-label="Close dialog"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50"
           >
             <X size={16} aria-hidden="true" />
           </button>
-        </header>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">{children}</div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">{children}</div>
         {footer && (
-          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-[#fbfdfc] px-5 py-3.5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line px-5 py-4">
             {footer}
-          </footer>
+          </div>
         )}
-      </aside>
+      </div>
     </div>
   );
 };
@@ -284,8 +308,8 @@ export const ClassChecks = ({
   value: string[];
   onChange: (next: string[]) => void;
 }) => (
-  <div className="mt-1.5 flex flex-wrap gap-1.5">
-    {classes.length === 0 && <span className="text-[10px] font-semibold text-muted">No classes yet.</span>}
+  <div className="mt-1.5 flex flex-wrap gap-2">
+    {classes.length === 0 && <span className="text-[11px] font-normal text-muted">No classes yet.</span>}
     {classes.map((cls) => {
       const active = value.includes(cls.slug);
       return (
@@ -296,10 +320,10 @@ export const ClassChecks = ({
           onClick={() =>
             onChange(active ? value.filter((slug) => slug !== cls.slug) : [...value, cls.slug])
           }
-          className={`min-h-8 rounded-full border px-3 text-[11px] font-extrabold transition ${
+          className={`min-h-9 rounded border px-3 py-1.5 text-xs font-bold transition ${
             active
-              ? 'border-emerald-600 bg-emerald-600 text-white'
-              : 'border-line bg-white text-muted hover:border-emerald-300 hover:text-emerald-800'
+              ? 'border-brand-500 bg-brand-500 text-white'
+              : 'border-line bg-white text-muted hover:border-brand-400 hover:text-brand-700'
           }`}
         >
           {cls.name}

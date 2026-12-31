@@ -21,7 +21,7 @@ export const WorkspaceSwitcher = ({
 }) => {
   if (compact) {
     const target = current === 'school' ? ROUTES.elearnConsole : ROUTES.adminDashboard;
-    const label = current === 'school' ? 'Switch to Elearn console' : 'Switch to School admin';
+    const label = current === 'school' ? 'Switch to Elearn admin' : 'Switch to School admin';
     return (
       <Link
         to={showSchool || current === 'school' ? target : ROUTES.elearnConsole}
@@ -39,10 +39,10 @@ export const WorkspaceSwitcher = ({
   }
 
   const base =
-    'inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-lg px-2 text-[11px] font-extrabold transition';
+    'inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-[11px] font-bold transition';
   return (
     <div
-      className={`flex items-center gap-1 rounded-xl border border-white/10 bg-black/20 p-1 ${className}`}
+      className={`flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.04] p-1 ${className}`}
       role="tablist"
       aria-label="Workspace"
     >

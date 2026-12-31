@@ -146,7 +146,7 @@ export const ElearnSettingsPage = () => {
       />
       <ErrorBanner message={error} />
       {notice && (
-        <p className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-800">
+        <p className="mb-4 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-bold text-brand-800">
           {notice}
         </p>
       )}
@@ -156,12 +156,12 @@ export const ElearnSettingsPage = () => {
       ) : settings ? (
         <div className="grid gap-5 lg:grid-cols-2">
           <SectionCard title="Student signup" subtitle="Public student registration on /elearning/register">
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-[#fbfdfc] p-3.5">
+            <label className="flex cursor-pointer items-start gap-3 rounded border border-line bg-cream p-3.5">
               <input
                 type="checkbox"
                 checked={security.requireStudentApproval}
                 onChange={(e) => setSecurity({ requireStudentApproval: e.target.checked })}
-                className="mt-0.5 h-4 w-4 accent-emerald-700"
+                className="mt-0.5 h-4 w-4 accent-brand-700"
               />
               <span>
                 <span className="block text-xs font-extrabold text-ink">Require admin approval for new students</span>
@@ -221,7 +221,7 @@ export const ElearnSettingsPage = () => {
             <ul className="divide-y divide-line">
               {upcoming.map((item) => (
                 <li key={item.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-lg" aria-hidden="true">{item.emoji}</span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-lg" aria-hidden="true">{item.emoji}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-extrabold text-ink">{item.title}</span>
                     <span className="block text-[10px] font-semibold text-muted">{item.body} · {item.date} · {item.daysLeft} days left</span>

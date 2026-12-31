@@ -192,7 +192,7 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
 
   // Elearn console (wired to api-elearn)
   entry(ROUTES.elearnStaffLogin, 'Elearn Staff Sign In'),
-  entry(ROUTES.elearnConsole, 'Elearn Console'),
+  entry(ROUTES.elearnConsole, 'Elearn Admin'),
   entry(ROUTES.elearnSubjects, 'Elearn Subjects'),
   entry(ROUTES.elearnLessons, 'Elearn Lessons'),
   entry(ROUTES.elearnVideos, 'Elearn Video Lessons'),

@@ -36,21 +36,21 @@ const ROLE_CONFIG: Record<
     title: 'Elearn Admins',
     singular: 'admin',
     description:
-      'Administrators have full access to every Elearn console section. School admins are auto-linked when they open the Elearn workspace from the school dashboard; you can also add Elearn-native admins here.',
+      'Administrators have full access to every admin section. School admins are auto-linked when they open this workspace from the school dashboard; you can also add native admins here.',
     endpoint: '/accounts/admins',
   },
   MEMBER: {
     title: 'Members',
     singular: 'member',
     description:
-      'Members (teachers and contributors) are created here and never from public signup. Use “Access” to choose exactly which console sections each member can open — until you assign access, they see nothing.',
+      'Members (teachers and contributors) are created here and never from public signup. Use “Access” to choose exactly which sections each member can open — until you assign access, they see nothing.',
     endpoint: '/accounts/members',
   },
   STUDENT: {
     title: 'Students',
     singular: 'student',
     description:
-      'Students sign up on the public Elearning site and study there — they have no console access. Approve pending signups, suspend accounts or reset passwords here.',
+      'Students sign up on the public Elearning site and study there — they have no admin access. Approve pending signups, suspend accounts or reset passwords here.',
     endpoint: '/accounts/students',
   },
 };
@@ -280,30 +280,30 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
       {loading ? (
         <LoadingBlock />
       ) : filtered.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
+        <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No {config.title.toLowerCase()} match your filters.
         </div>
       ) : (
         <div className="space-y-2.5">
           {filtered.map((account) => (
-            <article key={account.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-900 text-[11px] font-extrabold text-lime-300">
+            <article key={account.id} className="flex flex-wrap items-center gap-3 rounded border border-line bg-white px-4 py-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-900 text-[11px] font-extrabold text-lime-accent">
                 {String(account.name ?? '?').slice(0, 2).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <h3 className="truncate text-sm font-extrabold text-ink">{account.name}</h3>
                   {account.id === currentUserId && (
-                    <span className="rounded-full bg-cream px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-muted">You</span>
+                    <span className="rounded bg-cream px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-muted">You</span>
                   )}
                   <StatusPill status={account.status} />
                   {account.linkedFromSchool && (
-                    <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-emerald-800">
+                    <span className="inline-flex items-center gap-0.5 rounded bg-brand-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-brand-800">
                       <ShieldCheck size={10} aria-hidden="true" /> School-linked
                     </span>
                   )}
                   {account.role === 'MEMBER' && (
-                    <span className="rounded-full bg-sky-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-sky-800">
+                    <span className="rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase text-sky-800">
                       {(account.permissions ?? []).length} section{(account.permissions ?? []).length === 1 ? '' : 's'}
                     </span>
                   )}
@@ -317,30 +317,30 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
 
               <div className="flex flex-wrap items-center gap-1.5">
                 {role === 'STUDENT' && account.status === 'PENDING' && (
-                  <button type="button" onClick={() => quickStatus(account, 'ACTIVE')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 text-[10px] font-extrabold text-emerald-800 hover:border-emerald-500 disabled:opacity-50">
+                  <button type="button" onClick={() => quickStatus(account, 'ACTIVE')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center gap-1 rounded border border-brand-300 bg-brand-50 px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-500 disabled:opacity-50">
                     <CheckCircle2 size={11} aria-hidden="true" /> Approve
                   </button>
                 )}
                 {role === 'MEMBER' && (
-                  <button type="button" onClick={() => openAccess(account)} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 text-[10px] font-extrabold text-sky-800 hover:border-sky-400">
+                  <button type="button" onClick={() => openAccess(account)} className="inline-flex min-h-8 items-center gap-1 rounded border border-sky-200 bg-sky-50 px-2.5 text-[10px] font-extrabold text-sky-800 hover:border-sky-400">
                     <KeyRound size={11} aria-hidden="true" /> Access
                   </button>
                 )}
                 {(role === 'MEMBER' || role === 'ADMIN') && account.status === 'ACTIVE' && account.id !== currentUserId && (
-                  <button type="button" onClick={() => quickStatus(account, 'SUSPENDED')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center rounded-full border border-line bg-white px-2.5 text-[10px] font-extrabold text-amber-800 hover:border-amber-400 disabled:opacity-50">
+                  <button type="button" onClick={() => quickStatus(account, 'SUSPENDED')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-amber-800 hover:border-amber-400 disabled:opacity-50">
                     Suspend
                   </button>
                 )}
                 {(role === 'MEMBER' || role === 'ADMIN') && account.status === 'SUSPENDED' && (
-                  <button type="button" onClick={() => quickStatus(account, 'ACTIVE')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center rounded-full border border-line bg-white px-2.5 text-[10px] font-extrabold text-emerald-800 hover:border-emerald-400 disabled:opacity-50">
+                  <button type="button" onClick={() => quickStatus(account, 'ACTIVE')} disabled={busyId === account.id} className="inline-flex min-h-8 items-center rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400 disabled:opacity-50">
                     Reactivate
                   </button>
                 )}
-                <button type="button" onClick={() => openEdit(account)} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-white px-2.5 text-[10px] font-extrabold text-emerald-800 hover:border-emerald-400">
+                <button type="button" onClick={() => openEdit(account)} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400">
                   <Pencil size={11} aria-hidden="true" /> Edit
                 </button>
                 {account.id !== currentUserId && (
-                  <button type="button" onClick={() => remove(account)} disabled={busyId === account.id} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50">
+                  <button type="button" onClick={() => remove(account)} disabled={busyId === account.id} className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50">
                     <Trash2 size={11} aria-hidden="true" />
                   </button>
                 )}
@@ -357,7 +357,7 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
         title={editing ? `Edit ${config.singular}` : `Add ${config.singular}`}
         description={
           role === 'MEMBER' && !editing
-            ? 'Create the member first, then use “Access” to assign exactly what they can open. New members start with no console access.'
+            ? 'Create the member first, then use “Access” to assign exactly what they can open. New members start with no access.'
             : undefined
         }
         footer={
@@ -423,26 +423,26 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
               key={preset.label}
               type="button"
               onClick={() => setAccessChecked(preset.keys.filter((key) => assignable.includes(key)))}
-              className="min-h-8 rounded-full border border-emerald-200 bg-emerald-50 px-3 text-[11px] font-extrabold text-emerald-800 hover:border-emerald-400"
+              className="min-h-8 rounded border border-brand-200 bg-brand-50 px-3 text-[11px] font-extrabold text-brand-800 hover:border-brand-400"
             >
               {preset.label}
             </button>
           ))}
-          <button type="button" onClick={() => setAccessChecked([])} className="min-h-8 rounded-full border border-line bg-white px-3 text-[11px] font-extrabold text-muted hover:border-rose-300 hover:text-rose-700">
+          <button type="button" onClick={() => setAccessChecked([])} className="min-h-8 rounded border border-line bg-white px-3 text-[11px] font-extrabold text-muted hover:border-rose-300 hover:text-rose-700">
             Clear all
           </button>
         </div>
 
         <div className="space-y-4">
           {catalogGroups.map(([group, items]) => (
-            <section key={group} className="rounded-2xl border border-line bg-[#fbfdfc] p-3.5">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">{group}</p>
+            <section key={group} className="rounded border border-line bg-cream p-3.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">{group}</p>
               <div className="mt-2 space-y-1.5">
                 {items.map((item) => {
                   const checked = accessChecked.includes(item.key);
                   return (
-                    <label key={item.key} className={`flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2 transition ${checked ? 'border-emerald-300 bg-emerald-50' : 'border-line bg-white hover:border-emerald-200'}`}>
-                      <input type="checkbox" checked={checked} onChange={() => toggleAccess(item.key)} className="mt-0.5 h-4 w-4 accent-emerald-700" />
+                    <label key={item.key} className={`flex cursor-pointer items-start gap-2.5 rounded border px-3 py-2 transition ${checked ? 'border-brand-300 bg-brand-50' : 'border-line bg-white hover:border-brand-200'}`}>
+                      <input type="checkbox" checked={checked} onChange={() => toggleAccess(item.key)} className="mt-0.5 h-4 w-4 accent-brand-700" />
                       <span className="min-w-0">
                         <span className="block text-xs font-extrabold text-ink">{item.label}</span>
                         <span className="mt-0.5 block text-[10px] leading-relaxed text-muted">{item.description}</span>
@@ -456,13 +456,13 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
         </div>
 
         {adminOnlyItems.length > 0 && (
-          <section className="mt-4 rounded-2xl border border-line bg-cream/60 p-3.5">
+          <section className="mt-4 rounded border border-line bg-cream/60 p-3.5">
             <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-muted">
               <Lock size={11} aria-hidden="true" /> Admin-only — never assignable to members
             </p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {adminOnlyItems.map((item) => (
-                <span key={item.key} className="rounded-full border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-muted">
+                <span key={item.key} className="rounded border border-line bg-white px-2.5 py-1 text-[10px] font-bold text-muted">
                   {item.label}
                 </span>
               ))}
@@ -540,18 +540,18 @@ export const ElearnClassesPage = () => {
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {data.map((cls) => (
-            <article key={cls.id} className="rounded-2xl border border-line bg-white p-4">
+            <article key={cls.id} className="rounded border border-line bg-white p-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-extrabold text-ink">{cls.name}</h3>
                   <p className="text-[10px] font-semibold text-muted">/{cls.slug}</p>
                 </div>
-                <span className={`rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase ${cls.level === 'Junior' ? 'bg-sky-50 text-sky-800' : 'bg-violet-50 text-violet-800'}`}>{cls.level}</span>
+                <span className={`rounded px-2 py-0.5 text-[9px] font-extrabold uppercase ${cls.level === 'Junior' ? 'bg-sky-50 text-sky-800' : 'bg-violet-50 text-violet-800'}`}>{cls.level}</span>
               </div>
               <p className="mt-2 text-[10px] font-semibold text-muted">Order {cls.order}</p>
               <div className="mt-3 flex gap-1.5 border-t border-line pt-3">
-                <button type="button" onClick={() => openEdit(cls)} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-line bg-white px-2.5 text-[10px] font-extrabold text-emerald-800 hover:border-emerald-400"><Pencil size={11} aria-hidden="true" /> Edit</button>
-                <button type="button" onClick={() => remove(cls)} disabled={busyId === cls.id} className="inline-flex min-h-8 items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50"><Trash2 size={11} aria-hidden="true" /> Delete</button>
+                <button type="button" onClick={() => openEdit(cls)} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400"><Pencil size={11} aria-hidden="true" /> Edit</button>
+                <button type="button" onClick={() => remove(cls)} disabled={busyId === cls.id} className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400 disabled:opacity-50"><Trash2 size={11} aria-hidden="true" /> Delete</button>
               </div>
             </article>
           ))}
