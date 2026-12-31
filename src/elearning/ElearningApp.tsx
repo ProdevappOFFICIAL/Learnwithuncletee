@@ -1,8 +1,10 @@
 import { useEffect, type ReactNode } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { ElearningStateProvider } from './state';
+import { ElearnLearnerProvider } from './auth/ElearnAuthContext';
 import { ElearningLayout } from './layout/ElearningLayout';
 import { EmptyState } from './components/ElearningBits';
+import { ElearnLoginPage, ElearnRegisterPage } from './pages/AuthPages';
 import ElearningHomePage from './pages/HomePage';
 import { LessonPage, StudyLibraryPage, SubjectPage } from './pages/StudyPages';
 import {
@@ -68,20 +70,43 @@ const ElearningNotFound = () => (
  * Phase 1 is UI-first with typed mock content and device-local progress.
  */
 export const ElearningApp = () => (
-  <ElearningStateProvider>
-    <ScrollToTopOnNavigate />
-    <Routes>
-      <Route
-        path="/"
-        element={
-          <Page
-            title="Elearning"
-            description="Learnwithuncletee Elearning — free study notes, video lessons, CBT practice, past questions, Ask & Answer and AI study help for JSS 1 to SSS 3 pupils."
-          >
-            <ElearningHomePage />
-          </Page>
-        }
-      />
+  <ElearnLearnerProvider>
+    <ElearningStateProvider>
+      <ScrollToTopOnNavigate />
+      <Routes>
+        <Route
+          path="login"
+          element={
+            <Page
+              title="Student Sign In"
+              description="Sign in to your Learnwithuncletee Elearn student account to sync progress, bookmarks and CBT results."
+            >
+              <ElearnLoginPage />
+            </Page>
+          }
+        />
+        <Route
+          path="register"
+          element={
+            <Page
+              title="Create Student Account"
+              description="Create a free Learnwithuncletee Elearn student account — separate from your school portal login."
+            >
+              <ElearnRegisterPage />
+            </Page>
+          }
+        />
+        <Route
+          path="/"
+          element={
+            <Page
+              title="Elearning"
+              description="Learnwithuncletee Elearning — free study notes, video lessons, CBT practice, past questions, Ask & Answer and AI study help for JSS 1 to SSS 3 pupils."
+            >
+              <ElearningHomePage />
+            </Page>
+          }
+        />
       <Route
         path="study"
         element={
@@ -300,5 +325,6 @@ export const ElearningApp = () => (
         }
       />
     </Routes>
-  </ElearningStateProvider>
+    </ElearningStateProvider>
+  </ElearnLearnerProvider>
 );

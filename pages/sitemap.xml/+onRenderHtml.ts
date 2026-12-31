@@ -26,6 +26,48 @@ const API_URL = (() => {
   return `${origin}/${raw}`;
 })();
 
+const ELEARN_API_URL = (() => {
+  const configured = (
+    process.env.ELEARN_API_URL ||
+    process.env.PUBLIC_ENV__ELEARN_API_URL ||
+    process.env.VITE_ELEARN_API_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/$/, '');
+  const fallback = process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4100/api';
+  return configured || fallback;
+})();
+
+type ElearnSitemap = {
+  subjects: Array<{ slug: string; updatedAt?: string }>;
+  lessons: Array<{ slug: string; updatedAt?: string }>;
+  videos: Array<{ slug: string; updatedAt?: string }>;
+  articles: Array<{ slug: string; updatedAt?: string }>;
+};
+
+async function elearnSitemapItems(): Promise<ElearnSitemap> {
+  const empty: ElearnSitemap = { subjects: [], lessons: [], videos: [], articles: [] };
+  if (!ELEARN_API_URL) return empty;
+  try {
+    const response = await fetch(`${ELEARN_API_URL}/public/elearn/sitemap`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!response.ok) return empty;
+    const payload = (await response.json()) as { data?: Partial<ElearnSitemap> };
+    const data = payload?.data ?? {};
+    return {
+      subjects: Array.isArray(data.subjects) ? data.subjects : [],
+      lessons: Array.isArray(data.lessons) ? data.lessons : [],
+      videos: Array.isArray(data.videos) ? data.videos : [],
+      articles: Array.isArray(data.articles) ? data.articles : [],
+    };
+  } catch {
+    return empty;
+  }
+}
+
 const staticPaths = [
   { path: '/', key: 'home', changefreq: 'weekly', priority: '1.0' },
   { path: '/about', key: 'about', changefreq: 'monthly', priority: '0.8' },
@@ -124,9 +166,10 @@ async function newsItems(): Promise<Notice[]> {
 }
 
 export async function onRenderHtml(pageContext: PageContextServer) {
-  const [articles, staticImages] = await Promise.all([
+  const [articles, staticImages, elearn] = await Promise.all([
     newsItems(),
     Promise.all(staticPaths.map((item) => siteHeroImage(item.key))),
+    elearnSitemapItems(),
   ]);
   const imageTag = (image: string, title?: string, caption?: string | null) =>
     image
@@ -150,6 +193,15 @@ export async function onRenderHtml(pageContext: PageContextServer) {
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>${imageTag(image, article.title, article.description)}
   </url>`;
+    }),
+    ...[
+      ...elearn.subjects.map((item) => ({ path: `/elearning/study/${encodeURIComponent(item.slug)}`, updatedAt: item.updatedAt, priority: '0.7' })),
+      ...elearn.lessons.map((item) => ({ path: `/elearning/lessons/${encodeURIComponent(item.slug)}`, updatedAt: item.updatedAt, priority: '0.7' })),
+      ...elearn.videos.map((item) => ({ path: `/elearning/videos/${encodeURIComponent(item.slug)}`, updatedAt: item.updatedAt, priority: '0.6' })),
+      ...elearn.articles.map((item) => ({ path: `/elearning/news/${encodeURIComponent(item.slug)}`, updatedAt: item.updatedAt, priority: '0.6' })),
+    ].map((item) => {
+      const lastmod = (item.updatedAt || '').slice(0, 10);
+      return `  <url>\n    <loc>${SITE_URL}${item.path}</loc>${lastmod ? `\n    <lastmod>${lastmod}</lastmod>` : ''}\n    <changefreq>weekly</changefreq>\n    <priority>${item.priority}</priority>\n  </url>`;
     }),
   ];
 

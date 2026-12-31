@@ -189,6 +189,25 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   // Live show + website preview (private, never indexed)
   entry('/uncle-teepedia/watch/:id', 'UncleTeepedia Live'),
   entry('/site-preview/:key', 'Site Preview'),
+
+  // Elearn console (wired to api-elearn)
+  entry(ROUTES.elearnStaffLogin, 'Elearn Staff Sign In'),
+  entry(ROUTES.elearnConsole, 'Elearn Console'),
+  entry(ROUTES.elearnSubjects, 'Elearn Subjects'),
+  entry(ROUTES.elearnLessons, 'Elearn Lessons'),
+  entry(ROUTES.elearnVideos, 'Elearn Video Lessons'),
+  entry(ROUTES.elearnNews, 'Elearn News & Tips'),
+  entry(ROUTES.elearnQuestions, 'Elearn Question Bank'),
+  entry(ROUTES.elearnPastQuestions, 'Elearn Past Questions'),
+  entry(ROUTES.elearnPracticeSets, 'Elearn Practice Sets'),
+  entry(ROUTES.elearnAttempts, 'Elearn Attempts & Results'),
+  entry(ROUTES.elearnQa, 'Elearn Ask & Answer'),
+  entry(ROUTES.elearnLeaderboard, 'Elearn Leaderboard'),
+  entry(ROUTES.elearnAdmins, 'Elearn Admins'),
+  entry(ROUTES.elearnMembers, 'Elearn Members'),
+  entry(ROUTES.elearnStudents, 'Elearn Students'),
+  entry(ROUTES.elearnClasses, 'Elearn Classes'),
+  entry(ROUTES.elearnSettings, 'Elearn Settings'),
 ];
 
 const normalisePath = (pathname: string): string => {

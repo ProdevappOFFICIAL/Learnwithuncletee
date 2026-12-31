@@ -11,24 +11,13 @@ import {
   ListVideo,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   Search,
 } from 'lucide-react';
-import {
-  CLASSES,
-  SUBJECTS,
-  VIDEOS,
-  classBySlug,
-  subjectBySlug,
-  videoBySlug,
-} from '../data/mock';
-import {
-  EmptyState,
-  PageIntro,
-  Pill,
-  SectionTitle,
-  VideoCard,
-} from '../components/ElearningBits';
+import { elearnKeys, formatClassSlug, useElearnPublic } from '../api';
+import type { ElearnBootstrap, ElearnVideoDetail, VideoLesson } from '../types';
+import { EmptyState, PageIntro, Pill, SectionTitle, VideoCard } from '../components/ElearningBits';
 import { useElearning } from '../state';
 
 const videoProgressKey = (slug: string) => `lwu_elearning_video_${slug}`;
@@ -49,21 +38,29 @@ export const VideosLibraryPage = () => {
   const [subjectFilter, setSubjectFilter] = useState('all');
   const [classFilter, setClassFilter] = useState('all');
   const [query, setQuery] = useState('');
+  const { data: videos = [], isPending, isError, refetch } = useElearnPublic<VideoLesson[]>(elearnKeys.videos, '/videos');
+  const { data: bootstrap } = useElearnPublic<ElearnBootstrap>(elearnKeys.bootstrap, '/bootstrap');
+  const classes = bootstrap?.classes ?? [];
 
-  const videoSubjects = useMemo(
-    () => SUBJECTS.filter((subject) => VIDEOS.some((video) => video.subjectSlug === subject.slug)),
-    [],
-  );
+  const videoSubjects = useMemo(() => {
+    const map = new Map<string, { slug: string; name: string }>();
+    for (const video of videos) {
+      if (video.subjectSlug && !map.has(video.subjectSlug)) {
+        map.set(video.subjectSlug, { slug: video.subjectSlug, name: video.subjectName || video.subjectSlug });
+      }
+    }
+    return Array.from(map.values());
+  }, [videos]);
 
-  const videos = useMemo(() => {
+  const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return VIDEOS.filter((video) => {
+    return videos.filter((video) => {
       if (subjectFilter !== 'all' && video.subjectSlug !== subjectFilter) return false;
       if (classFilter !== 'all' && !video.classSlugs.includes(classFilter)) return false;
       if (q && !`${video.title} ${video.description}`.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [subjectFilter, classFilter, query]);
+  }, [videos, subjectFilter, classFilter, query]);
 
   return (
     <div>
@@ -75,11 +72,7 @@ export const VideosLibraryPage = () => {
 
       <div className="mb-5 space-y-3">
         <label className="relative block">
-          <Search
-            size={15}
-            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted"
-            aria-hidden="true"
-          />
+          <Search size={15} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -93,9 +86,7 @@ export const VideosLibraryPage = () => {
             type="button"
             onClick={() => setSubjectFilter('all')}
             className={`min-h-9 shrink-0 rounded-full px-3.5 text-xs font-extrabold transition ${
-              subjectFilter === 'all'
-                ? 'bg-emerald-900 text-white'
-                : 'border border-line bg-white text-muted hover:text-emerald-800'
+              subjectFilter === 'all' ? 'bg-emerald-900 text-white' : 'border border-line bg-white text-muted hover:text-emerald-800'
             }`}
           >
             All subjects
@@ -106,39 +97,31 @@ export const VideosLibraryPage = () => {
               type="button"
               onClick={() => setSubjectFilter(subject.slug)}
               className={`min-h-9 shrink-0 rounded-full px-3.5 text-xs font-extrabold transition ${
-                subjectFilter === subject.slug
-                  ? 'bg-emerald-900 text-white'
-                  : 'border border-line bg-white text-muted hover:text-emerald-800'
+                subjectFilter === subject.slug ? 'bg-emerald-900 text-white' : 'border border-line bg-white text-muted hover:text-emerald-800'
               }`}
             >
-              {subject.emoji} {subject.name}
+              {subject.name}
             </button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">
-            Class
-          </span>
+          <span className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Class</span>
           <button
             type="button"
             onClick={() => setClassFilter('all')}
             className={`min-h-8 rounded-full px-3 text-[11px] font-extrabold transition ${
-              classFilter === 'all'
-                ? 'bg-emerald-100 text-emerald-900'
-                : 'border border-line bg-white text-muted hover:text-emerald-800'
+              classFilter === 'all' ? 'bg-emerald-100 text-emerald-900' : 'border border-line bg-white text-muted hover:text-emerald-800'
             }`}
           >
             All
           </button>
-          {CLASSES.map((item) => (
+          {classes.map((item) => (
             <button
               key={item.slug}
               type="button"
               onClick={() => setClassFilter(item.slug)}
               className={`min-h-8 rounded-full px-3 text-[11px] font-extrabold transition ${
-                classFilter === item.slug
-                  ? 'bg-emerald-100 text-emerald-900'
-                  : 'border border-line bg-white text-muted hover:text-emerald-800'
+                classFilter === item.slug ? 'bg-emerald-100 text-emerald-900' : 'border border-line bg-white text-muted hover:text-emerald-800'
               }`}
             >
               {item.name}
@@ -147,12 +130,20 @@ export const VideosLibraryPage = () => {
         </div>
       </div>
 
-      {videos.length === 0 ? (
-        <EmptyState
-          emoji="🎬"
-          title="No videos match your filters"
-          message="Try a different subject, class or keyword."
-        >
+      {isPending ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div key={index} className="h-56 animate-pulse rounded-2xl border border-line bg-white" />
+          ))}
+        </div>
+      ) : isError ? (
+        <EmptyState emoji="📡" title="Could not load video lessons" message="Check your connection and try again.">
+          <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+            <RefreshCw size={13} aria-hidden="true" /> Try again
+          </button>
+        </EmptyState>
+      ) : filtered.length === 0 ? (
+        <EmptyState emoji="🎬" title="No videos match your filters" message="Try a different subject, class or keyword.">
           <button
             type="button"
             onClick={() => {
@@ -167,7 +158,7 @@ export const VideosLibraryPage = () => {
         </EmptyState>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {videos.map((video) => (
+          {filtered.map((video) => (
             <VideoCard key={video.slug} video={video} />
           ))}
         </div>
@@ -178,7 +169,10 @@ export const VideosLibraryPage = () => {
 
 export const VideoWatchPage = () => {
   const { slug } = useParams<{ slug: string }>();
-  const video = videoBySlug(slug);
+  const { data: video, isPending, isError, refetch } = useElearnPublic<ElearnVideoDetail>(
+    elearnKeys.video(slug ?? ''),
+    slug ? `/videos/${encodeURIComponent(slug)}` : null,
+  );
   const { bookmarks, toggleBookmark } = useElearning();
 
   const [playing, setPlaying] = useState(false);
@@ -229,63 +223,54 @@ export const VideoWatchPage = () => {
 
   // Stop at the end of the video.
   useEffect(() => {
-    if (video && totalSeconds > 0 && elapsed >= totalSeconds && playing) {
-      setPlaying(false);
-    }
+    if (video && totalSeconds > 0 && elapsed >= totalSeconds && playing) setPlaying(false);
   }, [elapsed, playing, totalSeconds, video]);
 
-  if (!video) {
+  if (isPending) {
     return (
-      <EmptyState
-        emoji="🎬"
-        title="Video lesson not found"
-        message="This video may have been moved or unpublished."
-      >
-        <Link
-          to="/elearning/videos"
-          className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white"
-        >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="aspect-video animate-pulse rounded-3xl bg-emerald-950/10" />
+        <div className="h-60 animate-pulse rounded-2xl border border-line bg-white" />
+      </div>
+    );
+  }
+
+  if (isError || !video) {
+    return (
+      <EmptyState emoji="🎬" title="Video lesson not found" message="This video may have been moved or unpublished.">
+        <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-xs font-extrabold text-emerald-800">
+          <RefreshCw size={13} aria-hidden="true" /> Retry
+        </button>
+        <Link to="/elearning/videos" className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
           Back to videos
         </Link>
       </EmptyState>
     );
   }
 
-  const subject = subjectBySlug(video.subjectSlug);
   const bookmarkId = `video:${video.slug}`;
   const bookmarked = bookmarks.includes(bookmarkId);
   const chapters = video.chapters.map((chapter) => ({
     ...chapter,
-    seconds: Math.min(totalSeconds, parseClock(chapter.at)),
+    seconds: Math.min(totalSeconds, chapter.atSeconds ?? parseClock(chapter.at)),
   }));
   const activeChapterIndex = chapters.reduce(
-    (active, chapter, chapterIndex) =>
-      chapter.seconds <= elapsed ? chapterIndex : active,
+    (active, chapter, chapterIndex) => (chapter.seconds <= elapsed ? chapterIndex : active),
     0,
   );
   const percent = totalSeconds > 0 ? Math.min(100, (elapsed / totalSeconds) * 100) : 0;
   const finished = totalSeconds > 0 && elapsed >= totalSeconds;
-  const related = [
-    ...VIDEOS.filter((item) => item.slug !== video.slug && item.subjectSlug === video.subjectSlug),
-    ...VIDEOS.filter((item) => item.slug !== video.slug && item.subjectSlug !== video.subjectSlug),
-  ].slice(0, 3);
+  const related = video.related ?? [];
 
   return (
     <div>
-      <Link
-        to="/elearning/videos"
-        className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950"
-      >
+      <Link to="/elearning/videos" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950">
         <ArrowLeft size={14} aria-hidden="true" /> Video lessons
       </Link>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
-          {/* Demo player */}
-          <section
-            className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${video.gradient} text-white`}
-            aria-label="Video player preview"
-          >
+          <section className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${video.gradient} text-white`} aria-label="Video player preview">
             <div className="relative flex aspect-video items-center justify-center">
               <div
                 aria-hidden="true"
@@ -295,9 +280,7 @@ export const VideoWatchPage = () => {
                     'radial-gradient(circle at 20% 20%, rgba(255,255,255,.25), transparent 45%), radial-gradient(circle at 80% 85%, rgba(0,0,0,.35), transparent 50%)',
                 }}
               />
-              <span className="relative text-6xl drop-shadow sm:text-7xl" aria-hidden="true">
-                {video.emoji}
-              </span>
+              <span className="relative text-6xl drop-shadow sm:text-7xl" aria-hidden="true">{video.emoji}</span>
               <button
                 type="button"
                 onClick={() => {
@@ -308,13 +291,7 @@ export const VideoWatchPage = () => {
                 className="absolute inset-0 flex items-center justify-center bg-black/0 transition hover:bg-black/10 focus-visible:bg-black/10"
               >
                 <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 text-emerald-900 shadow-lg transition hover:scale-105">
-                  {playing ? (
-                    <Pause size={26} aria-hidden="true" />
-                  ) : finished ? (
-                    <RotateCcw size={24} aria-hidden="true" />
-                  ) : (
-                    <Play size={26} className="ml-1" aria-hidden="true" />
-                  )}
+                  {playing ? <Pause size={26} aria-hidden="true" /> : finished ? <RotateCcw size={24} aria-hidden="true" /> : <Play size={26} className="ml-1" aria-hidden="true" />}
                 </span>
               </button>
               <span className="absolute left-4 top-4 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide backdrop-blur">
@@ -333,15 +310,9 @@ export const VideoWatchPage = () => {
                   aria-label={playing ? 'Pause' : 'Play'}
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-emerald-900 hover:bg-lime-200"
                 >
-                  {playing ? (
-                    <Pause size={16} aria-hidden="true" />
-                  ) : (
-                    <Play size={16} className="ml-0.5" aria-hidden="true" />
-                  )}
+                  {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} className="ml-0.5" aria-hidden="true" />}
                 </button>
-                <span className="shrink-0 text-[11px] font-bold tabular-nums">
-                  {formatClock(elapsed)} / {formatClock(totalSeconds)}
-                </span>
+                <span className="shrink-0 text-[11px] font-bold tabular-nums">{formatClock(elapsed)} / {formatClock(totalSeconds)}</span>
                 <input
                   type="range"
                   min={0}
@@ -354,45 +325,34 @@ export const VideoWatchPage = () => {
                 />
               </div>
               <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/25">
-                <div
-                  className="h-full rounded-full bg-lime-300 transition-[width] duration-500"
-                  style={{ width: `${percent}%` }}
-                />
+                <div className="h-full rounded-full bg-lime-300 transition-[width] duration-500" style={{ width: `${percent}%` }} />
               </div>
             </div>
           </section>
 
           <p className="mt-2 text-[11px] text-muted">
-            Demo player — streaming video lessons arrive when Elearning connects to the school media
-            library. Playback progress is saved on this device.
+            {video.videoUrl ? (
+              <a href={video.videoUrl} target="_blank" rel="noreferrer" className="font-bold text-emerald-800 underline">
+                Open video stream
+              </a>
+            ) : (
+              'Preview player — the video stream link will be added by the Elearn team.'
+            )}{' '}
+            Playback progress is saved on this device.
           </p>
 
           <article className="mt-4 rounded-3xl border border-line bg-white p-5 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
-              <Pill tone="emerald">
-                {subject?.emoji} {subject?.name ?? 'Video lesson'}
-              </Pill>
+              <Pill tone="emerald">{video.subjectName || 'Video lesson'}</Pill>
               {video.classSlugs.map((classSlug) => (
-                <Pill key={classSlug} tone="slate">
-                  {classBySlug(classSlug)?.name ?? classSlug}
-                </Pill>
+                <Pill key={classSlug} tone="slate">{formatClassSlug(classSlug)}</Pill>
               ))}
-              {finished && (
-                <Pill tone="amber">
-                  <CheckCircle2 size={11} aria-hidden="true" /> Watched
-                </Pill>
-              )}
+              {finished && <Pill tone="amber"><CheckCircle2 size={11} aria-hidden="true" /> Watched</Pill>}
             </div>
-            <h1 className="mt-3 font-display text-2xl font-extrabold leading-tight text-ink sm:text-3xl">
-              {video.title}
-            </h1>
+            <h1 className="mt-3 font-display text-2xl font-extrabold leading-tight text-ink sm:text-3xl">{video.title}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-semibold text-muted">
-              <span className="inline-flex items-center gap-1">
-                <Clock size={12} aria-hidden="true" /> {video.durationMins} min
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <Eye size={12} aria-hidden="true" /> {video.views.toLocaleString()} views
-              </span>
+              <span className="inline-flex items-center gap-1"><Clock size={12} aria-hidden="true" /> {video.durationMins} min</span>
+              <span className="inline-flex items-center gap-1"><Eye size={12} aria-hidden="true" /> {video.views.toLocaleString()} views</span>
             </div>
             <p className="mt-3 text-sm leading-relaxed text-muted">{video.description}</p>
 
@@ -401,25 +361,16 @@ export const VideoWatchPage = () => {
                 type="button"
                 onClick={() => toggleBookmark(bookmarkId)}
                 className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-xs font-extrabold transition ${
-                  bookmarked
-                    ? 'border-amber-300 bg-amber-50 text-amber-800'
-                    : 'border-line bg-white text-emerald-800 hover:border-emerald-400'
+                  bookmarked ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-line bg-white text-emerald-800 hover:border-emerald-400'
                 }`}
               >
                 {bookmarked ? (
-                  <>
-                    <BookmarkCheck size={14} aria-hidden="true" /> Saved to My Learning
-                  </>
+                  <><BookmarkCheck size={14} aria-hidden="true" /> Saved to My Learning</>
                 ) : (
-                  <>
-                    <Bookmark size={14} aria-hidden="true" /> Save for later
-                  </>
+                  <><Bookmark size={14} aria-hidden="true" /> Save for later</>
                 )}
               </button>
-              <Link
-                to="/elearning/practice"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700"
-              >
+              <Link to="/elearning/practice" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700">
                 Practise questions
               </Link>
               <Link
@@ -433,47 +384,45 @@ export const VideoWatchPage = () => {
         </div>
 
         <aside className="space-y-4">
-          <section className="rounded-2xl border border-line bg-white p-4">
-            <h2 className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">
-              <ListVideo size={13} aria-hidden="true" /> Chapters
-            </h2>
-            <ol className="mt-2.5 space-y-1">
-              {chapters.map((chapter, chapterIndex) => {
-                const active = chapterIndex === activeChapterIndex;
-                return (
-                  <li key={chapter.at}>
-                    <button
-                      type="button"
-                      onClick={() => setElapsed(chapter.seconds)}
-                      className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs transition ${
-                        active
-                          ? 'bg-emerald-50 font-extrabold text-emerald-900'
-                          : 'text-ink hover:bg-cream'
-                      }`}
-                    >
-                      <span
-                        className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${
-                          active ? 'bg-emerald-900 text-white' : 'bg-cream text-muted'
+          {chapters.length > 0 && (
+            <section className="rounded-2xl border border-line bg-white p-4">
+              <h2 className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">
+                <ListVideo size={13} aria-hidden="true" /> Chapters
+              </h2>
+              <ol className="mt-2.5 space-y-1">
+                {chapters.map((chapter, chapterIndex) => {
+                  const active = chapterIndex === activeChapterIndex;
+                  return (
+                    <li key={`${chapter.at}-${chapter.label}`}>
+                      <button
+                        type="button"
+                        onClick={() => setElapsed(chapter.seconds)}
+                        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs transition ${
+                          active ? 'bg-emerald-50 font-extrabold text-emerald-900' : 'text-ink hover:bg-cream'
                         }`}
                       >
-                        {chapter.at}
-                      </span>
-                      <span className="min-w-0 flex-1 leading-snug">{chapter.label}</span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+                        <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${active ? 'bg-emerald-900 text-white' : 'bg-cream text-muted'}`}>
+                          {chapter.at}
+                        </span>
+                        <span className="min-w-0 flex-1 leading-snug">{chapter.label}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          )}
 
-          <section>
-            <SectionTitle eyebrow="Keep watching" title="Related videos" />
-            <div className="grid gap-3">
-              {related.map((item) => (
-                <VideoCard key={item.slug} video={item} />
-              ))}
-            </div>
-          </section>
+          {related.length > 0 && (
+            <section>
+              <SectionTitle eyebrow="Keep watching" title="Related videos" />
+              <div className="grid gap-3">
+                {related.map((item) => (
+                  <VideoCard key={item.slug} video={item} />
+                ))}
+              </div>
+            </section>
+          )}
         </aside>
       </div>
     </div>

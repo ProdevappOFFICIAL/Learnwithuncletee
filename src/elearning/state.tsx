@@ -1,16 +1,18 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { elearnApi } from '@/lib/elearnApi';
+import { useElearnLearner } from './auth/ElearnAuthContext';
+import type { ElearnMeOverview, PracticeResult } from './types';
 
-export interface ElearningResultRecord {
-  id: string;
-  examId: string;
-  examTitle: string;
-  score: number;
-  total: number;
-  percent: number;
-  timeSpentSec: number;
-  date: string;
-  answers: Record<string, number>;
-}
+export type ElearningResultRecord = PracticeResult;
 
 interface ElearningStateShape {
   completedLessons: string[];
@@ -20,10 +22,11 @@ interface ElearningStateShape {
 
 interface ElearningContextValue extends ElearningStateShape {
   hydrated: boolean;
-  toggleLesson: (id: string) => void;
+  syncing: boolean;
+  toggleLesson: (slug: string) => void;
   toggleBookmark: (id: string) => void;
   addResult: (result: ElearningResultRecord) => void;
-  isCompleted: (id: string) => boolean;
+  isCompleted: (slug: string) => boolean;
   isBookmarked: (id: string) => boolean;
 }
 
@@ -32,29 +35,72 @@ const EMPTY: ElearningStateShape = { completedLessons: [], bookmarks: [], result
 
 const ElearningStateContext = createContext<ElearningContextValue | null>(null);
 
+const readGuestState = (): ElearningStateShape => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return EMPTY;
+    const parsed = JSON.parse(raw);
+    return {
+      completedLessons: Array.isArray(parsed?.completedLessons) ? parsed.completedLessons : [],
+      bookmarks: Array.isArray(parsed?.bookmarks) ? parsed.bookmarks : [],
+      results: Array.isArray(parsed?.results) ? parsed.results : [],
+    };
+  } catch {
+    return EMPTY;
+  }
+};
+
+/**
+ * Learner progress store.
+ * - Signed-in Elearn students: synced with api-elearn (/api/me/elearn).
+ * - Guests: saved in localStorage on this device.
+ */
 export const ElearningStateProvider = ({ children }: { children: ReactNode }) => {
+  const { user, loading: authLoading } = useElearnLearner();
   const [state, setState] = useState<ElearningStateShape>(EMPTY);
   const [hydrated, setHydrated] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+  const userIdRef = useRef<string | null>(null);
 
-  useEffect(() => {
+  const loadServerOverview = useCallback(async () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        setState({
-          completedLessons: Array.isArray(parsed?.completedLessons) ? parsed.completedLessons : [],
-          bookmarks: Array.isArray(parsed?.bookmarks) ? parsed.bookmarks : [],
-          results: Array.isArray(parsed?.results) ? parsed.results : [],
-        });
-      }
+      setSyncing(true);
+      const res = await elearnApi.get<ElearnMeOverview>('learner', '/me/elearn/overview');
+      const data = res.data;
+      setState({
+        completedLessons: data.completedLessons ?? [],
+        bookmarks: data.bookmarks ?? [],
+        results: Array.isArray(data.results) ? data.results : [],
+      });
     } catch {
-      /* ignore corrupt storage */
+      /* keep whatever progress we have on screen */
+    } finally {
+      setSyncing(false);
     }
-    setHydrated(true);
   }, []);
 
+  // Hydrate when auth settles: server overview for students, localStorage for guests.
   useEffect(() => {
-    if (!hydrated) return;
+    if (authLoading) return;
+    let active = true;
+    (async () => {
+      if (user) {
+        userIdRef.current = user.id;
+        await loadServerOverview();
+      } else {
+        userIdRef.current = null;
+        if (active) setState(readGuestState());
+      }
+      if (active) setHydrated(true);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user, loadServerOverview]);
+
+  // Persist guest progress only; student progress lives in the Elearn DB.
+  useEffect(() => {
+    if (!hydrated || userIdRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -62,30 +108,73 @@ export const ElearningStateProvider = ({ children }: { children: ReactNode }) =>
     }
   }, [state, hydrated]);
 
+  const toggleLesson = useCallback(
+    (slug: string) => {
+      const signedIn = Boolean(userIdRef.current);
+      if (signedIn) {
+        elearnApi
+          .post<{ completed: boolean; completedLessons: string[] }>(
+            'learner',
+            `/me/elearn/lessons/${encodeURIComponent(slug)}/complete`,
+          )
+          .then((res) => {
+            setState((prev) => ({ ...prev, completedLessons: res.data.completedLessons ?? [] }));
+          })
+          .catch(() => {});
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        completedLessons: prev.completedLessons.includes(slug)
+          ? prev.completedLessons.filter((item) => item !== slug)
+          : [...prev.completedLessons, slug],
+      }));
+    },
+    [],
+  );
+
+  const toggleBookmark = useCallback(
+    (id: string) => {
+      const signedIn = Boolean(userIdRef.current);
+      if (signedIn) {
+        const isVideo = id.startsWith('video:');
+        elearnApi
+          .post<{ bookmarked: boolean; bookmarks: string[] }>('learner', '/me/elearn/bookmarks', {
+            targetType: isVideo ? 'VIDEO' : 'LESSON',
+            targetId: isVideo ? id.slice(6) : id,
+          })
+          .then((res) => {
+            setState((prev) => ({ ...prev, bookmarks: res.data.bookmarks ?? [] }));
+          })
+          .catch(() => {});
+        return;
+      }
+      setState((prev) => ({
+        ...prev,
+        bookmarks: prev.bookmarks.includes(id)
+          ? prev.bookmarks.filter((item) => item !== id)
+          : [...prev.bookmarks, id],
+      }));
+    },
+    [],
+  );
+
+  const addResult = useCallback((result: ElearningResultRecord) => {
+    setState((prev) => ({ ...prev, results: [result, ...prev.results].slice(0, 25) }));
+  }, []);
+
   const value = useMemo<ElearningContextValue>(
     () => ({
       ...state,
       hydrated,
-      toggleLesson: (id) =>
-        setState((prev) => ({
-          ...prev,
-          completedLessons: prev.completedLessons.includes(id)
-            ? prev.completedLessons.filter((item) => item !== id)
-            : [...prev.completedLessons, id],
-        })),
-      toggleBookmark: (id) =>
-        setState((prev) => ({
-          ...prev,
-          bookmarks: prev.bookmarks.includes(id)
-            ? prev.bookmarks.filter((item) => item !== id)
-            : [...prev.bookmarks, id],
-        })),
-      addResult: (result) =>
-        setState((prev) => ({ ...prev, results: [result, ...prev.results].slice(0, 25) })),
-      isCompleted: (id) => state.completedLessons.includes(id),
+      syncing,
+      toggleLesson,
+      toggleBookmark,
+      addResult,
+      isCompleted: (slug) => state.completedLessons.includes(slug),
       isBookmarked: (id) => state.bookmarks.includes(id),
     }),
-    [state, hydrated],
+    [state, hydrated, syncing, toggleLesson, toggleBookmark, addResult],
   );
 
   return (
@@ -99,6 +188,7 @@ export const useElearning = (): ElearningContextValue => {
     return {
       ...EMPTY,
       hydrated: false,
+      syncing: false,
       toggleLesson: () => undefined,
       toggleBookmark: () => undefined,
       addResult: () => undefined,

@@ -23,7 +23,7 @@ import type {
   QaThread,
   VideoLesson,
 } from '../types';
-import { classBySlug, subjectBySlug } from '../data/mock';
+import { formatClassSlug } from '../api';
 
 export const SectionTitle = ({
   eyebrow,
@@ -194,7 +194,6 @@ export const LessonCard = ({
   completed?: boolean;
   bookmarked?: boolean;
 }) => {
-  const subject = subjectBySlug(lesson.subjectSlug);
   return (
     <Link
       to={`/elearning/lessons/${lesson.slug}`}
@@ -202,7 +201,7 @@ export const LessonCard = ({
     >
       <div className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
-          <span aria-hidden="true">{subject?.emoji ?? '📘'}</span> {subject?.name ?? 'Lesson'}
+          <span aria-hidden="true">{lesson.subjectEmoji ?? '📘'}</span> {lesson.subjectName ?? 'Lesson'}
         </span>
         {completed && (
           <CheckCircle2 size={15} className="text-emerald-600" aria-label="Completed" />
@@ -220,7 +219,7 @@ export const LessonCard = ({
         </span>
         {lesson.classSlugs.slice(0, 2).map((slug) => (
           <span key={slug} className="rounded-full bg-cream px-1.5 py-0.5">
-            {classBySlug(slug)?.name ?? slug}
+            {formatClassSlug(slug)}
           </span>
         ))}
         {bookmarked && <span className="ml-auto text-amber-600">★ Saved</span>}
@@ -260,7 +259,7 @@ export const VideoCard = ({
     </div>
     <div className="flex flex-1 flex-col p-3.5">
       <p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
-        {subjectBySlug(video.subjectSlug)?.name ?? 'Video lesson'}
+        {video.subjectName ?? 'Video lesson'}
       </p>
       <h3 className="mt-1 line-clamp-2 text-sm font-extrabold leading-snug text-ink group-hover:text-emerald-800">
         {video.title}
@@ -355,14 +354,13 @@ export const PastQuestionCard = ({
   open: boolean;
   onToggle: () => void;
 }) => {
-  const subject = subjectBySlug(item.subjectSlug);
   return (
     <article className="rounded-2xl border border-line bg-white p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone="emerald">{item.examBody}</Pill>
         <Pill tone="slate">{item.year}</Pill>
         <span className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
-          {subject?.emoji} {subject?.name ?? item.subjectSlug}
+          {item.subjectEmoji ?? '📘'} {item.subjectName ?? item.subjectSlug}
         </span>
         <span className="ml-auto text-[10px] font-semibold text-muted">{item.topic}</span>
       </div>
@@ -408,7 +406,6 @@ export const PastQuestionCard = ({
 };
 
 export const QaCard = ({ thread }: { thread: QaThread }) => {
-  const subject = subjectBySlug(thread.subjectSlug);
   return (
     <Link
       to={`/elearning/questions/${thread.slug}`}
@@ -417,7 +414,7 @@ export const QaCard = ({ thread }: { thread: QaThread }) => {
       <div className="flex flex-wrap items-center gap-2">
         <Pill tone={thread.category === 'Academic' ? 'sky' : 'amber'}>{thread.category}</Pill>
         <span className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
-          {subject?.emoji} {subject?.name ?? 'General'}
+          {thread.subjectName ?? 'General'}
         </span>
         <span className="ml-auto text-[10px] text-muted">{thread.createdAt}</span>
       </div>

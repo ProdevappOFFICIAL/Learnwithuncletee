@@ -95,14 +95,23 @@ export const AiBuddyPage = () => {
     [],
   );
 
-  const sendMessage = (raw: string) => {
+  const sendMessage = async (raw: string) => {
     const text = raw.trim();
     if (!text || typing) return;
     const userMessage: ChatMessage = { id: `u-${Date.now()}`, role: 'user', text };
     setMessages((prev) => [...prev, userMessage]);
     setInput('');
     setTyping(true);
-    const reply = buildAiReply(text, quiz);
+    let reply: Awaited<ReturnType<typeof buildAiReply>>;
+    try {
+      reply = await buildAiReply(text, quiz);
+    } catch {
+      reply = {
+        text: 'Sorry — I could not reach the Elearn library just now. Please try again in a moment.',
+        links: [{ label: '📘 Study notes', to: '/elearning/study' }],
+        nextQuiz: quiz,
+      };
+    }
     setQuiz(reply.nextQuiz);
     const delay = Math.min(1500, 500 + reply.text.length * 3);
     if (timerRef.current) window.clearTimeout(timerRef.current);

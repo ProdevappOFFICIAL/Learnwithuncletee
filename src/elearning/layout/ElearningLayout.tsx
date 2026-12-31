@@ -14,7 +14,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { useAuth, avatarOf } from '@/context/AuthContext';
+import { useElearnLearner } from '../auth/ElearnAuthContext';
 import { PageMetadata } from '@/components/ui/PageMetadata';
 import { ROUTES } from '@/routes/paths';
 import { siteLogoSrc } from '@/lib/branding';
@@ -47,12 +47,12 @@ export const ElearningLayout = ({
   description?: string;
   children: React.ReactNode;
 }) => {
-  const { user } = useAuth();
+  const { user } = useElearnLearner();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const avatar = avatarOf(user);
+  const avatar = user?.avatarUrl ?? null;
 
   const submitSearch = (event: React.FormEvent) => {
     event.preventDefault();
@@ -161,16 +161,16 @@ export const ElearningLayout = ({
                   <img src={avatar} alt="" className="h-7 w-7 rounded-full object-cover" />
                 ) : (
                   <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-900 text-[10px] font-extrabold text-lime-300">
-                    {user.user_name.slice(0, 2).toUpperCase()}
+                    {user.name.slice(0, 2).toUpperCase()}
                   </span>
                 )}
                 <span className="hidden max-w-[90px] truncate text-[11px] font-extrabold text-ink sm:block">
-                  {user.user_name.split(' ')[0]}
+                  {user.name.split(' ')[0]}
                 </span>
               </Link>
             ) : (
               <Link
-                to={ROUTES.login}
+                to="/elearning/login"
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-emerald-900 px-3 text-[11px] font-extrabold text-white hover:bg-emerald-700"
               >
                 <LogIn size={13} aria-hidden="true" /> <span className="hidden sm:inline">Sign in</span>

@@ -1,5 +1,5 @@
 import type { PracticeQuestion } from './types';
-import { PRACTICE_QUESTIONS, searchElearning, subjectBySlug } from './data/mock';
+import { elearnPublic } from '@/lib/elearnApi';
 
 export interface AiLink {
   label: string;
@@ -23,22 +23,14 @@ const QUIZ_REQUEST =
   /\b(quiz me|start (a )?quiz|give me (a )?(quick )?quiz|test me|ask me (a )?question|practice question|another question)\b/i;
 
 const quizText = (question: PracticeQuestion) => {
-  const subject = subjectBySlug(question.subjectSlug);
   const options = question.options
     .map((option, index) => `   ${String.fromCharCode(65 + index)}. ${option}`)
     .join('\n');
   return (
-    `🧠 Quick quiz — ${subject?.name ?? question.subjectSlug} · ${question.topic}\n\n` +
+    `🧠 Quick quiz — ${question.subjectName ?? question.subjectSlug} · ${question.topic}\n\n` +
     `${question.question}\n\n${options}\n\n` +
     `Reply with A, B, C or D. Say “skip” for another question or “stop quiz” to finish.`
   );
-};
-
-const pickQuiz = (current: PracticeQuestion | null): PracticeQuestion => {
-  const pool = current
-    ? PRACTICE_QUESTIONS.filter((question) => question.id !== current.id)
-    : PRACTICE_QUESTIONS;
-  return pool[Math.floor(Math.random() * pool.length)] ?? PRACTICE_QUESTIONS[0];
 };
 
 /** Returns the zero-based option index if the pupil's message answers the quiz, else null. */
@@ -292,9 +284,19 @@ const TOPICS: TopicRule[] = [
   },
 ];
 
-const buildQuizReply = (current: PracticeQuestion | null): AiReply => {
-  const question = pickQuiz(current);
-  return { text: quizText(question), nextQuiz: question };
+const buildQuizReply = async (_current: PracticeQuestion | null): Promise<AiReply> => {
+  try {
+    const res = await elearnPublic.get<PracticeQuestion>('/ai/quiz');
+    const question = res.data;
+    if (!question?.question || !Array.isArray(question.options)) throw new Error('Bad quiz payload');
+    return { text: quizText(question), nextQuiz: question };
+  } catch {
+    return {
+      text: 'I could not load a quiz question right now. Please try again in a moment, or open the practice centre to choose a CBT set.',
+      links: [{ label: '🧪 Open practice centre', to: '/elearning/practice' }],
+      nextQuiz: null,
+    };
+  }
 };
 
 const STOPWORDS = new Set([
@@ -308,7 +310,7 @@ const STOPWORDS = new Set([
   'class', 'school', 'student', 'students', 'learn', 'learning', 'teach', 'study',
 ]);
 
-const findLibraryMatches = (input: string) => {
+const findLibraryMatches = async (input: string) => {
   const words = Array.from(
     new Set(
       input
@@ -317,7 +319,7 @@ const findLibraryMatches = (input: string) => {
         .split(/\s+/)
         .filter((word) => word.length >= 4 && !STOPWORDS.has(word)),
     ),
-  ).slice(0, 8);
+  ).slice(0, 6);
 
   const links: AiLink[] = [];
   const seen = new Set<string>();
@@ -329,23 +331,30 @@ const findLibraryMatches = (input: string) => {
   };
 
   for (const word of words) {
-    const found = searchElearning(word);
-    for (const lesson of found.lessons.slice(0, 2)) {
+    let found: any = null;
+    try {
+      const res = await elearnPublic.get<any>('/search', { q: word });
+      found = res.data;
+    } catch {
+      found = null;
+    }
+    if (!found) continue;
+    for (const lesson of (found.lessons ?? []).slice(0, 2)) {
       if (links.length < 4 && !seen.has(`/elearning/lessons/${lesson.slug}`)) {
         notes.push(`📘 ${lesson.title} — ${lesson.summary}`);
       }
       addLink(`📘 ${lesson.title}`, `/elearning/lessons/${lesson.slug}`);
     }
-    for (const video of found.videos.slice(0, 1)) {
+    for (const video of (found.videos ?? []).slice(0, 1)) {
       addLink(`🎬 ${video.title}`, `/elearning/videos/${video.slug}`);
     }
-    for (const thread of found.threads.slice(0, 1)) {
+    for (const thread of (found.threads ?? []).slice(0, 1)) {
       addLink(`💬 ${thread.title}`, `/elearning/questions/${thread.slug}`);
     }
-    for (const article of found.articles.slice(0, 1)) {
+    for (const article of (found.articles ?? []).slice(0, 1)) {
       addLink(`📰 ${article.title}`, `/elearning/news/${article.slug}`);
     }
-    for (const subject of found.subjects.slice(0, 1)) {
+    for (const subject of (found.subjects ?? []).slice(0, 1)) {
       addLink(`${subject.emoji} ${subject.name} study notes`, `/elearning/study/${subject.slug}`);
     }
     if (links.length >= 4) break;
@@ -355,10 +364,13 @@ const findLibraryMatches = (input: string) => {
 };
 
 /**
- * Rule-based preview of the AI Study Buddy. Uses the Elearning mock library
- * to give useful, deterministic replies without calling an AI provider.
+ * Rule-based preview of the AI Study Buddy. Uses the live Elearn API for
+ * quiz questions and library search — no external AI provider required.
  */
-export const buildAiReply = (rawInput: string, quiz: PracticeQuestion | null): AiReply => {
+export const buildAiReply = async (
+  rawInput: string,
+  quiz: PracticeQuestion | null,
+): Promise<AiReply> => {
   const input = rawInput.trim();
   const lower = input.toLowerCase();
 
@@ -366,15 +378,16 @@ export const buildAiReply = (rawInput: string, quiz: PracticeQuestion | null): A
   if (quiz) {
     const answerIndex = pickAnswer(input, quiz);
     if (answerIndex !== null) {
-      const correct = answerIndex === quiz.answer;
-      const correctLetter = String.fromCharCode(65 + quiz.answer);
-      const correctOption = quiz.options[quiz.answer];
+      const correctIndex = Number(quiz.answer ?? 0);
+      const correct = answerIndex === correctIndex;
+      const correctLetter = String.fromCharCode(65 + correctIndex);
+      const correctOption = quiz.options[correctIndex] ?? '';
       const intro = correct
         ? `🎉 Correct! ${correctLetter}. ${correctOption}.`
         : `Not quite — the correct answer is ${correctLetter}. ${correctOption}.`;
       return {
         text:
-          `${intro}\n\n${quiz.explanation}\n\n` +
+          `${intro}\n\n${quiz.explanation ?? ''}\n\n` +
           (correct
             ? 'You’re on a roll — say “quiz me” for another question.'
             : 'Mistakes are how we learn. Say “quiz me” to try another one, or ask me to explain this topic.'),
@@ -446,7 +459,7 @@ export const buildAiReply = (rawInput: string, quiz: PracticeQuestion | null): A
   }
 
   // 5. Search the Elearning library for related material.
-  const { links, notes } = findLibraryMatches(input);
+  const { links, notes } = await findLibraryMatches(input);
   if (links.length > 0) {
     const intro = notes.length
       ? `Great question! Here’s what I found in your Elearning library:\n\n${notes.map((note) => `• ${note}`).join('\n')}`

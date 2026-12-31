@@ -14,6 +14,7 @@ import {
   type SessionUser,
 } from '@/lib/accounts';
 import { queryClient } from '@/lib/queryClient';
+import { clearElearnStaffSession } from '@/lib/elearnApi';
 
 export type { SessionUser } from '@/lib/accounts';
 
@@ -319,6 +320,9 @@ export const AuthProvider = ({
   );
 
   const logout = useCallback(async (): Promise<SessionUser | null> => {
+    // The Elearn console session is linked to the school admin session; drop
+    // its tokens whenever the school account signs out on this device.
+    clearElearnStaffSession();
     // Local logout first: block every consumer immediately, scrub the stored
     // credentials, and stop in-flight session checks. A late /dashboard/me
     // response must never restore the account we just left.

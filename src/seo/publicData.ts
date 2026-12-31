@@ -171,6 +171,14 @@ const elearningSeoFor = (
         'Learnwithuncletee Elearning: free study notes, video lessons, timed CBT practice, WAEC/NECO/JAMB past questions and Ask & Answer for JSS and SSS pupils.',
     };
   }
+  if (pathname === '/elearning/login' || pathname === '/elearning/register') {
+    return {
+      title: pathname.endsWith('register') ? 'Create Student Account' : 'Student Sign In',
+      description:
+        'Sign in or create a Learnwithuncletee Elearn student account to sync lessons, bookmarks and CBT results.',
+      robots: 'noindex, follow',
+    };
+  }
   if (pathname.startsWith('/elearning/study/')) {
     return {
       title: 'Subject Study Notes',
@@ -310,6 +318,37 @@ const elearningSeoFor = (
       'Learnwithuncletee Elearning — study notes, video lessons, CBT practice, past questions and AI study help for JSS and SSS pupils.',
   };
 };
+
+/**
+ * Server-side URL of the separate Elearn API (api-elearn). Production reads
+ * ELEARN_API_URL / PUBLIC_ENV__ELEARN_API_URL from the environment; local
+ * development falls back to http://localhost:4100/api.
+ */
+const ELEARN_API_URL = (() => {
+  const configured = (
+    process.env.ELEARN_API_URL ||
+    process.env.PUBLIC_ENV__ELEARN_API_URL ||
+    process.env.VITE_ELEARN_API_URL ||
+    ''
+  ).trim();
+  const fallback = process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4100/api';
+  return (configured || fallback).replace(/\/$/, '');
+})();
+
+async function getElearnJson<T>(path: string): Promise<T | null> {
+  if (!ELEARN_API_URL) return null;
+  try {
+    const response = await fetch(`${ELEARN_API_URL}${path}`, {
+      headers: { Accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { data?: T };
+    return (payload?.data ?? null) as T | null;
+  } catch {
+    return null;
+  }
+}
 
 export async function buildPublicData(urlOriginal: string): Promise<PublicPageData> {
   const pathname = normalisePath(urlOriginal);
@@ -589,6 +628,99 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
 
   if (pathname === '/elearning' || pathname.startsWith('/elearning/')) {
     const elearning = elearningSeoFor(pathname);
+    let dynamicTitle: string | null = null;
+    let dynamicDescription: string | null = null;
+    const segments = pathname.split('/').filter(Boolean);
+    const slugOf = (index: number) => decodeURIComponent(segments[index] ?? '');
+
+    // Fetch SSR seeds + dynamic metadata straight from the Elearn API.
+    if (pathname === '/elearning') {
+      const home = await getElearnJson<any>('/public/elearn/home');
+      if (home) seeds.push({ key: ['elearn-home'], value: home });
+    } else if (pathname === '/elearning/study') {
+      const bootstrap = await getElearnJson<any>('/public/elearn/bootstrap');
+      if (bootstrap) seeds.push({ key: ['elearn-bootstrap'], value: bootstrap });
+    } else if (segments[1] === 'study' && segments[2]) {
+      const slug = slugOf(2);
+      const detail = await getElearnJson<any>(`/public/elearn/subjects/${encodeURIComponent(slug)}`);
+      if (detail) {
+        seeds.push({ key: ['elearn-subject', slug], value: detail });
+        dynamicTitle = `${detail.subject?.name ?? 'Subject'} — Study Notes & Video Lessons`;
+        dynamicDescription = detail.subject?.description || elearning.description;
+      }
+    } else if (segments[1] === 'lessons' && segments[2]) {
+      const slug = slugOf(2);
+      const lesson = await getElearnJson<any>(`/public/elearn/lessons/${encodeURIComponent(slug)}`);
+      if (lesson) {
+        seeds.push({ key: ['elearn-lesson', slug], value: lesson });
+        dynamicTitle = `${lesson.title} — ${lesson.subjectName || 'Lesson'}`;
+        dynamicDescription = lesson.summary || elearning.description;
+      }
+    } else if (pathname === '/elearning/videos') {
+      const [videos, bootstrap] = await Promise.all([
+        getElearnJson<any>('/public/elearn/videos'),
+        getElearnJson<any>('/public/elearn/bootstrap'),
+      ]);
+      if (videos) seeds.push({ key: ['elearn-videos'], value: videos });
+      if (bootstrap) seeds.push({ key: ['elearn-bootstrap'], value: bootstrap });
+    } else if (segments[1] === 'videos' && segments[2]) {
+      const slug = slugOf(2);
+      const video = await getElearnJson<any>(`/public/elearn/videos/${encodeURIComponent(slug)}`);
+      if (video) {
+        seeds.push({ key: ['elearn-video', slug], value: video });
+        dynamicTitle = video.title;
+        dynamicDescription = video.description || elearning.description;
+      }
+    } else if (pathname === '/elearning/practice') {
+      const practice = await getElearnJson<any>('/public/elearn/practice');
+      if (practice) seeds.push({ key: ['elearn-practice'], value: practice });
+    } else if (segments[1] === 'practice' && segments[2] && segments[3] !== 'result') {
+      const examId = slugOf(2);
+      const exam = await getElearnJson<any>(`/public/elearn/practice/${encodeURIComponent(examId)}`);
+      if (exam) {
+        seeds.push({ key: ['elearn-practice-exam', examId], value: exam });
+        dynamicTitle = `${exam.title} — CBT Practice`;
+        dynamicDescription = exam.description || elearning.description;
+      }
+    } else if (pathname === '/elearning/past-questions') {
+      const past = await getElearnJson<any>('/public/elearn/past-questions');
+      if (past) seeds.push({ key: ['elearn-past-questions'], value: past });
+    } else if (pathname === '/elearning/questions') {
+      const threads = await getElearnJson<any>('/public/elearn/questions');
+      if (threads) seeds.push({ key: ['elearn-qa'], value: threads });
+    } else if (segments[1] === 'questions' && segments[2] && segments[2] !== 'ask') {
+      const slug = slugOf(2);
+      const thread = await getElearnJson<any>(`/public/elearn/questions/${encodeURIComponent(slug)}`);
+      if (thread) {
+        seeds.push({ key: ['elearn-qa-thread', slug], value: thread });
+        dynamicTitle = `${thread.title} — Ask & Answer`;
+        dynamicDescription = String(thread.body ?? '').slice(0, 160) || elearning.description;
+      }
+    } else if (pathname === '/elearning/questions/ask') {
+      const subjects = await getElearnJson<any>('/public/elearn/subjects');
+      if (subjects) seeds.push({ key: ['elearn-subjects'], value: subjects });
+    } else if (pathname === '/elearning/leaderboard') {
+      const [leaderboard, bootstrap] = await Promise.all([
+        getElearnJson<any>('/public/elearn/leaderboard'),
+        getElearnJson<any>('/public/elearn/bootstrap'),
+      ]);
+      if (leaderboard) seeds.push({ key: ['elearn-leaderboard'], value: leaderboard });
+      if (bootstrap) seeds.push({ key: ['elearn-bootstrap'], value: bootstrap });
+    } else if (pathname === '/elearning/news') {
+      const news = await getElearnJson<any>('/public/elearn/news');
+      if (news) seeds.push({ key: ['elearn-news'], value: news });
+    } else if (segments[1] === 'news' && segments[2]) {
+      const slug = slugOf(2);
+      const article = await getElearnJson<any>(`/public/elearn/news/${encodeURIComponent(slug)}`);
+      if (article) {
+        seeds.push({ key: ['elearn-article', slug], value: article });
+        dynamicTitle = article.title;
+        dynamicDescription = article.excerpt || elearning.description;
+      }
+    }
+
+    const finalTitle = dynamicTitle ?? elearning.title;
+    const finalDescription = dynamicDescription ?? elearning.description;
     const breadcrumbItems: object[] = [
       { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
       { '@type': 'ListItem', position: 2, name: 'Elearning', item: `${SITE_URL}/elearning` },
@@ -597,22 +729,23 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
       breadcrumbItems.push({
         '@type': 'ListItem',
         position: 3,
-        name: elearning.title,
+        name: finalTitle,
         item: `${SITE_URL}${pathname}`,
       });
     }
     seo = {
       ...seo,
-      title: titleWithSite(elearning.title),
-      description: elearning.description,
+      title: titleWithSite(finalTitle),
+      description: finalDescription,
       url: `${SITE_URL}${pathname}`,
+      type: segments[1] === 'news' && segments[2] ? 'article' : 'website',
       ...(elearning.robots ? { robots: elearning.robots } : {}),
       jsonLd: [
         {
           '@context': 'https://schema.org',
           '@type': pathname === '/elearning' ? 'CollectionPage' : 'WebPage',
-          name: titleWithSite(elearning.title),
-          description: elearning.description,
+          name: titleWithSite(finalTitle),
+          description: finalDescription,
           url: `${SITE_URL}${pathname}`,
           inLanguage: 'en-NG',
           isPartOf: { '@type': 'WebSite', name: 'Learnwithuncletee', url: SITE_URL },

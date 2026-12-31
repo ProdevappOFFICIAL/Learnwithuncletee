@@ -17,6 +17,24 @@ const lazyNamed = (
 import { DashboardLayout } from '@/components/dashboard/DashboardLayout';
 import { adminNav, studentNav, teacherNav } from '@/data/dashboard';
 import { RouteError } from '@/components/ui/RouteError';
+import { ElearnStaffProvider } from '@/elearning/auth/ElearnAuthContext';
+
+// Elearn console (separate API + separate accounts)
+const ElearnStaffLoginPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnStaffLoginPage'), 'ElearnStaffLoginPage');
+const ElearnConsoleLayout = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnConsoleLayout'), 'ElearnConsoleLayout');
+const ElearnOverviewPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnOverviewPage'), 'ElearnOverviewPage');
+const ElearnSubjectsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnContentPages'), 'ElearnSubjectsPage');
+const ElearnLessonsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnContentPages'), 'ElearnLessonsPage');
+const ElearnVideosPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnContentPages'), 'ElearnVideosPage');
+const ElearnNewsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnContentPages'), 'ElearnNewsPage');
+const ElearnQuestionsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnQuestionsPage');
+const ElearnPracticeSetsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnPracticeSetsPage');
+const ElearnAttemptsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnAttemptsPage');
+const ElearnQaPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnCommunityPages'), 'ElearnQaPage');
+const ElearnLeaderboardPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnCommunityPages'), 'ElearnLeaderboardPage');
+const ElearnAccountsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAccountPages'), 'ElearnAccountsPage');
+const ElearnClassesPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAccountPages'), 'ElearnClassesPage');
+const ElearnSettingsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnSettingsPage'), 'ElearnSettingsPage');
 
 const HomePage = lazyNamed(() => import('@/pages/HomePage'), 'HomePage');
 const AboutPage = lazyNamed(() => import('@/pages/AboutPage'), 'AboutPage');
@@ -324,6 +342,41 @@ const appRoutes = [
           { path: 'uncleteepedia/:id', element: <AdminUncleTeepediaDetailPage /> },
         ],
       },
+    ],
+  },
+  // ── Elearn console (wired to api-elearn, independent of school auth) ────────
+  {
+    path: ROUTES.elearnStaffLogin,
+    element: (
+      <ElearnStaffProvider>
+        <ElearnStaffLoginPage />
+      </ElearnStaffProvider>
+    ),
+  },
+  {
+    path: ROUTES.elearnConsole,
+    element: (
+      <ElearnStaffProvider>
+        <ElearnConsoleLayout />
+      </ElearnStaffProvider>
+    ),
+    children: [
+      { index: true, element: <ElearnOverviewPage /> },
+      { path: 'subjects', element: <ElearnSubjectsPage /> },
+      { path: 'lessons', element: <ElearnLessonsPage /> },
+      { path: 'videos', element: <ElearnVideosPage /> },
+      { path: 'news', element: <ElearnNewsPage /> },
+      { path: 'questions', element: <ElearnQuestionsPage mode="bank" /> },
+      { path: 'past-questions', element: <ElearnQuestionsPage mode="past" /> },
+      { path: 'practice-sets', element: <ElearnPracticeSetsPage /> },
+      { path: 'attempts', element: <ElearnAttemptsPage /> },
+      { path: 'qa', element: <ElearnQaPage /> },
+      { path: 'leaderboard', element: <ElearnLeaderboardPage /> },
+      { path: 'admins', element: <ElearnAccountsPage role="ADMIN" /> },
+      { path: 'members', element: <ElearnAccountsPage role="MEMBER" /> },
+      { path: 'students', element: <ElearnAccountsPage role="STUDENT" /> },
+      { path: 'classes', element: <ElearnClassesPage /> },
+      { path: 'settings', element: <ElearnSettingsPage /> },
     ],
   },
   // Back-compat alias: /admin/student -> /dashboard/student

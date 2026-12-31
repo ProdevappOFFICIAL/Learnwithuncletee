@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, LogOut, Menu, Search, Sparkles, X, ArrowLeftRight } from 'lucide-react';
 import { ROUTES } from '@/routes/paths';
+import { WorkspaceSwitcher } from '@/components/dashboard/WorkspaceSwitcher';
 import {
   PROTECTED_ROBOTS,
   dashboardFallbackTitle,
@@ -550,6 +551,13 @@ export const DashboardLayout = ({ role, nav }: Props) => {
           </span>
         )}
       </Link>
+
+      {/* Workspace selector: School admin can jump to the Elearn console (auto-linked). */}
+      {role === 'admin' && user?.role === 'ADMIN' && (
+        <div className={cx('pb-3', isCollapsed ? 'px-2' : 'px-3')}>
+          <WorkspaceSwitcher current="school" compact={isCollapsed} />
+        </div>
+      )}
 
       {/* Find */}
       {!isCollapsed && layout.showSearch !== false && (
