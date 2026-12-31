@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { ElearnLink as Link } from '@/elearning/host';
 import { CHRISTMAS_LOGO, siteLogoSrc } from '@/lib/branding';
 import { siteInfo } from '@/data/content';
 

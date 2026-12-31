@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { ElearnLink as Link } from '@/elearning/host';
 import { ArrowRight, Bot, RefreshCw, Search } from 'lucide-react';
 import { elearnKeys, useElearnPublic } from '../api';
 import type { ElearningSearchResults, ElearningSubject, ElearnBootstrap } from '../types';

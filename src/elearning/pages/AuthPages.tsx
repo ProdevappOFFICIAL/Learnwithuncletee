@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import {
+  ElearnLink as Link,
+  useElearnNavigate as useNavigate,
+  useIsElearnHost,
+} from '@/elearning/host';
+import { resolveElearnRedirect, schoolSiteHref } from '@/elearning/hostUtils';
 import { ArrowRight, LogIn, UserPlus } from 'lucide-react';
 import { useElearnLearner } from '../auth/ElearnAuthContext';
 import { useElearnPublic, elearnKeys } from '../api';
@@ -54,8 +60,10 @@ export const ElearnLoginPage = () => {
   const { user, login } = useElearnLearner();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const isElearnHost = useIsElearnHost();
   const redirect = searchParams.get('redirect') ?? '';
-  const safeRedirect = redirect.startsWith('/elearning') ? redirect : '/elearning/me';
+  const safeRedirect = resolveElearnRedirect(redirect, isElearnHost);
+  const staffLoginHref = schoolSiteHref('/dashboard/elearn/login', isElearnHost);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -111,7 +119,7 @@ export const ElearnLoginPage = () => {
         </Link>
       </p>
       <p className="mt-2 text-center text-[10px] text-muted">
-        Staff? Use the <Link to="/dashboard/elearn/login" className="font-bold text-brand-700 hover:underline">Elearn staff sign in</Link>.
+        Staff? Use the <a href={staffLoginHref} className="font-bold text-brand-700 hover:underline">Elearn staff sign in</a>.
       </p>
     </AuthShell>
   );

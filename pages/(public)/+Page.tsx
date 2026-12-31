@@ -39,11 +39,11 @@ export default function Page() {
       <AuthProvider deferred>
         {isServer ? (
           <StaticRouter location={pageContext.urlPathname}>
-            <PublicRoutes />
+            <PublicRoutes elearnHost={Boolean(data?.elearnHost)} />
           </StaticRouter>
         ) : (
           <BrowserRouter>
-            <PublicRoutes />
+            <PublicRoutes elearnHost={Boolean(data?.elearnHost)} />
           </BrowserRouter>
         )}
       </AuthProvider>

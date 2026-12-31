@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { ElearnLink as Link } from '@/elearning/host';
 import { ArrowRight, Flame, Info, Medal, RefreshCw, Target, Trophy } from 'lucide-react';
 import { elearnKeys, useElearnPublic } from '../api';
 import { ElearnIcon, leaderboardIconKey } from '../icons';

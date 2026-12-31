@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
+import { ElearnLink as Link, useElearnNavigate as useNavigate } from '@/elearning/host';
 import {
   ArrowLeft,
   ArrowUp,

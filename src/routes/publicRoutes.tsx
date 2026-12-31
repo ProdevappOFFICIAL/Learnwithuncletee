@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { HomePage } from '@/pages/HomePage';
 import { AboutPage } from '@/pages/AboutPage';
 import { AcademicsPage } from '@/pages/AcademicsPage';
@@ -14,6 +14,8 @@ import { FormPage } from '@/pages/FormPage';
 import { UncleTeepediaPage } from '@/pages/UncleTeepediaPage';
 import { AssistancePage } from '@/pages/AssistancePage';
 import { ElearningApp } from '@/elearning/ElearningApp';
+import { ElearnHostProvider } from '@/elearning/host';
+import { normaliseElearnPath } from '@/elearning/hostUtils';
 
 /**
  * A public page linked to a private route (`/login`, `/dashboard`, ...).
@@ -34,23 +36,51 @@ const AppRouteBridge = () => {
   );
 };
 
+/**
+ * On elearning.learnwithuncletee.org the Elearning app is mounted at the root
+ * (`/`, `/study`, `/lessons/:slug`, ...). If someone visits a legacy
+ * `/elearning/...` path on the subdomain, strip the prefix client-side.
+ */
+const ElearnSubdomainRoutes = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const cleanPath = normaliseElearnPath(location.pathname);
+
+  useEffect(() => {
+    if (cleanPath !== location.pathname) {
+      navigate(`${cleanPath}${location.search}${location.hash}`, { replace: true });
+    }
+  }, [cleanPath, location.pathname, location.search, location.hash, navigate]);
+
+  if (cleanPath !== location.pathname) return null;
+  return <ElearningApp />;
+};
+
 /** Routes rendered by Vike for the public, indexable part of the site. */
-export const PublicRoutes = () => (
-  <Routes>
-    <Route path="/" element={<HomePage />} />
-    <Route path="/about" element={<AboutPage />} />
-    <Route path="/academics" element={<AcademicsPage />} />
-    <Route path="/admissions" element={<AdmissionsPage />} />
-    <Route path="/student-life" element={<StudentLifePage />} />
-    <Route path="/services" element={<ServicesPage />} />
-    <Route path="/gallery" element={<GalleryPage />} />
-    <Route path="/contact" element={<ContactPage />} />
-    <Route path="/assistance" element={<AssistancePage />} />
-    <Route path="/news" element={<NewsPage />} />
-    <Route path="/news/:slug" element={<NewsDetailPage />} />
-    <Route path="/form/:id" element={<FormPage />} />
-    <Route path="/uncle-teepedia" element={<UncleTeepediaPage />} />
-    <Route path="/elearning/*" element={<ElearningApp />} />
-    <Route path="*" element={<AppRouteBridge />} />
-  </Routes>
+export const PublicRoutes = ({ elearnHost = false }: { elearnHost?: boolean }) => (
+  <ElearnHostProvider isElearnHost={elearnHost}>
+    {elearnHost ? (
+      <Routes>
+        <Route path="/*" element={<ElearnSubdomainRoutes />} />
+      </Routes>
+    ) : (
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/about" element={<AboutPage />} />
+        <Route path="/academics" element={<AcademicsPage />} />
+        <Route path="/admissions" element={<AdmissionsPage />} />
+        <Route path="/student-life" element={<StudentLifePage />} />
+        <Route path="/services" element={<ServicesPage />} />
+        <Route path="/gallery" element={<GalleryPage />} />
+        <Route path="/contact" element={<ContactPage />} />
+        <Route path="/assistance" element={<AssistancePage />} />
+        <Route path="/news" element={<NewsPage />} />
+        <Route path="/news/:slug" element={<NewsDetailPage />} />
+        <Route path="/form/:id" element={<FormPage />} />
+        <Route path="/uncle-teepedia" element={<UncleTeepediaPage />} />
+        <Route path="/elearning/*" element={<ElearningApp />} />
+        <Route path="*" element={<AppRouteBridge />} />
+      </Routes>
+    )}
+  </ElearnHostProvider>
 );

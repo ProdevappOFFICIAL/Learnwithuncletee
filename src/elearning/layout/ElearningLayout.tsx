@@ -1,5 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
+import { useLocation, Outlet } from 'react-router-dom';
+import {
+  ElearnLink as Link,
+  useElearnNavigate as useNavigate,
+  useIsElearnHost,
+} from '@/elearning/host';
+import { schoolSiteHref } from '@/elearning/hostUtils';
 import {
   Bot,
   BookOpen,
@@ -20,7 +26,6 @@ import {
 } from 'lucide-react';
 import { useElearnLearner } from '../auth/ElearnAuthContext';
 import { ElearnBrand } from '../components/ElearnBrand';
-import { ROUTES } from '@/routes/paths';
 import { siteInfo } from '@/data/content';
 
 const NAV_ITEMS = [
@@ -46,6 +51,8 @@ export const ElearningLayout = () => {
   const { user } = useElearnLearner();
   const navigate = useNavigate();
   const location = useLocation();
+  const isElearnHost = useIsElearnHost();
+  const schoolHref = schoolSiteHref('/', isElearnHost);
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState('');
@@ -163,8 +170,8 @@ export const ElearningLayout = () => {
       </nav>
 
       <div className="border-t border-line p-2">
-        <Link
-          to={ROUTES.home}
+        <a
+          href={schoolHref}
           title={isCollapsed ? 'Back to school website' : undefined}
           className={`flex min-h-10 items-center rounded text-xs font-bold text-muted transition hover:bg-cream hover:text-brand-800 ${
             isCollapsed ? 'justify-center px-0' : 'gap-2 px-3'
@@ -172,7 +179,7 @@ export const ElearningLayout = () => {
         >
           <ChevronLeft size={16} aria-hidden="true" className="shrink-0" />
           {!isCollapsed && <span className="truncate">Back to school website</span>}
-        </Link>
+        </a>
       </div>
     </div>
   );
@@ -298,7 +305,7 @@ export const ElearningLayout = () => {
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6 sm:px-6 lg:px-8">
             <ElearnBrand size="sm" />
             <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-muted">
-              <Link to={ROUTES.home} className="hover:text-brand-700">School website</Link>
+              <a href={schoolHref} className="hover:text-brand-700">School website</a>
               <Link to="/elearning/study" className="hover:text-brand-700">Study</Link>
               <Link to="/elearning/practice" className="hover:text-brand-700">Practice</Link>
               <Link to="/elearning/questions" className="hover:text-brand-700">Ask &amp; Answer</Link>

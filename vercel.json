@@ -3,5 +3,43 @@
   "installCommand": "pnpm install",
   "buildCommand": "pnpm build",
   "outputDirectory": ".vercel/output",
-  "framework": "vite"
+  "framework": "vite",
+  "redirects": [
+    {
+      "source": "/elearning",
+      "has": [{ "type": "host", "value": "www.learnwithuncletee.org" }],
+      "destination": "https://elearning.learnwithuncletee.org/",
+      "permanent": true
+    },
+    {
+      "source": "/elearning/:path*",
+      "has": [{ "type": "host", "value": "www.learnwithuncletee.org" }],
+      "destination": "https://elearning.learnwithuncletee.org/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/elearning",
+      "has": [{ "type": "host", "value": "learnwithuncletee.org" }],
+      "destination": "https://elearning.learnwithuncletee.org/",
+      "permanent": true
+    },
+    {
+      "source": "/elearning/:path*",
+      "has": [{ "type": "host", "value": "learnwithuncletee.org" }],
+      "destination": "https://elearning.learnwithuncletee.org/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/elearning",
+      "has": [{ "type": "host", "value": "elearning.learnwithuncletee.org" }],
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/elearning/:path*",
+      "has": [{ "type": "host", "value": "elearning.learnwithuncletee.org" }],
+      "destination": "/:path*",
+      "permanent": true
+    }
+  ]
 }

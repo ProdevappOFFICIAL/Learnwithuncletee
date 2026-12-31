@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
+import { ElearnLink as Link } from '@/elearning/host';
 import {
   ArrowUpRight,
   Bot,

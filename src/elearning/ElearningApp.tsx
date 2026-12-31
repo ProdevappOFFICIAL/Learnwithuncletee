@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { ElearnLink as Link } from '@/elearning/host';
 import { PageMetadata } from '@/components/ui/PageMetadata';
 import { ElearnLearnerProvider } from './auth/ElearnAuthContext';
 import { ElearningStateProvider } from './state';

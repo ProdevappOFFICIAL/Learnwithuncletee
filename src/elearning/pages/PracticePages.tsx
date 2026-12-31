@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
+import { ElearnLink as Link, useElearnNavigate as useNavigate } from '@/elearning/host';
 import {
   AlertTriangle,
   ArrowLeft,

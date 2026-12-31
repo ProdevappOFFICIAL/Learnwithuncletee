@@ -1,5 +1,6 @@
 import { siteDefaults, type SitePageKey } from '@/site/defaults';
 import { siteLogoSrc } from '@/lib/branding';
+import { ELEARN_ORIGIN } from '@/elearning/hostUtils';
 
 export type PublicSeo = {
   title: string;
@@ -364,7 +365,10 @@ async function getElearnJson<T>(path: string): Promise<T | null> {
   }
 }
 
-export async function buildPublicData(urlOriginal: string): Promise<PublicPageData> {
+export async function buildPublicData(
+  urlOriginal: string,
+  options: { elearnHost?: boolean } = {},
+): Promise<PublicPageData> {
   const pathname = normalisePath(urlOriginal);
   const siteStatusPayload = await getJson<{ data?: any }>('/site-status');
   const siteStatus: PublicSiteStatus = {
@@ -642,6 +646,12 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
 
   if (pathname === '/elearning' || pathname.startsWith('/elearning/')) {
     const elearning = elearningSeoFor(pathname);
+    const elearnHost = Boolean(options.elearnHost);
+    const elearnPageUrl = (value: string) => {
+      if (!elearnHost) return `${SITE_URL}${value}`;
+      const suffix = value === '/elearning' ? '' : value.replace(/^\/elearning/, '');
+      return `${ELEARN_ORIGIN}${suffix}`;
+    };
     let dynamicTitle: string | null = null;
     let dynamicDescription: string | null = null;
     const segments = pathname.split('/').filter(Boolean);
@@ -735,23 +745,26 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
 
     const finalTitle = dynamicTitle ?? elearning.title;
     const finalDescription = dynamicDescription ?? elearning.description;
+    const homeCrumbUrl = elearnHost ? ELEARN_ORIGIN : SITE_URL;
+    const elearningCrumbUrl = elearnHost ? ELEARN_ORIGIN : `${SITE_URL}/elearning`;
+    const pageUrl = elearnPageUrl(pathname);
     const breadcrumbItems: object[] = [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_URL },
-      { '@type': 'ListItem', position: 2, name: 'Elearning', item: `${SITE_URL}/elearning` },
+      { '@type': 'ListItem', position: 1, name: 'Home', item: homeCrumbUrl },
+      { '@type': 'ListItem', position: 2, name: 'Elearning', item: elearningCrumbUrl },
     ];
     if (pathname !== '/elearning') {
       breadcrumbItems.push({
         '@type': 'ListItem',
         position: 3,
         name: finalTitle,
-        item: `${SITE_URL}${pathname}`,
+        item: pageUrl,
       });
     }
     seo = {
       ...seo,
       title: titleWithSite(finalTitle),
       description: finalDescription,
-      url: `${SITE_URL}${pathname}`,
+      url: pageUrl,
       type: segments[1] === 'news' && segments[2] ? 'article' : 'website',
       ...(elearning.robots ? { robots: elearning.robots } : {}),
       jsonLd: [
@@ -760,9 +773,13 @@ export async function buildPublicData(urlOriginal: string): Promise<PublicPageDa
           '@type': pathname === '/elearning' ? 'CollectionPage' : 'WebPage',
           name: titleWithSite(finalTitle),
           description: finalDescription,
-          url: `${SITE_URL}${pathname}`,
+          url: pageUrl,
           inLanguage: 'en-NG',
-          isPartOf: { '@type': 'WebSite', name: 'Learnwithuncletee', url: SITE_URL },
+          isPartOf: {
+            '@type': 'WebSite',
+            name: 'Learnwithuncletee',
+            url: elearnHost ? ELEARN_ORIGIN : SITE_URL,
+          },
           about: { '@type': 'Thing', name: 'Secondary school elearning' },
         },
         {
