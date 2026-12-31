@@ -30,8 +30,8 @@ const initialsOf = (name: string) =>
   name.split(' ').filter(Boolean).map((part) => part[0]).slice(0, 2).join('').toUpperCase() || '?';
 
 const LoginRequired = ({ redirect, message }: { redirect: string; message: string }) => (
-  <div className="rounded-3xl border border-emerald-200 bg-emerald-50/60 p-6 text-center sm:p-8">
-    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-900 text-lime-300">
+  <div className="rounded border border-brand-200 bg-brand-50/60 p-6 text-center sm:p-8">
+    <span className="mx-auto flex h-12 w-12 items-center justify-center rounded bg-brand-900 text-lime-accent">
       <LogIn size={20} aria-hidden="true" />
     </span>
     <p className="mt-3 text-sm font-extrabold text-ink">Sign in to continue</p>
@@ -39,13 +39,13 @@ const LoginRequired = ({ redirect, message }: { redirect: string; message: strin
     <div className="mt-4 flex flex-wrap justify-center gap-2">
       <Link
         to={`/elearning/login?redirect=${encodeURIComponent(redirect)}`}
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-emerald-900 px-5 text-sm font-extrabold text-white hover:bg-emerald-700"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded bg-brand-900 px-5 text-sm font-extrabold text-white hover:bg-brand-700"
       >
         <LogIn size={15} aria-hidden="true" /> Student sign in
       </Link>
       <Link
         to="/elearning/register"
-        className="inline-flex min-h-11 items-center rounded-full border border-emerald-300 bg-white px-5 text-sm font-extrabold text-emerald-800 hover:border-emerald-500"
+        className="inline-flex min-h-11 items-center rounded border border-brand-300 bg-white px-5 text-sm font-extrabold text-brand-800 hover:border-brand-500"
       >
         Create account
       </Link>
@@ -76,21 +76,21 @@ export const QaFeedPage = () => {
         title="Questions from pupils, answered by teachers & AI"
         description="Stuck on a topic or a school matter? Search previous questions or ask the community — classmates, teachers and the AI Study Buddy are here to help."
       >
-        <Link to="/elearning/questions/ask" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-emerald-900 px-5 text-sm font-extrabold text-white hover:bg-emerald-700">
+        <Link to="/elearning/questions/ask" className="inline-flex min-h-11 items-center gap-1.5 rounded bg-brand-900 px-5 text-sm font-extrabold text-white hover:bg-brand-700">
           <Plus size={16} aria-hidden="true" /> Ask a question
         </Link>
       </PageIntro>
 
       <div className="mb-5 grid gap-3 sm:grid-cols-3">
         {[
-          { icon: MessageCircle, label: 'Questions', value: allThreads.length, tone: 'bg-emerald-50 text-emerald-800' },
+          { icon: MessageCircle, label: 'Questions', value: allThreads.length, tone: 'bg-brand-50 text-brand-800' },
           { icon: CheckCircle2, label: 'Answers', value: totalAnswers, tone: 'bg-sky-50 text-sky-800' },
           { icon: Users, label: 'Teachers & AI helping', value: 'Daily', tone: 'bg-amber-50 text-amber-800' },
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <div key={item.label} className="flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3">
-              <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${item.tone}`}>
+            <div key={item.label} className="flex items-center gap-3 rounded border border-line bg-white px-4 py-3">
+              <span className={`flex h-9 w-9 items-center justify-center rounded ${item.tone}`}>
                 <Icon size={16} aria-hidden="true" />
               </span>
               <div>
@@ -110,7 +110,7 @@ export const QaFeedPage = () => {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search questions, topics or tags…"
             aria-label="Search questions"
-            className="min-h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-base outline-none focus:border-emerald-500 sm:text-sm"
+            className="min-h-11 w-full rounded border border-line bg-white pl-10 pr-4 text-base outline-none focus:border-brand-500 sm:text-sm"
           />
         </label>
         <div className="flex gap-1.5" role="tablist" aria-label="Filter questions">
@@ -121,8 +121,8 @@ export const QaFeedPage = () => {
               role="tab"
               aria-selected={category === item}
               onClick={() => setCategory(item)}
-              className={`min-h-10 rounded-full px-3.5 text-xs font-extrabold transition ${
-                category === item ? 'bg-emerald-900 text-white' : 'border border-line bg-white text-muted hover:text-emerald-800'
+              className={`min-h-10 rounded px-3.5 text-xs font-extrabold transition ${
+                category === item ? 'bg-brand-900 text-white' : 'border border-line bg-white text-muted hover:text-brand-800'
               }`}
             >
               {item}
@@ -136,18 +136,18 @@ export const QaFeedPage = () => {
           {isPending ? (
             <div className="space-y-3">
               {Array.from({ length: 3 }).map((_, index) => (
-                <div key={index} className="h-32 animate-pulse rounded-2xl border border-line bg-white" />
+                <div key={index} className="h-32 animate-pulse rounded border border-line bg-white" />
               ))}
             </div>
           ) : isError ? (
-            <EmptyState emoji="📡" title="Could not load questions" message="Check your connection and try again.">
-              <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+            <EmptyState icon="wifi-off" title="Could not load questions" message="Check your connection and try again.">
+              <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
                 <RefreshCw size={13} aria-hidden="true" /> Try again
               </button>
             </EmptyState>
           ) : threads.length === 0 ? (
-            <EmptyState emoji="💬" title="No questions match your search" message="Try a different keyword, or be the first to ask this question.">
-              <Link to="/elearning/questions/ask" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+            <EmptyState icon="message-square" title="No questions match your search" message="Try a different keyword, or be the first to ask this question.">
+              <Link to="/elearning/questions/ask" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
                 <Plus size={14} aria-hidden="true" /> Ask a question
               </Link>
             </EmptyState>
@@ -161,8 +161,8 @@ export const QaFeedPage = () => {
         </div>
 
         <aside className="space-y-3 lg:sticky lg:top-32 lg:self-start">
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-            <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-800">
+          <div className="rounded border border-brand-200 bg-brand-50/70 p-4">
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-800">
               <Sparkles size={12} aria-hidden="true" /> Get unstuck faster
             </p>
             <p className="mt-1.5 text-sm font-extrabold text-ink">Need an explanation right now?</p>
@@ -170,28 +170,28 @@ export const QaFeedPage = () => {
               Ask the AI Study Buddy for a step-by-step walkthrough, or post your question for teachers and classmates.
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link to="/elearning/ai" className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-emerald-900 px-3.5 text-[11px] font-extrabold text-white hover:bg-emerald-700">
+              <Link to="/elearning/ai" className="inline-flex min-h-9 items-center gap-1.5 rounded bg-brand-900 px-3.5 text-[11px] font-extrabold text-white hover:bg-brand-700">
                 <Bot size={13} aria-hidden="true" /> Ask AI
               </Link>
-              <Link to="/elearning/questions/ask" className="inline-flex min-h-9 items-center rounded-full border border-emerald-300 bg-white px-3.5 text-[11px] font-extrabold text-emerald-800">
+              <Link to="/elearning/questions/ask" className="inline-flex min-h-9 items-center rounded border border-brand-300 bg-white px-3.5 text-[11px] font-extrabold text-brand-800">
                 Ask community
               </Link>
             </div>
           </div>
 
-          <div className="rounded-2xl border border-line bg-white p-4">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">How it works</p>
+          <div className="rounded border border-line bg-white p-4">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">How it works</p>
             <ol className="mt-2.5 space-y-2.5 text-xs leading-relaxed text-muted">
               <li className="flex gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-extrabold text-emerald-800">1</span>
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-extrabold text-brand-800">1</span>
                 Sign in with your Elearn student account and ask a clear question.
               </li>
               <li className="flex gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-extrabold text-emerald-800">2</span>
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-extrabold text-brand-800">2</span>
                 Teachers, classmates and the AI Study Buddy answer — the best answer is marked “Accepted”.
               </li>
               <li className="flex gap-2.5">
-                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-extrabold text-emerald-800">3</span>
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-[10px] font-extrabold text-brand-800">3</span>
                 Found it useful? Upvote the answer so other pupils can find it too.
               </li>
             </ol>
@@ -224,19 +224,19 @@ export const QaDetailPage = () => {
   if (isPending) {
     return (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div className="h-80 animate-pulse rounded-3xl border border-line bg-white" />
-        <div className="h-40 animate-pulse rounded-2xl border border-line bg-white" />
+        <div className="h-80 animate-pulse rounded border border-line bg-white" />
+        <div className="h-40 animate-pulse rounded border border-line bg-white" />
       </div>
     );
   }
 
   if (isError || !thread) {
     return (
-      <EmptyState emoji="💬" title="Question not found" message="This question may have been removed or hidden by a moderator.">
-        <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-xs font-extrabold text-emerald-800">
+      <EmptyState icon="message-square" title="Question not found" message="This question may have been removed or hidden by a moderator.">
+        <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded border border-line bg-white px-4 text-xs font-extrabold text-brand-800">
           <RefreshCw size={13} aria-hidden="true" /> Retry
         </button>
-        <Link to="/elearning/questions" className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+        <Link to="/elearning/questions" className="inline-flex min-h-10 items-center rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
           Back to questions
         </Link>
       </EmptyState>
@@ -269,16 +269,16 @@ export const QaDetailPage = () => {
 
   return (
     <div>
-      <Link to="/elearning/questions" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950">
+      <Link to="/elearning/questions" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-brand-800 hover:text-brand-900">
         <ArrowLeft size={14} aria-hidden="true" /> All questions
       </Link>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="min-w-0">
-          <article className="rounded-3xl border border-line bg-white p-5 sm:p-7">
+          <article className="rounded border border-line bg-white p-5 sm:p-7">
             <div className="flex flex-wrap items-center gap-2">
               <Pill tone={thread.category === 'Academic' ? 'sky' : 'amber'}>{thread.category}</Pill>
-              <span className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
+              <span className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">
                 {thread.subjectName || 'General'}
               </span>
               <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-muted">
@@ -291,14 +291,14 @@ export const QaDetailPage = () => {
             {thread.tags.length > 0 && (
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {thread.tags.map((tag) => (
-                  <span key={tag} className="rounded-full bg-cream px-2.5 py-1 text-[10px] font-bold text-muted">#{tag}</span>
+                  <span key={tag} className="rounded bg-cream px-2.5 py-1 text-[10px] font-bold text-muted">#{tag}</span>
                 ))}
               </div>
             )}
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-900 text-[11px] font-extrabold text-lime-300">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-900 text-[11px] font-extrabold text-lime-accent">
                   {initialsOf(thread.author)}
                 </span>
                 <div>
@@ -307,15 +307,15 @@ export const QaDetailPage = () => {
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-cream px-2.5 py-1 text-[10px] font-bold text-muted">
+                <span className="inline-flex items-center gap-1 rounded bg-cream px-2.5 py-1 text-[10px] font-bold text-muted">
                   <Eye size={12} aria-hidden="true" /> {thread.views} views
                 </span>
                 <button
                   type="button"
                   onClick={() => setUpvoted((value) => !value)}
                   aria-pressed={upvoted}
-                  className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-extrabold transition ${
-                    upvoted ? 'border-emerald-400 bg-emerald-50 text-emerald-800' : 'border-line bg-white text-muted hover:border-emerald-300 hover:text-emerald-800'
+                  className={`inline-flex min-h-9 items-center gap-1.5 rounded border px-3 text-[11px] font-extrabold transition ${
+                    upvoted ? 'border-brand-400 bg-brand-50 text-brand-800' : 'border-line bg-white text-muted hover:border-brand-300 hover:text-brand-800'
                   }`}
                 >
                   <ArrowUp size={13} aria-hidden="true" /> {thread.upvotes + (upvoted ? 1 : 0)} helpful
@@ -329,13 +329,13 @@ export const QaDetailPage = () => {
               {answers.length} {answers.length === 1 ? 'answer' : 'answers'}
             </h2>
             {answers.length === 0 ? (
-              <p className="mt-2 rounded-2xl border border-dashed border-line bg-white px-4 py-5 text-xs text-muted">
+              <p className="mt-2 rounded border border-dashed border-line bg-white px-4 py-5 text-xs text-muted">
                 No answers yet. Be the first to help — or ask the AI Study Buddy for an instant explanation.
               </p>
             ) : (
               <ol className="mt-3 space-y-3">
                 {answers.map((answer) => (
-                  <li key={answer.id} className={`rounded-2xl border bg-white p-4 sm:p-5 ${answer.accepted ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-line'}`}>
+                  <li key={answer.id} className={`rounded border bg-white p-4 sm:p-5 ${answer.accepted ? 'border-brand-300 ring-1 ring-brand-200' : 'border-line'}`}>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${answer.tone}`}>
                         {initialsOf(answer.author)}
@@ -344,17 +344,17 @@ export const QaDetailPage = () => {
                         <p className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-ink">
                           {answer.author}
                           {answer.teacher && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-sky-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-sky-800">
+                            <span className="inline-flex items-center gap-0.5 rounded bg-sky-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-sky-800">
                               <BadgeCheck size={10} aria-hidden="true" /> Teacher
                             </span>
                           )}
                           {answer.ai && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-emerald-800">
+                            <span className="inline-flex items-center gap-0.5 rounded bg-brand-50 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-brand-800">
                               <Bot size={10} aria-hidden="true" /> AI
                             </span>
                           )}
                           {answer.accepted && (
-                            <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-600 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
+                            <span className="inline-flex items-center gap-0.5 rounded bg-brand-600 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
                               <CheckCircle2 size={10} aria-hidden="true" /> Accepted
                             </span>
                           )}
@@ -372,18 +372,18 @@ export const QaDetailPage = () => {
             )}
           </section>
 
-          <section className="mt-6 rounded-3xl border border-line bg-white p-5 sm:p-6">
+          <section className="mt-6 rounded border border-line bg-white p-5 sm:p-6">
             <h2 className="font-display text-base font-extrabold text-ink">Your answer</h2>
             {user ? (
               <>
                 <p className="mt-1 text-xs text-muted">Answering as {user.name} ({user.className ?? 'Student'}).</p>
                 {submitted && (
-                  <p className="mt-3 flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+                  <p className="mt-3 flex items-center gap-1.5 rounded border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-800">
                     <CheckCircle2 size={14} aria-hidden="true" /> Answer posted — thank you for helping!
                   </p>
                 )}
                 {postError && (
-                  <p role="alert" className="mt-3 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{postError}</p>
+                  <p role="alert" className="mt-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{postError}</p>
                 )}
                 <form onSubmit={submitAnswer} className="mt-3 space-y-3">
                   <textarea
@@ -394,11 +394,11 @@ export const QaDetailPage = () => {
                     required
                     placeholder="Explain the answer step by step so others can learn from it…"
                     aria-label="Your answer"
-                    className="w-full rounded-2xl border border-line bg-[#f7faf8] px-4 py-3 text-base outline-none focus:border-emerald-500 sm:text-sm"
+                    className="w-full rounded border border-line bg-white px-4 py-3 text-base outline-none focus:border-brand-500 sm:text-sm"
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-[10px] text-muted">Be kind, clear and encouraging.</span>
-                    <button type="submit" disabled={posting} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60">
+                    <button type="submit" disabled={posting} className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700 disabled:opacity-60">
                       <Send size={13} aria-hidden="true" /> {posting ? 'Posting…' : 'Post answer'}
                     </button>
                   </div>
@@ -416,23 +416,23 @@ export const QaDetailPage = () => {
         </div>
 
         <aside className="space-y-4 lg:sticky lg:top-32 lg:self-start">
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-            <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-800">
+          <div className="rounded border border-brand-200 bg-brand-50/70 p-4">
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-800">
               <Bot size={12} aria-hidden="true" /> Still confused?
             </p>
             <p className="mt-1.5 text-sm font-extrabold text-ink">Ask the AI Study Buddy</p>
             <p className="mt-1 text-xs leading-relaxed text-muted">Get another explanation, a worked example or a quick quiz on this topic.</p>
             <Link
               to={`/elearning/ai?q=${encodeURIComponent(`I need help understanding: ${thread.title}`)}`}
-              className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-emerald-900 px-3.5 text-[11px] font-extrabold text-white hover:bg-emerald-700"
+              className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded bg-brand-900 px-3.5 text-[11px] font-extrabold text-white hover:bg-brand-700"
             >
               <Bot size={13} aria-hidden="true" /> Open AI Study Buddy
             </Link>
           </div>
 
           {thread.subjectSlug && (
-            <Link to={`/elearning/study/${thread.subjectSlug}`} className="block rounded-2xl border border-line bg-white p-4 transition hover:border-emerald-300">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Related subject</p>
+            <Link to={`/elearning/study/${thread.subjectSlug}`} className="block rounded border border-line bg-white p-4 transition hover:border-brand-300">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Related subject</p>
               <p className="mt-1 text-sm font-extrabold text-ink">{thread.subjectName || thread.subjectSlug}</p>
               <p className="mt-1 text-xs text-muted">Open the study notes for this subject.</p>
             </Link>
@@ -440,7 +440,7 @@ export const QaDetailPage = () => {
 
           {related.length > 0 && (
             <div>
-              <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">
+              <p className="mb-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">
                 More on {thread.subjectName || 'this subject'}
               </p>
               <div className="space-y-3">
@@ -492,7 +492,7 @@ export const QaAskPage = () => {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/elearning/questions" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950">
+      <Link to="/elearning/questions" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-brand-800 hover:text-brand-900">
         <ArrowLeft size={14} aria-hidden="true" /> All questions
       </Link>
 
@@ -503,7 +503,7 @@ export const QaAskPage = () => {
       />
 
       {loading ? (
-        <div className="h-72 animate-pulse rounded-3xl border border-line bg-white" />
+        <div className="h-72 animate-pulse rounded border border-line bg-white" />
       ) : !user ? (
         <LoginRequired
           redirect="/elearning/questions/ask"
@@ -511,9 +511,9 @@ export const QaAskPage = () => {
         />
       ) : (
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_240px]">
-          <form onSubmit={submit} className="space-y-4 rounded-3xl border border-line bg-white p-5 sm:p-6">
+          <form onSubmit={submit} className="space-y-4 rounded border border-line bg-white p-5 sm:p-6">
             {error && (
-              <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{error}</p>
+              <p role="alert" className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700">{error}</p>
             )}
             <label className="block text-xs font-extrabold text-ink">
               Question title
@@ -523,7 +523,7 @@ export const QaAskPage = () => {
                 placeholder="e.g. How do I find the angle in a triangle ratio question?"
                 maxLength={120}
                 required
-                className="mt-1.5 min-h-12 w-full rounded-xl border border-line bg-[#f7faf8] px-3.5 text-base font-medium outline-none focus:border-emerald-500 sm:text-sm"
+                className="mt-1.5 min-h-12 w-full rounded border border-line bg-white px-3.5 text-base font-medium outline-none focus:border-brand-500 sm:text-sm"
               />
             </label>
 
@@ -533,7 +533,7 @@ export const QaAskPage = () => {
                 <select
                   value={category}
                   onChange={(event) => setCategory(event.target.value as QaThread['category'])}
-                  className="mt-1.5 min-h-12 w-full rounded-xl border border-line bg-[#f7faf8] px-3 text-base font-medium outline-none focus:border-emerald-500 sm:text-sm"
+                  className="mt-1.5 min-h-12 w-full rounded border border-line bg-white px-3 text-base font-medium outline-none focus:border-brand-500 sm:text-sm"
                 >
                   <option value="Academic">Academic — subject or exam topic</option>
                   <option value="School-based">School-based — school life & events</option>
@@ -544,10 +544,10 @@ export const QaAskPage = () => {
                 <select
                   value={subjectSlug}
                   onChange={(event) => setSubjectSlug(event.target.value)}
-                  className="mt-1.5 min-h-12 w-full rounded-xl border border-line bg-[#f7faf8] px-3 text-base font-medium outline-none focus:border-emerald-500 sm:text-sm"
+                  className="mt-1.5 min-h-12 w-full rounded border border-line bg-white px-3 text-base font-medium outline-none focus:border-brand-500 sm:text-sm"
                 >
                   {subjects.map((subject) => (
-                    <option key={subject.slug} value={subject.slug}>{subject.emoji} {subject.name}</option>
+                    <option key={subject.slug} value={subject.slug}>{subject.name}</option>
                   ))}
                 </select>
               </label>
@@ -561,20 +561,20 @@ export const QaAskPage = () => {
                 rows={6}
                 placeholder="Write your question in full. Share the question number, what you already tried and where you got stuck…"
                 required
-                className="mt-1.5 w-full rounded-xl border border-line bg-[#f7faf8] px-3.5 py-3 text-base font-medium outline-none focus:border-emerald-500 sm:text-sm"
+                className="mt-1.5 w-full rounded border border-line bg-white px-3.5 py-3 text-base font-medium outline-none focus:border-brand-500 sm:text-sm"
               />
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
               <p className="text-[10px] leading-relaxed text-muted">Posting as {user.name} · {user.className ?? 'Student'}</p>
-              <button type="submit" disabled={posting} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-emerald-900 px-5 text-sm font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60">
+              <button type="submit" disabled={posting} className="inline-flex min-h-11 items-center gap-1.5 rounded bg-brand-900 px-5 text-sm font-extrabold text-white hover:bg-brand-700 disabled:opacity-60">
                 <Send size={15} aria-hidden="true" /> {posting ? 'Posting…' : 'Post question'}
               </button>
             </div>
           </form>
 
           <aside className="space-y-3">
-            <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
+            <div className="rounded border border-amber-200 bg-amber-50/70 p-4">
               <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-amber-800">Tips for a great question</p>
               <ul className="mt-2 space-y-2 text-xs leading-relaxed text-amber-950">
                 <li>• Say exactly which part confuses you.</li>
@@ -583,12 +583,12 @@ export const QaAskPage = () => {
                 <li>• Keep the title short and specific.</li>
               </ul>
             </div>
-            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-              <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-800">
+            <div className="rounded border border-brand-200 bg-brand-50/70 p-4">
+              <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-800">
                 <Bot size={12} aria-hidden="true" /> Need it instantly?
               </p>
               <p className="mt-1.5 text-xs leading-relaxed text-muted">The AI Study Buddy replies right away with step-by-step explanations and quizzes.</p>
-              <Link to="/elearning/ai" className="mt-3 inline-flex min-h-9 items-center rounded-full bg-emerald-900 px-3.5 text-[11px] font-extrabold text-white hover:bg-emerald-700">
+              <Link to="/elearning/ai" className="mt-3 inline-flex min-h-9 items-center rounded bg-brand-900 px-3.5 text-[11px] font-extrabold text-white hover:bg-brand-700">
                 Ask AI instead
               </Link>
             </div>

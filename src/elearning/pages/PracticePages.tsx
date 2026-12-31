@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { elearnApi } from '@/lib/elearnApi';
 import { elearnKeys, useElearnPublic } from '../api';
+import { ElearnIcon, subjectIconKey } from '../icons';
 import type { PracticeExam, PracticeExamDetail, PracticeQuestion, PracticeResult } from '../types';
 import { EmptyState, ExamCard, PageIntro, Pill, Ring, SectionTitle } from '../components/ElearningBits';
 import { useElearning } from '../state';
@@ -35,7 +36,7 @@ export const PracticeListPage = () => {
         title="Practice like it’s exam day"
         description="Timed CBT drills for JAMB, WAEC, NECO, BECE and class tests. Submit to see your score, corrections and explanations instantly — grading happens on the Elearn server."
       >
-        <Link to="/elearning/ai" className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-4 text-xs font-extrabold text-emerald-800">
+        <Link to="/elearning/ai" className="inline-flex min-h-10 items-center gap-1.5 rounded border border-brand-300 bg-brand-50 px-4 text-xs font-extrabold text-brand-800">
           Need help? Ask AI
         </Link>
       </PageIntro>
@@ -48,8 +49,8 @@ export const PracticeListPage = () => {
             role="tab"
             aria-selected={body === item}
             onClick={() => setBody(item)}
-            className={`min-h-9 rounded-full px-3.5 text-xs font-extrabold transition ${
-              body === item ? 'bg-emerald-900 text-white' : 'border border-line bg-white text-muted hover:border-emerald-300 hover:text-emerald-800'
+            className={`min-h-9 rounded px-3.5 text-xs font-extrabold transition ${
+              body === item ? 'bg-brand-900 text-white' : 'border border-line bg-white text-muted hover:border-brand-300 hover:text-brand-800'
             }`}
           >
             {item === 'All' ? 'All exams' : item}
@@ -60,17 +61,17 @@ export const PracticeListPage = () => {
       {isPending ? (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="h-52 animate-pulse rounded-2xl border border-line bg-white" />
+            <div key={index} className="h-52 animate-pulse rounded border border-line bg-white" />
           ))}
         </div>
       ) : isError ? (
-        <EmptyState emoji="📡" title="Could not load practice sets" message="Check your connection and try again.">
-          <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+        <EmptyState icon="wifi-off" title="Could not load practice sets" message="Check your connection and try again.">
+          <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
             <RefreshCw size={13} aria-hidden="true" /> Try again
           </button>
         </EmptyState>
       ) : filtered.length === 0 ? (
-        <EmptyState emoji="🧪" title="No practice sets here yet" message="Try another exam body." />
+        <EmptyState icon="flask-conical" title="No practice sets here yet" message="Try another exam body." />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((exam) => (
@@ -82,20 +83,20 @@ export const PracticeListPage = () => {
       {results.length > 0 && (
         <section className="mt-10">
           <SectionTitle eyebrow="Your history" title="Recent CBT attempts" />
-          <ul className="overflow-hidden rounded-2xl border border-line bg-white">
+          <ul className="overflow-hidden rounded border border-line bg-white">
             {results.slice(0, 6).map((result, index) => (
               <li key={result.id} className={`flex flex-wrap items-center gap-3 px-4 py-3 ${index > 0 ? 'border-t border-line' : ''}`}>
-                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${result.percent >= 70 ? 'bg-emerald-100 text-emerald-800' : result.percent >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
+                <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-extrabold ${result.percent >= 70 ? 'bg-brand-100 text-brand-800' : result.percent >= 50 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
                   {result.percent}%
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-extrabold text-ink">{result.examTitle}</span>
                   <span className="block text-[11px] text-muted">{result.score}/{result.total} correct · {result.date}</span>
                 </span>
-                <Link to={`/elearning/practice/${result.examId}/result`} state={result} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line px-3 text-[11px] font-extrabold text-emerald-800 hover:border-emerald-400">
+                <Link to={`/elearning/practice/${result.examId}/result`} state={result} className="inline-flex min-h-9 items-center gap-1 rounded border border-line px-3 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
                   View corrections
                 </Link>
-                <Link to={`/elearning/practice/${result.examId}`} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-line px-3 text-[11px] font-extrabold text-emerald-800 hover:border-emerald-400">
+                <Link to={`/elearning/practice/${result.examId}`} className="inline-flex min-h-9 items-center gap-1 rounded border border-line px-3 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
                   <RefreshCw size={12} aria-hidden="true" /> Retry
                 </Link>
               </li>
@@ -195,18 +196,18 @@ export const PracticeRoomPage = () => {
   if (isPending) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
-        <div className="h-64 animate-pulse rounded-3xl border border-line bg-white" />
+        <div className="h-64 animate-pulse rounded border border-line bg-white" />
       </div>
     );
   }
 
   if (isError || !exam) {
     return (
-      <EmptyState emoji="🧪" title="Practice set not found" message="Choose another exam from the practice centre.">
-        <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-xs font-extrabold text-emerald-800">
+      <EmptyState icon="flask-conical" title="Practice set not found" message="Choose another exam from the practice centre.">
+        <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded border border-line bg-white px-4 text-xs font-extrabold text-brand-800">
           <RefreshCw size={13} aria-hidden="true" /> Retry
         </button>
-        <Link to="/elearning/practice" className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+        <Link to="/elearning/practice" className="inline-flex min-h-10 items-center rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
           Back to practice
         </Link>
       </EmptyState>
@@ -215,8 +216,8 @@ export const PracticeRoomPage = () => {
 
   if (questions.length === 0) {
     return (
-      <EmptyState emoji="📝" title="No questions in this set yet" message="Try another practice exam.">
-        <Link to="/elearning/practice" className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+      <EmptyState icon="pen-line" title="No questions in this set yet" message="Try another practice exam.">
+        <Link to="/elearning/practice" className="inline-flex min-h-10 items-center rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
           Back to practice
         </Link>
       </EmptyState>
@@ -226,10 +227,10 @@ export const PracticeRoomPage = () => {
   if (!started) {
     return (
       <div className="mx-auto max-w-2xl">
-        <Link to="/elearning/practice" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950">
+        <Link to="/elearning/practice" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-brand-800 hover:text-brand-900">
           <ArrowLeft size={14} aria-hidden="true" /> Practice centre
         </Link>
-        <div className="rounded-3xl border border-line bg-white p-6 sm:p-8">
+        <div className="rounded border border-line bg-white p-6 sm:p-8">
           <div className="flex flex-wrap items-center gap-2">
             <Pill tone="emerald">{exam.body}</Pill>
             <Pill tone="slate">{exam.difficulty}</Pill>
@@ -246,7 +247,7 @@ export const PracticeRoomPage = () => {
             ].map((item) => {
               const Icon = item.icon;
               return (
-                <div key={item.label} className="rounded-2xl border border-line bg-[#f7faf8] px-4 py-3">
+                <div key={item.label} className="rounded border border-line bg-white px-4 py-3">
                   <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-muted">
                     <Icon size={12} aria-hidden="true" /> {item.label}
                   </p>
@@ -256,7 +257,7 @@ export const PracticeRoomPage = () => {
             })}
           </div>
 
-          <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-950">
+          <div className="mt-5 rounded border border-amber-200 bg-amber-50/70 p-4 text-xs leading-relaxed text-amber-950">
             <p className="font-extrabold uppercase tracking-wide text-amber-800">Before you start</p>
             <ul className="mt-2 list-disc space-y-1 pl-4">
               <li>The timer starts as soon as you click “Start CBT”. When time runs out your answers are submitted automatically.</li>
@@ -266,7 +267,7 @@ export const PracticeRoomPage = () => {
           </div>
 
           {submitError && (
-            <p role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">{submitError}</p>
+            <p role="alert" className="mt-4 rounded border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">{submitError}</p>
           )}
 
           <div className="mt-6 flex flex-wrap gap-2.5">
@@ -281,11 +282,11 @@ export const PracticeRoomPage = () => {
                 setSubmitError(null);
                 setStarted(true);
               }}
-              className="inline-flex min-h-12 items-center gap-2 rounded-full bg-emerald-900 px-6 text-sm font-extrabold text-white hover:bg-emerald-700"
+              className="inline-flex min-h-12 items-center gap-2 rounded bg-brand-900 px-6 text-sm font-extrabold text-white hover:bg-brand-700"
             >
               Start CBT <ArrowRight size={15} aria-hidden="true" />
             </button>
-            <Link to="/elearning/practice" className="inline-flex min-h-12 items-center rounded-full border border-line px-5 text-sm font-bold text-muted hover:text-ink">
+            <Link to="/elearning/practice" className="inline-flex min-h-12 items-center rounded border border-line px-5 text-sm font-bold text-muted hover:text-ink">
               Choose another
             </Link>
           </div>
@@ -298,13 +299,13 @@ export const PracticeRoomPage = () => {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded border border-line bg-white px-4 py-3">
         <div className="min-w-0">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">CBT in progress</p>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">CBT in progress</p>
           <h1 className="truncate font-display text-base font-extrabold text-ink sm:text-lg">{exam.title}</h1>
         </div>
         <div className="flex items-center gap-2">
-          <span className={`inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-extrabold tabular-nums ${lowTime ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' : 'bg-emerald-50 text-emerald-800'}`} aria-live="polite">
+          <span className={`inline-flex min-h-10 items-center gap-1.5 rounded px-3.5 text-sm font-extrabold tabular-nums ${lowTime ? 'bg-rose-50 text-rose-700 ring-1 ring-rose-200' : 'bg-brand-50 text-brand-800'}`} aria-live="polite">
             <Clock size={15} aria-hidden="true" /> {formatTime(timeLeft)}
           </span>
           <button
@@ -314,7 +315,7 @@ export const PracticeRoomPage = () => {
               if (answeredCount < questions.length && !window.confirm(`You still have ${questions.length - answeredCount} unanswered question(s). Submit anyway?`)) return;
               finish();
             }}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700 disabled:opacity-60"
           >
             {submitting ? 'Submitting…' : 'Submit CBT'}
           </button>
@@ -322,14 +323,14 @@ export const PracticeRoomPage = () => {
       </div>
 
       {submitError && (
-        <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">{submitError}</p>
+        <p role="alert" className="mb-4 rounded border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">{submitError}</p>
       )}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
-        <section className="rounded-3xl border border-line bg-white p-5 sm:p-6">
+        <section className="rounded border border-line bg-white p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-emerald-900 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white">
+              <span className="rounded bg-brand-900 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white">
                 Question {index + 1} of {questions.length}
               </span>
               {current.topic && <Pill tone="slate">{current.topic}</Pill>}
@@ -338,7 +339,7 @@ export const PracticeRoomPage = () => {
               type="button"
               onClick={() => setFlagged((prev) => ({ ...prev, [current.id]: !prev[current.id] }))}
               aria-pressed={Boolean(flagged[current.id])}
-              className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[11px] font-extrabold transition ${
+              className={`inline-flex min-h-9 items-center gap-1.5 rounded border px-3 text-[11px] font-extrabold transition ${
                 flagged[current.id] ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-line text-muted hover:text-ink'
               }`}
             >
@@ -358,11 +359,11 @@ export const PracticeRoomPage = () => {
                   role="radio"
                   aria-checked={selected}
                   onClick={() => setAnswers((prev) => ({ ...prev, [current.id]: optionIndex }))}
-                  className={`flex min-h-12 items-start gap-3 rounded-2xl border px-4 py-3 text-left text-sm transition ${
-                    selected ? 'border-emerald-500 bg-emerald-50 font-bold text-emerald-950 ring-1 ring-emerald-500' : 'border-line bg-white text-ink hover:border-emerald-300 hover:bg-emerald-50/40'
+                  className={`flex min-h-12 items-start gap-3 rounded border px-4 py-3 text-left text-sm transition ${
+                    selected ? 'border-brand-500 bg-brand-50 font-bold text-brand-900 ring-1 ring-brand-500' : 'border-line bg-white text-ink hover:border-brand-300 hover:bg-brand-50/40'
                   }`}
                 >
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-extrabold ${selected ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-line bg-white text-muted'}`}>
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-extrabold ${selected ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-white text-muted'}`}>
                     {String.fromCharCode(65 + optionIndex)}
                   </span>
                   <span className="min-w-0 flex-1 leading-relaxed">{option}</span>
@@ -376,7 +377,7 @@ export const PracticeRoomPage = () => {
               type="button"
               disabled={index === 0}
               onClick={() => setIndex((value) => Math.max(0, value - 1))}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line px-4 text-xs font-bold text-ink hover:border-emerald-400 disabled:opacity-40"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded border border-line px-4 text-xs font-bold text-ink hover:border-brand-400 disabled:opacity-40"
             >
               <ArrowLeft size={14} aria-hidden="true" /> Previous
             </button>
@@ -385,7 +386,7 @@ export const PracticeRoomPage = () => {
               <button
                 type="button"
                 onClick={() => setIndex((value) => Math.min(questions.length - 1, value + 1))}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700"
               >
                 Next question <ArrowRight size={14} aria-hidden="true" />
               </button>
@@ -394,7 +395,7 @@ export const PracticeRoomPage = () => {
                 type="button"
                 onClick={finish}
                 disabled={submitting}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:opacity-60"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700 disabled:opacity-60"
               >
                 {submitting ? 'Submitting…' : 'Finish & submit'} <CheckCircle2 size={14} aria-hidden="true" />
               </button>
@@ -402,8 +403,8 @@ export const PracticeRoomPage = () => {
           </div>
         </section>
 
-        <aside className="rounded-3xl border border-line bg-white p-4 lg:sticky lg:top-32 lg:self-start">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Question palette</p>
+        <aside className="rounded border border-line bg-white p-4 lg:sticky lg:top-32 lg:self-start">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Question palette</p>
           <div className="mt-3 grid grid-cols-8 gap-1.5 lg:grid-cols-5">
             {questions.map((question, questionIndex) => {
               const isCurrent = questionIndex === index;
@@ -416,8 +417,8 @@ export const PracticeRoomPage = () => {
                   onClick={() => setIndex(questionIndex)}
                   aria-label={`Question ${questionIndex + 1}${isAnswered ? ', answered' : ''}${isFlagged ? ', flagged' : ''}`}
                   aria-current={isCurrent ? 'true' : undefined}
-                  className={`relative flex h-9 items-center justify-center rounded-lg text-[11px] font-extrabold transition ${
-                    isCurrent ? 'bg-emerald-900 text-white ring-2 ring-emerald-300' : isAnswered ? 'bg-emerald-100 text-emerald-800' : 'border border-line bg-white text-muted hover:border-emerald-300'
+                  className={`relative flex h-9 items-center justify-center rounded text-[11px] font-extrabold transition ${
+                    isCurrent ? 'bg-brand-900 text-white ring-2 ring-brand-300' : isAnswered ? 'bg-brand-100 text-brand-800' : 'border border-line bg-white text-muted hover:border-brand-300'
                   }`}
                 >
                   {questionIndex + 1}
@@ -427,8 +428,8 @@ export const PracticeRoomPage = () => {
             })}
           </div>
           <div className="mt-4 space-y-1.5 border-t border-line pt-3 text-[10px] font-semibold text-muted">
-            <p className="flex items-center gap-2"><span className="h-3 w-3 rounded bg-emerald-900" /> Current</p>
-            <p className="flex items-center gap-2"><span className="h-3 w-3 rounded bg-emerald-100 ring-1 ring-emerald-200" /> Answered</p>
+            <p className="flex items-center gap-2"><span className="h-3 w-3 rounded bg-brand-900" /> Current</p>
+            <p className="flex items-center gap-2"><span className="h-3 w-3 rounded bg-brand-100 ring-1 ring-brand-200" /> Answered</p>
             <p className="flex items-center gap-2"><span className="h-3 w-3 rounded border border-line bg-white" /> Not answered</p>
             <p className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Flagged for review</p>
           </div>
@@ -461,8 +462,8 @@ export const PracticeResultPage = () => {
 
   if (!stored) {
     return (
-      <EmptyState emoji="📊" title="No result to show yet" message="Take a practice CBT first, then your score and full corrections will appear here.">
-        <Link to={examId ? `/elearning/practice/${examId}` : '/elearning/practice'} className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+      <EmptyState icon="bar-chart" title="No result to show yet" message="Take a practice CBT first, then your score and full corrections will appear here.">
+        <Link to={examId ? `/elearning/practice/${examId}` : '/elearning/practice'} className="inline-flex min-h-10 items-center rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
           Start practice
         </Link>
       </EmptyState>
@@ -477,57 +478,57 @@ export const PracticeResultPage = () => {
 
   return (
     <div>
-      <Link to="/elearning/practice" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950">
+      <Link to="/elearning/practice" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-brand-800 hover:text-brand-900">
         <ArrowLeft size={14} aria-hidden="true" /> Practice centre
       </Link>
 
-      <section className="grid gap-5 rounded-3xl border border-line bg-white p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:items-center">
+      <section className="grid gap-5 rounded border border-line bg-white p-6 sm:p-8 lg:grid-cols-[auto_1fr] lg:items-center">
         <div className="flex justify-center">
           <Ring value={stored.percent} size={132} stroke={11} />
         </div>
         <div className="min-w-0">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-emerald-700">CBT result</p>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-700">CBT result</p>
           <h1 className="mt-1 font-display text-2xl font-extrabold text-ink sm:text-3xl">
-            {passed ? 'Great work! 🎉' : 'Keep practising — you’ve got this 💪'}
+            {passed ? 'Great work! ' : 'Keep practising — you’ve got this '}
           </h1>
           <p className="mt-1 text-sm text-muted">{stored.examTitle}</p>
           {stored.saved === false && (
-            <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
+            <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-900">
               You played as a guest — this attempt was not saved to an account.{' '}
               <Link to="/elearning/login" className="font-extrabold underline">Sign in as a student</Link> to save results and earn XP.
             </p>
           )}
           {typeof stored.xpEarned === 'number' && stored.xpEarned > 0 && stored.saved !== false && (
-            <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-lime-100 px-2.5 py-1 text-[10px] font-extrabold text-emerald-900">
+            <p className="mt-2 inline-flex items-center gap-1 rounded bg-brand-50 px-2.5 py-1 text-[10px] font-extrabold text-brand-900">
               +{stored.xpEarned} XP earned
             </p>
           )}
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <div className="rounded-2xl bg-emerald-50 px-3 py-2.5">
-              <p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">Score</p>
-              <p className="text-lg font-extrabold text-emerald-950">{stored.score}/{stored.total}</p>
+            <div className="rounded bg-brand-50 px-3 py-2.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">Score</p>
+              <p className="text-lg font-extrabold text-brand-900">{stored.score}/{stored.total}</p>
             </div>
-            <div className="rounded-2xl bg-rose-50 px-3 py-2.5">
+            <div className="rounded bg-rose-50 px-3 py-2.5">
               <p className="text-[10px] font-extrabold uppercase tracking-wide text-rose-700">Wrong</p>
               <p className="text-lg font-extrabold text-rose-950">{wrongCount}</p>
             </div>
-            <div className="rounded-2xl bg-amber-50 px-3 py-2.5">
+            <div className="rounded bg-amber-50 px-3 py-2.5">
               <p className="text-[10px] font-extrabold uppercase tracking-wide text-amber-700">Skipped</p>
               <p className="text-lg font-extrabold text-amber-950">{unanswered}</p>
             </div>
-            <div className="rounded-2xl bg-sky-50 px-3 py-2.5">
+            <div className="rounded bg-sky-50 px-3 py-2.5">
               <p className="text-[10px] font-extrabold uppercase tracking-wide text-sky-700">Time used</p>
               <p className="text-lg font-extrabold text-sky-950">{formatTime(stored.timeSpentSec)}</p>
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            <Link to={`/elearning/practice/${stored.examId}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700">
+            <Link to={`/elearning/practice/${stored.examId}`} className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700">
               <RefreshCw size={13} aria-hidden="true" /> Retake this CBT
             </Link>
-            <Link to="/elearning/practice" className="inline-flex min-h-10 items-center rounded-full border border-line px-4 text-xs font-bold text-ink hover:border-emerald-400">
+            <Link to="/elearning/practice" className="inline-flex min-h-10 items-center rounded border border-line px-4 text-xs font-bold text-ink hover:border-brand-400">
               More practice sets
             </Link>
-            <Link to="/elearning/ai" className="inline-flex min-h-10 items-center rounded-full border border-emerald-300 bg-emerald-50 px-4 text-xs font-extrabold text-emerald-800">
+            <Link to="/elearning/ai" className="inline-flex min-h-10 items-center rounded border border-brand-300 bg-brand-50 px-4 text-xs font-extrabold text-brand-800">
               Ask AI to explain mistakes
             </Link>
           </div>
@@ -537,7 +538,7 @@ export const PracticeResultPage = () => {
       <section className="mt-8">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-emerald-700">Corrections</p>
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-700">Corrections</p>
             <h2 className="mt-1 font-display text-xl font-extrabold text-ink">Review every question</h2>
           </div>
           <div className="flex gap-1.5">
@@ -546,8 +547,8 @@ export const PracticeResultPage = () => {
                 key={mode}
                 type="button"
                 onClick={() => setReviewMode(mode)}
-                className={`min-h-9 rounded-full px-3.5 text-xs font-extrabold ${
-                  reviewMode === mode ? 'bg-emerald-900 text-white' : 'border border-line bg-white text-muted hover:text-emerald-800'
+                className={`min-h-9 rounded px-3.5 text-xs font-extrabold ${
+                  reviewMode === mode ? 'bg-brand-900 text-white' : 'border border-line bg-white text-muted hover:text-brand-800'
                 }`}
               >
                 {mode === 'all' ? `All (${questions.length})` : `Wrong only (${wrongCount})`}
@@ -557,7 +558,7 @@ export const PracticeResultPage = () => {
         </div>
 
         {visibleQuestions.length === 0 ? (
-          <EmptyState emoji="✅" title="No wrong answers — perfect score!" message="Switch to “All” to review your correct answers." />
+          <EmptyState icon="check-circle" title="No wrong answers — perfect score!" message="Switch to “All” to review your correct answers." />
         ) : (
           <ol className="space-y-3">
             {visibleQuestions.map((question) => {
@@ -565,13 +566,14 @@ export const PracticeResultPage = () => {
               const chosen = stored.answers[question.id];
               const correct = chosen === question.answer;
               return (
-                <li key={question.id} className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+                <li key={question.id} className="rounded border border-line bg-white p-4 sm:p-5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full bg-emerald-900 px-2.5 py-0.5 text-[10px] font-extrabold text-white">Q{questionNumber}</span>
-                    <span className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
-                      {question.subjectEmoji ?? '📘'} {question.subjectName ?? question.subjectSlug} · {question.topic}
+                    <span className="rounded bg-brand-900 px-2.5 py-0.5 text-[10px] font-extrabold text-white">Q{questionNumber}</span>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">
+                      <ElearnIcon name={subjectIconKey(question.subjectSlug, question.subjectIcon)} size={13} />{' '}
+                      {question.subjectName ?? question.subjectSlug} · {question.topic}
                     </span>
-                    <span className={`ml-auto inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${correct ? 'bg-emerald-50 text-emerald-800' : chosen === undefined ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-800'}`}>
+                    <span className={`ml-auto inline-flex items-center gap-1 rounded px-2.5 py-0.5 text-[10px] font-extrabold ${correct ? 'bg-brand-50 text-brand-800' : chosen === undefined ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-800'}`}>
                       {correct ? (<><CheckCircle2 size={12} aria-hidden="true" /> Correct</>) : chosen === undefined ? (<><AlertTriangle size={12} aria-hidden="true" /> Not answered</>) : (<><XCircle size={12} aria-hidden="true" /> Wrong</>)}
                     </span>
                   </div>
@@ -583,20 +585,20 @@ export const PracticeResultPage = () => {
                       return (
                         <li
                           key={option}
-                          className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs ${
-                            isCorrect ? 'border-emerald-300 bg-emerald-50 font-bold text-emerald-950' : isChosen ? 'border-rose-300 bg-rose-50 text-rose-900' : 'border-line bg-white text-ink'
+                          className={`flex items-start gap-2 rounded border px-3 py-2 text-xs ${
+                            isCorrect ? 'border-brand-300 bg-brand-50 font-bold text-brand-900' : isChosen ? 'border-rose-300 bg-rose-50 text-rose-900' : 'border-line bg-white text-ink'
                           }`}
                         >
                           <span className="font-extrabold">{String.fromCharCode(65 + optionIndex)}.</span>
                           <span className="min-w-0 flex-1">{option}</span>
-                          {isCorrect && <CheckCircle2 size={14} className="shrink-0 text-emerald-600" aria-hidden="true" />}
+                          {isCorrect && <CheckCircle2 size={14} className="shrink-0 text-brand-600" aria-hidden="true" />}
                           {isChosen && !isCorrect && <XCircle size={14} className="shrink-0 text-rose-600" aria-hidden="true" />}
                         </li>
                       );
                     })}
                   </ul>
                   {question.explanation && (
-                    <p className="mt-2.5 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2 text-xs leading-relaxed text-emerald-950">
+                    <p className="mt-2.5 rounded border border-brand-100 bg-brand-50/70 px-3 py-2 text-xs leading-relaxed text-brand-900">
                       <span className="font-extrabold">Explanation: </span>{question.explanation}
                     </p>
                   )}

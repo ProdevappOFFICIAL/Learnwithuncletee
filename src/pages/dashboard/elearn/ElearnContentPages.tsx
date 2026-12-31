@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { elearnApi } from '@/lib/elearnApi';
+import { ElearnIcon, contentIconKey, subjectIconKey } from '@/elearning/icons';
 import {
   btnGhost,
   btnPrimary,
@@ -8,6 +9,7 @@ import {
   ErrorBanner,
   Field,
   FilterTabs,
+  IconSelect,
   inputCls,
   LoadingBlock,
   PageHeader,
@@ -69,7 +71,7 @@ const useDeleteHandler = (pathBase: string, reload: () => void, setError: (v: st
 const emptySubject = {
   name: '',
   slug: '',
-  emoji: '📘',
+  icon: 'book-open',
   gradient: DEFAULT_GRADIENT,
   description: '',
   order: 0,
@@ -104,7 +106,7 @@ export const ElearnSubjectsPage = () => {
     setForm({
       name: subject.name ?? '',
       slug: subject.slug ?? '',
-      emoji: subject.emoji ?? '📘',
+      icon: subjectIconKey(subject.slug, subject.icon),
       gradient: subject.gradient ?? DEFAULT_GRADIENT,
       description: subject.description ?? '',
       order: Number(subject.order) || 0,
@@ -160,8 +162,8 @@ export const ElearnSubjectsPage = () => {
           {filtered.map((subject) => (
             <article key={subject.id} className="flex flex-col rounded border border-line bg-white p-4">
               <div className="flex items-start gap-3">
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded bg-gradient-to-br text-xl ${subject.gradient}`} aria-hidden="true">
-                  {subject.emoji}
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-700">
+                  <ElearnIcon name={subjectIconKey(subject.slug, subject.icon)} size={22} />
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
@@ -191,7 +193,7 @@ export const ElearnSubjectsPage = () => {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? 'Edit subject' : 'Add subject'}
-        description="The emoji and gradient are used on cards across the public Elearning site."
+        description="The icon and gradient are used on cards across the public Elearning site."
         footer={
           <>
             <button type="button" onClick={() => setOpen(false)} className={btnGhost}>Cancel</button>
@@ -206,7 +208,7 @@ export const ElearnSubjectsPage = () => {
             <Field label="Slug (optional)"><input value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} className={inputCls} placeholder="mathematics" /></Field>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <Field label="Emoji"><input value={form.emoji} onChange={(e) => setForm({ ...form, emoji: e.target.value })} className={inputCls} /></Field>
+            <Field label="Icon"><IconSelect value={form.icon} onChange={(icon) => setForm({ ...form, icon })} /></Field>
             <Field label="Order"><input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: Number(e.target.value) })} className={inputCls} /></Field>
             <Field label="Status">
               <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className={inputCls}>
@@ -355,7 +357,10 @@ export const ElearnLessonsPage = () => {
             <article key={lesson.id} className="flex flex-col rounded border border-line bg-white p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">{lesson.subjectEmoji} {lesson.subjectName}</p>
+                  <p className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-700">
+                    <ElearnIcon name={subjectIconKey(lesson.subjectSlug, lesson.subjectIcon)} size={13} />
+                    {lesson.subjectName}
+                  </p>
                   <h3 className="mt-1 text-sm font-extrabold leading-snug text-ink">{lesson.title}</h3>
                 </div>
                 <StatusPill status={lesson.status} />
@@ -437,7 +442,7 @@ const emptyVideo = {
   description: '',
   durationMins: 10,
   videoUrl: '',
-  emoji: '🎬',
+  icon: 'video',
   gradient: DEFAULT_GRADIENT,
   order: 0,
   status: 'DRAFT',
@@ -482,7 +487,7 @@ export const ElearnVideosPage = () => {
         description: detail.description ?? '',
         durationMins: Number(detail.durationMins) || 10,
         videoUrl: detail.videoUrl ?? '',
-        emoji: detail.emoji ?? '🎬',
+        icon: contentIconKey(detail.icon, 'video'),
         gradient: detail.gradient ?? DEFAULT_GRADIENT,
         order: Number(detail.order) || 0,
         status: detail.status ?? 'DRAFT',
@@ -537,7 +542,9 @@ export const ElearnVideosPage = () => {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((video) => (
             <article key={video.id} className="flex flex-col overflow-hidden rounded border border-line bg-white">
-              <div className={`flex h-28 items-center justify-center bg-gradient-to-br text-4xl ${video.gradient}`} aria-hidden="true">{video.emoji}</div>
+              <div className={`flex h-28 items-center justify-center bg-gradient-to-br ${video.gradient}`}>
+                <ElearnIcon name={contentIconKey(video.icon, 'video')} size={34} strokeWidth={1.6} className="text-white" />
+              </div>
               <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">{video.subjectName}</p>
@@ -587,8 +594,8 @@ export const ElearnVideosPage = () => {
           </div>
           <Field label="Classes"><ClassChecks classes={classes} value={form.classSlugs} onChange={(classSlugs) => setForm({ ...form, classSlugs })} /></Field>
           <Field label="Description"><textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} rows={2} className={textareaCls} /></Field>
-          <div className="grid grid-cols-[80px_1fr] gap-3">
-            <Field label="Emoji"><input value={form.emoji} onChange={(e) => setForm({ ...form, emoji: e.target.value })} className={inputCls} /></Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Icon"><IconSelect value={form.icon} onChange={(icon) => setForm({ ...form, icon })} /></Field>
             <Field label="Video URL (optional)"><input value={form.videoUrl} onChange={(e) => setForm({ ...form, videoUrl: e.target.value })} className={inputCls} placeholder="https://…" /></Field>
           </div>
           <Field label="Gradient classes"><input value={form.gradient} onChange={(e) => setForm({ ...form, gradient: e.target.value })} className={inputCls} /></Field>
@@ -611,7 +618,7 @@ const emptyArticle = {
   slug: '',
   excerpt: '',
   category: 'Study Skills',
-  emoji: '📚',
+  icon: 'newspaper',
   gradient: 'from-brand-600 to-teal-800',
   readMins: 3,
   status: 'DRAFT',
@@ -651,7 +658,7 @@ export const ElearnNewsPage = () => {
         slug: detail.slug ?? '',
         excerpt: detail.excerpt ?? '',
         category: detail.category ?? 'Study Skills',
-        emoji: detail.emoji ?? '📚',
+        icon: contentIconKey(detail.icon, 'newspaper'),
         gradient: detail.gradient ?? 'from-brand-600 to-teal-800',
         readMins: Number(detail.readMins) || 3,
         status: detail.status ?? 'DRAFT',
@@ -700,7 +707,9 @@ export const ElearnNewsPage = () => {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((article) => (
             <article key={article.id} className="flex flex-col overflow-hidden rounded border border-line bg-white">
-              <div className={`flex h-20 items-center justify-center bg-gradient-to-br text-3xl ${article.gradient}`} aria-hidden="true">{article.emoji}</div>
+              <div className={`flex h-20 items-center justify-center bg-gradient-to-br ${article.gradient}`}>
+                <ElearnIcon name={contentIconKey(article.icon, 'newspaper')} size={28} strokeWidth={1.6} className="text-white" />
+              </div>
               <div className="flex flex-1 flex-col p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">{article.category}</p>
@@ -740,7 +749,7 @@ export const ElearnNewsPage = () => {
           <Field label="Body" hint="Separate paragraphs with a blank line."><textarea value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} rows={10} className={textareaCls} required /></Field>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <Field label="Category"><input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className={inputCls} /></Field>
-            <Field label="Emoji"><input value={form.emoji} onChange={(e) => setForm({ ...form, emoji: e.target.value })} className={inputCls} /></Field>
+            <Field label="Icon"><IconSelect value={form.icon} onChange={(icon) => setForm({ ...form, icon })} /></Field>
             <Field label="Read mins"><input type="number" min={1} value={form.readMins} onChange={(e) => setForm({ ...form, readMins: Number(e.target.value) })} className={inputCls} /></Field>
             <Field label="Status">
               <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} className={inputCls}>

@@ -82,10 +82,10 @@ export const SearchPage = () => {
             placeholder="What do you want to learn today?"
             aria-label="Search Elearning"
             autoFocus
-            className="min-h-12 w-full rounded-full border border-line bg-white pl-11 pr-4 text-base outline-none focus:border-emerald-500"
+            className="min-h-12 w-full rounded border border-line bg-white pl-11 pr-4 text-base outline-none focus:border-brand-500"
           />
         </label>
-        <button type="submit" className="inline-flex min-h-12 items-center justify-center rounded-full bg-emerald-900 px-6 text-sm font-extrabold text-white hover:bg-emerald-700">
+        <button type="submit" className="inline-flex min-h-12 items-center justify-center rounded bg-brand-900 px-6 text-sm font-extrabold text-white hover:bg-brand-700">
           Search
         </button>
       </form>
@@ -97,10 +97,10 @@ export const SearchPage = () => {
             key={suggestion}
             type="button"
             onClick={() => runSuggestion(suggestion)}
-            className={`min-h-8 rounded-full px-3 text-[11px] font-extrabold transition ${
+            className={`min-h-8 rounded px-3 text-[11px] font-extrabold transition ${
               qParam.toLowerCase() === suggestion.toLowerCase()
-                ? 'bg-emerald-100 text-emerald-900'
-                : 'border border-line bg-white text-muted hover:border-emerald-300 hover:text-emerald-800'
+                ? 'bg-brand-100 text-brand-900'
+                : 'border border-line bg-white text-muted hover:border-brand-300 hover:text-brand-800'
             }`}
           >
             {suggestion}
@@ -120,19 +120,19 @@ export const SearchPage = () => {
           </section>
 
           <section className="grid gap-3 sm:grid-cols-3">
-            <Link to="/elearning/practice" className="group rounded-2xl border border-line bg-white p-4 transition hover:border-emerald-300">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Practice</p>
-              <p className="mt-1 text-sm font-extrabold text-ink group-hover:text-emerald-800">Timed CBT drills</p>
+            <Link to="/elearning/practice" className="group rounded border border-line bg-white p-4 transition hover:border-brand-300">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Practice</p>
+              <p className="mt-1 text-sm font-extrabold text-ink group-hover:text-brand-800">Timed CBT drills</p>
               <p className="mt-1 text-xs text-muted">JAMB, WAEC, NECO & BECE style questions.</p>
             </Link>
-            <Link to="/elearning/past-questions" className="group rounded-2xl border border-line bg-white p-4 transition hover:border-emerald-300">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Past questions</p>
-              <p className="mt-1 text-sm font-extrabold text-ink group-hover:text-emerald-800">Real exam questions</p>
+            <Link to="/elearning/past-questions" className="group rounded border border-line bg-white p-4 transition hover:border-brand-300">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Past questions</p>
+              <p className="mt-1 text-sm font-extrabold text-ink group-hover:text-brand-800">Real exam questions</p>
               <p className="mt-1 text-xs text-muted">With worked answers and explanations.</p>
             </Link>
-            <Link to="/elearning/questions" className="group rounded-2xl border border-line bg-white p-4 transition hover:border-emerald-300">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Ask & Answer</p>
-              <p className="mt-1 text-sm font-extrabold text-ink group-hover:text-emerald-800">Questions from pupils</p>
+            <Link to="/elearning/questions" className="group rounded border border-line bg-white p-4 transition hover:border-brand-300">
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Ask & Answer</p>
+              <p className="mt-1 text-sm font-extrabold text-ink group-hover:text-brand-800">Questions from pupils</p>
               <p className="mt-1 text-xs text-muted">Answered by teachers and the AI Study Buddy.</p>
             </Link>
           </section>
@@ -140,25 +140,25 @@ export const SearchPage = () => {
       ) : isPending && isFetching ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="h-24 animate-pulse rounded-2xl border border-line bg-white" />
+            <div key={index} className="h-24 animate-pulse rounded border border-line bg-white" />
           ))}
         </div>
       ) : isError ? (
-        <EmptyState emoji="📡" title="Search is unavailable right now" message="We couldn’t reach the Elearn service. Check your connection and try again.">
-          <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+        <EmptyState icon="wifi-off" title="Search is unavailable right now" message="We couldn’t reach the Elearn service. Check your connection and try again.">
+          <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
             <RefreshCw size={13} aria-hidden="true" /> Try again
           </button>
         </EmptyState>
       ) : total === 0 ? (
         <EmptyState
-          emoji="🔍"
+          icon="search"
           title={`No results for “${qParam}”`}
           message="Check your spelling or try a simpler keyword. You can also ask the AI Study Buddy or post your question to the community."
         >
-          <Link to={`/elearning/ai?q=${encodeURIComponent(qParam)}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+          <Link to={`/elearning/ai?q=${encodeURIComponent(qParam)}`} className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
             <Bot size={14} aria-hidden="true" /> Ask AI Study Buddy
           </Link>
-          <Link to="/elearning/questions/ask" className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 text-xs font-extrabold text-emerald-800">
+          <Link to="/elearning/questions/ask" className="inline-flex min-h-10 items-center rounded border border-line bg-white px-4 text-xs font-extrabold text-brand-800">
             Ask the community
           </Link>
         </EmptyState>
@@ -239,12 +239,12 @@ export const SearchPage = () => {
             </section>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-emerald-200 bg-emerald-50/70 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded border border-brand-200 bg-brand-50/70 p-5">
             <div>
               <p className="text-sm font-extrabold text-ink">Didn’t find what you need?</p>
               <p className="mt-0.5 text-xs text-muted">Ask the AI Study Buddy for a tailored explanation.</p>
             </div>
-            <Link to={`/elearning/ai?q=${encodeURIComponent(qParam)}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700">
+            <Link to={`/elearning/ai?q=${encodeURIComponent(qParam)}`} className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700">
               <Bot size={14} aria-hidden="true" /> Ask AI about “{qParam.slice(0, 24)}{qParam.length > 24 ? '…' : ''}” <ArrowRight size={13} aria-hidden="true" />
             </Link>
           </div>

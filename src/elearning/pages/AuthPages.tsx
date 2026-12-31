@@ -7,7 +7,7 @@ import type { ElearnBootstrap } from '../types';
 import { btnPrimary } from '@/components/elearn-admin/ElearnAdminUI';
 
 const fieldCls =
-  'mt-1.5 min-h-12 w-full rounded-2xl border border-line bg-[#f7faf8] px-4 text-sm text-ink outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-2 focus:ring-[#d9fdd3]';
+  'mt-1.5 min-h-12 w-full rounded border border-line bg-white px-4 text-sm text-ink outline-none transition focus:border-brand-500 focus:bg-white focus:ring-2 focus:ring-brand-100';
 
 const AuthShell = ({
   icon,
@@ -23,7 +23,7 @@ const AuthShell = ({
   children: React.ReactNode;
 }) => (
   <div className="mx-auto grid max-w-4xl gap-6 lg:grid-cols-[.9fr_1.1fr] lg:items-center">
-    <div className="relative overflow-hidden rounded-3xl bg-emerald-950 p-6 text-white sm:p-8">
+    <div className="relative overflow-hidden rounded bg-brand-900 p-6 text-white sm:p-8">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-70"
@@ -33,20 +33,20 @@ const AuthShell = ({
         }}
       />
       <div className="relative">
-        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-lime-300 text-emerald-950">
+        <span className="flex h-12 w-12 items-center justify-center rounded bg-lime-accent text-brand-900">
           {icon}
         </span>
-        <p className="mt-4 text-[10px] font-extrabold uppercase tracking-[0.2em] text-lime-200">{eyebrow}</p>
+        <p className="mt-4 text-[10px] font-extrabold uppercase tracking-[0.2em] text-lime-accent">{eyebrow}</p>
         <h1 className="mt-1.5 font-display text-2xl font-extrabold leading-tight sm:text-3xl">{title}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-emerald-50/80">{subtitle}</p>
-        <ul className="mt-5 space-y-2 text-xs font-semibold text-emerald-50/75">
+        <p className="mt-2 text-sm leading-relaxed text-brand-50/80">{subtitle}</p>
+        <ul className="mt-5 space-y-2 text-xs font-semibold text-brand-50/75">
           <li>• Separate Elearn student account — not your school portal login.</li>
           <li>• Sync lesson progress, bookmarks and CBT results across devices.</li>
           <li>• Climb the leaderboard and ask teachers in Ask &amp; Answer.</li>
         </ul>
       </div>
     </div>
-    <div className="rounded-3xl border border-line bg-white p-5 sm:p-7">{children}</div>
+    <div className="rounded border border-line bg-white p-5 sm:p-7">{children}</div>
   </div>
 );
 
@@ -87,7 +87,7 @@ export const ElearnLoginPage = () => {
       subtitle="Sign in with your Elearn student account to continue where you left off."
     >
       {error && (
-        <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+        <p role="alert" className="mb-4 rounded border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
           {error}
         </p>
       )}
@@ -100,18 +100,18 @@ export const ElearnLoginPage = () => {
           Password
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" placeholder="Your password" className={fieldCls} required />
         </label>
-        <button type="submit" disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-emerald-900 px-5 text-sm font-extrabold text-white transition hover:bg-emerald-700 disabled:opacity-60">
+        <button type="submit" disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded bg-brand-900 px-5 text-sm font-extrabold text-white transition hover:bg-brand-700 disabled:opacity-60">
           {busy ? 'Signing in…' : 'Sign in'} <ArrowRight size={15} aria-hidden="true" />
         </button>
       </form>
       <p className="mt-5 text-center text-xs text-muted">
         New to Elearning?{' '}
-        <Link to="/elearning/register" className="font-extrabold text-emerald-800 hover:underline">
+        <Link to="/elearning/register" className="font-extrabold text-brand-800 hover:underline">
           Create a student account
         </Link>
       </p>
       <p className="mt-2 text-center text-[10px] text-muted">
-        Staff? Use the <Link to="/dashboard/elearn/login" className="font-bold text-emerald-700 hover:underline">Elearn staff sign in</Link>.
+        Staff? Use the <Link to="/dashboard/elearn/login" className="font-bold text-brand-700 hover:underline">Elearn staff sign in</Link>.
       </p>
     </AuthShell>
   );
@@ -169,7 +169,7 @@ export const ElearnRegisterPage = () => {
         title="Almost there!"
         subtitle={pendingMessage}
       >
-        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
+        <p className="rounded border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
           An administrator needs to approve your account before you can sign in. Once approved,
           use the student sign-in page with your email and password.
         </p>
@@ -188,7 +188,7 @@ export const ElearnRegisterPage = () => {
       subtitle="Create your Elearn student account. It is completely separate from your school portal login."
     >
       {error && (
-        <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
+        <p role="alert" className="mb-4 rounded border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
           {error}
         </p>
       )}
@@ -222,13 +222,13 @@ export const ElearnRegisterPage = () => {
             <input type="password" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} autoComplete="new-password" placeholder="Repeat password" className={fieldCls} required minLength={8} />
           </label>
         </div>
-        <button type="submit" disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-emerald-900 px-5 text-sm font-extrabold text-white transition hover:bg-emerald-700 disabled:opacity-60">
+        <button type="submit" disabled={busy} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded bg-brand-900 px-5 text-sm font-extrabold text-white transition hover:bg-brand-700 disabled:opacity-60">
           {busy ? 'Creating account…' : 'Create student account'} <ArrowRight size={15} aria-hidden="true" />
         </button>
       </form>
       <p className="mt-5 text-center text-xs text-muted">
         Already have an account?{' '}
-        <Link to="/elearning/login" className="font-extrabold text-emerald-800 hover:underline">
+        <Link to="/elearning/login" className="font-extrabold text-brand-800 hover:underline">
           Sign in
         </Link>
       </p>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AlertCircle, Search, X } from 'lucide-react';
 import { elearnApi } from '@/lib/elearnApi';
+import { ELEARN_ICON_OPTIONS, ElearnIcon } from '@/elearning/icons';
 
 /**
  * Elearn admin primitives styled with the same design language as the school
@@ -157,6 +158,30 @@ export const Field = ({
     {children}
     {hint && <span className="mt-1 block text-[11px] font-normal text-muted">{hint}</span>}
   </label>
+);
+
+/** Real icon picker (Lucide keys) used by admin content forms instead of emojis. */
+export const IconSelect = ({
+  value,
+  onChange,
+  className = '',
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  className?: string;
+}) => (
+  <div className={`flex items-center gap-2 ${className}`}>
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-line bg-brand-50 text-brand-700">
+      <ElearnIcon name={value} size={18} />
+    </span>
+    <select value={value} onChange={(event) => onChange(event.target.value)} className={inputCls}>
+      {ELEARN_ICON_OPTIONS.map((option) => (
+        <option key={option.key} value={option.key}>
+          {option.label}
+        </option>
+      ))}
+    </select>
+  </div>
 );
 
 export const StatusPill = ({ status }: { status?: string | null }) => {

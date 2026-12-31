@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
+  ArrowUpRight,
   Bot,
   BrainCircuit,
   CircleHelp,
@@ -108,7 +109,7 @@ export const AiBuddyPage = () => {
     } catch {
       reply = {
         text: 'Sorry — I could not reach the Elearn library just now. Please try again in a moment.',
-        links: [{ label: '📘 Study notes', to: '/elearning/study' }],
+        links: [{ label: ' Study notes', to: '/elearning/study' }],
         nextQuiz: quiz,
       };
     }
@@ -186,7 +187,7 @@ export const AiBuddyPage = () => {
           type="button"
           onClick={clearChat}
           disabled={messages.length === 0 && !typing}
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-xs font-extrabold text-emerald-800 hover:border-emerald-400 disabled:opacity-40"
+          className="inline-flex min-h-10 items-center gap-1.5 rounded border border-line bg-white px-4 text-xs font-extrabold text-brand-800 hover:border-brand-400 disabled:opacity-40"
         >
           <RotateCcw size={14} aria-hidden="true" /> New chat
         </button>
@@ -194,35 +195,33 @@ export const AiBuddyPage = () => {
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_290px]">
         {/* Chat panel */}
-        <section className="flex min-h-[62vh] flex-col overflow-hidden rounded-3xl border border-line bg-white lg:h-[72vh]">
-          <header className="flex items-center gap-3 border-b border-line bg-emerald-950 px-4 py-3 text-white sm:px-5">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime-300 text-emerald-950">
+        <section className="flex min-h-[62vh] flex-col overflow-hidden rounded border border-line bg-white lg:h-[72vh]">
+          <header className="flex items-center gap-3 border-b border-line bg-brand-900 px-4 py-3 text-white sm:px-5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-lime-accent text-brand-900">
               <Bot size={19} aria-hidden="true" />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-extrabold leading-tight">Learnwithuncletee AI Study Buddy</p>
-              <p className="mt-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-emerald-100/75">
-                <span className="inline-block h-1.5 w-1.5 rounded-full bg-lime-300" />
+              <p className="mt-0.5 flex items-center gap-1.5 text-[10px] font-semibold text-brand-100/75">
+                <span className="inline-block h-1.5 w-1.5 rounded-full bg-lime-accent" />
                 Online · preview mode
               </p>
             </div>
-            <span className="hidden rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-emerald-50 sm:inline">
+            <span className="hidden rounded border border-white/15 bg-white/10 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wide text-brand-50 sm:inline">
               Sample AI
             </span>
           </header>
 
           <div
             ref={scrollRef}
-            className="flex-1 space-y-4 overflow-y-auto bg-[#fbfdfc] px-4 py-5 sm:px-5"
+            className="flex-1 space-y-4 overflow-y-auto bg-cream px-4 py-5 sm:px-5"
             aria-live="polite"
             aria-label="Chat conversation"
           >
             {messages.length === 0 && !typing && (
-              <div className="rounded-2xl border border-dashed border-emerald-200 bg-white p-4">
+              <div className="rounded border border-dashed border-brand-200 bg-white p-4">
                 <p className="flex items-center gap-2 text-sm font-extrabold text-ink">
-                  <span className="text-lg" aria-hidden="true">
-                    👋
-                  </span>{' '}
+                  <Bot size={18} className="text-brand-700" aria-hidden="true" />
                   Hi! I’m your AI Study Buddy.
                 </p>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted">
@@ -235,9 +234,9 @@ export const AiBuddyPage = () => {
                     return (
                       <div
                         key={item.title}
-                        className="flex items-center gap-2.5 rounded-xl border border-line bg-[#f7faf8] px-3 py-2"
+                        className="flex items-center gap-2.5 rounded border border-line bg-white px-3 py-2"
                       >
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-100 text-emerald-800">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-brand-100 text-brand-800">
                           <Icon size={14} aria-hidden="true" />
                         </span>
                         <span className="min-w-0">
@@ -257,21 +256,21 @@ export const AiBuddyPage = () => {
               message.role === 'user' ? (
                 <div key={message.id} className="flex justify-end gap-2">
                   <div className="max-w-[86%]">
-                    <div className="whitespace-pre-line rounded-2xl rounded-br-md bg-emerald-900 px-4 py-2.5 text-sm leading-relaxed text-white">
+                    <div className="whitespace-pre-line rounded rounded-br-md bg-brand-900 px-4 py-2.5 text-sm leading-relaxed text-white">
                       {message.text}
                     </div>
                   </div>
-                  <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-800">
+                  <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-800">
                     <UserRound size={14} aria-hidden="true" />
                   </span>
                 </div>
               ) : (
                 <div key={message.id} className="flex items-start gap-2">
-                  <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-900 text-lime-300">
+                  <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-900 text-lime-accent">
                     <Bot size={14} aria-hidden="true" />
                   </span>
                   <div className="max-w-[90%]">
-                    <div className="whitespace-pre-line rounded-2xl rounded-bl-md border border-line bg-white px-4 py-3 text-sm leading-relaxed text-ink/90">
+                    <div className="whitespace-pre-line rounded rounded-bl-md border border-line bg-white px-4 py-3 text-sm leading-relaxed text-ink/90">
                       {message.text}
                     </div>
                     {message.links && message.links.length > 0 && (
@@ -280,9 +279,9 @@ export const AiBuddyPage = () => {
                           <Link
                             key={link.to}
                             to={link.to}
-                            className="inline-flex min-h-9 items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-[11px] font-extrabold text-emerald-800 transition hover:border-emerald-400 hover:bg-emerald-100"
+                            className="inline-flex min-h-9 items-center gap-1.5 rounded border border-brand-200 bg-brand-50 px-3 py-1 text-[11px] font-extrabold text-brand-800 transition hover:border-brand-400 hover:bg-brand-100"
                           >
-                            {link.label}
+                            <ArrowUpRight size={12} aria-hidden="true" /> {link.label}
                           </Link>
                         ))}
                       </div>
@@ -294,13 +293,13 @@ export const AiBuddyPage = () => {
 
             {typing && (
               <div className="flex items-start gap-2" aria-label="AI Study Buddy is typing">
-                <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-900 text-lime-300">
+                <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-900 text-lime-accent">
                   <Bot size={14} aria-hidden="true" />
                 </span>
-                <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-white px-4 py-3">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.3s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.15s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-emerald-500" />
+                <div className="flex items-center gap-1 rounded rounded-bl-md border border-line bg-white px-4 py-3">
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.3s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500 [animation-delay:-0.15s]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500" />
                 </div>
               </div>
             )}
@@ -314,7 +313,7 @@ export const AiBuddyPage = () => {
                   type="button"
                   disabled={typing}
                   onClick={() => sendMessage(suggestion)}
-                  className="min-h-9 shrink-0 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 text-[11px] font-extrabold text-emerald-800 transition hover:border-emerald-400 hover:bg-emerald-50 disabled:opacity-50"
+                  className="min-h-9 shrink-0 rounded border border-brand-200 bg-brand-50/70 px-3 text-[11px] font-extrabold text-brand-800 transition hover:border-brand-400 hover:bg-brand-50 disabled:opacity-50"
                 >
                   {suggestion}
                 </button>
@@ -330,14 +329,14 @@ export const AiBuddyPage = () => {
                   rows={1}
                   maxLength={600}
                   placeholder="Ask about any topic… (Enter to send)"
-                  className="max-h-32 min-h-11 w-full resize-none rounded-2xl border border-line bg-[#f7faf8] px-3.5 py-2.5 text-base outline-none focus:border-emerald-500 sm:text-sm"
+                  className="max-h-32 min-h-11 w-full resize-none rounded border border-line bg-white px-3.5 py-2.5 text-base outline-none focus:border-brand-500 sm:text-sm"
                 />
               </label>
               <button
                 type="submit"
                 disabled={typing || !input.trim()}
                 aria-label="Send message"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-900 text-white transition hover:bg-emerald-700 disabled:opacity-40"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-900 text-white transition hover:bg-brand-700 disabled:opacity-40"
               >
                 <Send size={16} aria-hidden="true" />
               </button>
@@ -350,11 +349,11 @@ export const AiBuddyPage = () => {
 
         {/* Sidebar */}
         <aside className="space-y-4">
-          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-            <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-800">
+          <div className="rounded border border-brand-200 bg-brand-50/70 p-4">
+            <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-800">
               <MessageSquareText size={12} aria-hidden="true" /> How to ask good questions
             </p>
-            <ul className="mt-2 space-y-2 text-xs leading-relaxed text-emerald-950">
+            <ul className="mt-2 space-y-2 text-xs leading-relaxed text-brand-900">
               <li>• Name the subject and topic: “Explain linear equations”.</li>
               <li>• Ask for a quiz: “Quiz me on Biology”.</li>
               <li>• Request a plan: “JAMB study plan for 6 weeks”.</li>
@@ -362,8 +361,8 @@ export const AiBuddyPage = () => {
             </ul>
           </div>
 
-          <div className="rounded-2xl border border-line bg-white p-4">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">
+          <div className="rounded border border-line bg-white p-4">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">
               Prefer a human?
             </p>
             <p className="mt-1.5 text-sm font-extrabold text-ink">Ask a teacher or classmate</p>
@@ -372,27 +371,27 @@ export const AiBuddyPage = () => {
             </p>
             <Link
               to="/elearning/questions/ask"
-              className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-full bg-emerald-900 px-3.5 text-[11px] font-extrabold text-white hover:bg-emerald-700"
+              className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded bg-brand-900 px-3.5 text-[11px] font-extrabold text-white hover:bg-brand-700"
             >
               <CircleHelp size={13} aria-hidden="true" /> Ask the community
             </Link>
           </div>
 
-          <div className="rounded-2xl border border-line bg-white p-4">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">
+          <div className="rounded border border-line bg-white p-4">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">
               While you wait
             </p>
             <div className="mt-2 space-y-1.5">
               {[
-                { label: '📘 Study notes library', to: '/elearning/study' },
-                { label: '🎬 Video lessons', to: '/elearning/videos' },
-                { label: '🧪 CBT practice centre', to: '/elearning/practice' },
-                { label: '📜 Past questions', to: '/elearning/past-questions' },
+                { label: ' Study notes library', to: '/elearning/study' },
+                { label: ' Video lessons', to: '/elearning/videos' },
+                { label: ' CBT practice centre', to: '/elearning/practice' },
+                { label: ' Past questions', to: '/elearning/past-questions' },
               ].map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className="flex min-h-9 items-center rounded-xl px-2.5 text-xs font-bold text-ink transition hover:bg-emerald-50 hover:text-emerald-800"
+                  className="flex min-h-9 items-center rounded px-2.5 text-xs font-bold text-ink transition hover:bg-brand-50 hover:text-brand-800"
                 >
                   {item.label}
                 </Link>

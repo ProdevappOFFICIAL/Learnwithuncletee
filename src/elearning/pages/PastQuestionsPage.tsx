@@ -61,12 +61,12 @@ export const PastQuestionsPage = () => {
         title="Real exam questions, clear explanations"
         description="Browse WAEC, NECO, JAMB and BECE past questions by subject and year. Reveal the answer only after you have tried it yourself."
       >
-        <Link to="/elearning/practice" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700">
+        <Link to="/elearning/practice" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700">
           Try timed CBT practice <ArrowRight size={14} aria-hidden="true" />
         </Link>
       </PageIntro>
 
-      <div className="mb-5 space-y-3 rounded-3xl border border-line bg-white p-4">
+      <div className="mb-5 space-y-3 rounded border border-line bg-white p-4">
         <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by exam body">
           {BODY_FILTERS.map((item) => (
             <button
@@ -75,8 +75,8 @@ export const PastQuestionsPage = () => {
               role="tab"
               aria-selected={body === item}
               onClick={() => setBody(item)}
-              className={`min-h-9 rounded-full px-3.5 text-xs font-extrabold transition ${
-                body === item ? 'bg-emerald-900 text-white' : 'border border-line bg-white text-muted hover:text-emerald-800'
+              className={`min-h-9 rounded px-3.5 text-xs font-extrabold transition ${
+                body === item ? 'bg-brand-900 text-white' : 'border border-line bg-white text-muted hover:text-brand-800'
               }`}
             >
               {item === 'All' ? 'All exams' : item}
@@ -92,7 +92,7 @@ export const PastQuestionsPage = () => {
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search topic or question text…"
               aria-label="Search past questions"
-              className="min-h-11 w-full rounded-full border border-line bg-[#f7faf8] pl-10 pr-4 text-base outline-none focus:border-emerald-500 sm:text-sm"
+              className="min-h-11 w-full rounded border border-line bg-white pl-10 pr-4 text-base outline-none focus:border-brand-500 sm:text-sm"
             />
           </label>
           <label className="sr-only" htmlFor="pq-subject">Subject</label>
@@ -100,7 +100,7 @@ export const PastQuestionsPage = () => {
             id="pq-subject"
             value={subject}
             onChange={(event) => setSubject(event.target.value)}
-            className="min-h-11 rounded-full border border-line bg-[#f7faf8] px-4 text-xs font-bold text-ink outline-none focus:border-emerald-500"
+            className="min-h-11 rounded border border-line bg-white px-4 text-xs font-bold text-ink outline-none focus:border-brand-500"
           >
             <option value="all">All subjects</option>
             {subjects.map((item) => (
@@ -112,7 +112,7 @@ export const PastQuestionsPage = () => {
             id="pq-year"
             value={year}
             onChange={(event) => setYear(event.target.value)}
-            className="min-h-11 rounded-full border border-line bg-[#f7faf8] px-4 text-xs font-bold text-ink outline-none focus:border-emerald-500"
+            className="min-h-11 rounded border border-line bg-white px-4 text-xs font-bold text-ink outline-none focus:border-brand-500"
           >
             <option value="all">All years</option>
             {years.map((item) => (
@@ -127,7 +127,7 @@ export const PastQuestionsPage = () => {
           Showing <span className="font-extrabold text-ink">{filtered.length}</span> of {allQuestions.length} past questions
         </p>
         {hasActiveFilters && (
-          <button type="button" onClick={reset} className="min-h-9 rounded-full border border-line bg-white px-3.5 text-[11px] font-extrabold text-emerald-800 hover:border-emerald-400">
+          <button type="button" onClick={reset} className="min-h-9 rounded border border-line bg-white px-3.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
             Clear filters
           </button>
         )}
@@ -136,18 +136,18 @@ export const PastQuestionsPage = () => {
       {isPending ? (
         <div className="space-y-3">
           {Array.from({ length: 4 }).map((_, index) => (
-            <div key={index} className="h-44 animate-pulse rounded-2xl border border-line bg-white" />
+            <div key={index} className="h-44 animate-pulse rounded border border-line bg-white" />
           ))}
         </div>
       ) : isError ? (
-        <EmptyState emoji="📡" title="Could not load past questions" message="Check your connection and try again.">
-          <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+        <EmptyState icon="wifi-off" title="Could not load past questions" message="Check your connection and try again.">
+          <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
             <RefreshCw size={13} aria-hidden="true" /> Try again
           </button>
         </EmptyState>
       ) : filtered.length === 0 ? (
-        <EmptyState emoji="📜" title="No past questions match your filters" message="Try a different exam body, subject or year.">
-          <button type="button" onClick={reset} className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+        <EmptyState icon="scroll-text" title="No past questions match your filters" message="Try a different exam body, subject or year.">
+          <button type="button" onClick={reset} className="inline-flex min-h-10 items-center rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
             Reset filters
           </button>
         </EmptyState>
@@ -164,12 +164,12 @@ export const PastQuestionsPage = () => {
         </div>
       )}
 
-      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-emerald-200 bg-emerald-50/70 p-5">
+      <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded border border-brand-200 bg-brand-50/70 p-5">
         <div>
           <p className="text-sm font-extrabold text-ink">Ready to test yourself under exam timing?</p>
           <p className="mt-0.5 text-xs text-muted">Take a timed CBT drill and get instant corrections with explanations.</p>
         </div>
-        <Link to="/elearning/practice" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-emerald-900 px-5 text-sm font-extrabold text-white hover:bg-emerald-700">
+        <Link to="/elearning/practice" className="inline-flex min-h-11 items-center gap-1.5 rounded bg-brand-900 px-5 text-sm font-extrabold text-white hover:bg-brand-700">
           Start CBT practice <ArrowRight size={15} aria-hidden="true" />
         </Link>
       </div>

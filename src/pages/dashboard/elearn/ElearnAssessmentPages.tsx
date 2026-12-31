@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BarChart3, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { BarChart3, Check, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { elearnApi } from '@/lib/elearnApi';
+import { ElearnIcon, subjectIconKey } from '@/elearning/icons';
 import {
   btnDanger,
   btnGhost,
@@ -221,7 +222,10 @@ export const ElearnQuestionsPage = ({ mode = 'bank' }: { mode?: 'bank' | 'past' 
                 <span className={`rounded px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${item.kind === 'PAST' ? 'bg-amber-100 text-amber-800' : 'bg-brand-100 text-brand-800'}`}>
                   {item.kind === 'PAST' ? `${item.examBody ?? 'Past'} ${item.examYear ?? ''}` : 'Practice'}
                 </span>
-                <span className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">{item.subjectEmoji} {item.subjectName} · {item.topic || 'General'}</span>
+                <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-brand-700">
+                  <ElearnIcon name={subjectIconKey(item.subjectSlug, item.subjectIcon)} size={13} />
+                  {item.subjectName} · {item.topic || 'General'}
+                </span>
                 <span className="ml-auto flex items-center gap-2">
                   <StatusPill status={item.status} />
                   <span className="text-[10px] font-bold text-muted">{item.difficulty}</span>
@@ -646,8 +650,8 @@ export const ElearnPracticeSetsPage = () => {
                       selected ? 'border-brand-400 bg-brand-50' : 'border-line bg-white hover:border-brand-300'
                     }`}
                   >
-                    <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border text-[9px] font-extrabold ${selected ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-white text-transparent'}`}>
-                      ✓
+                    <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${selected ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-white text-transparent'}`}>
+                      <Check size={11} strokeWidth={3} aria-hidden="true" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[10px] font-extrabold uppercase tracking-wide text-brand-700">

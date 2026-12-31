@@ -16,6 +16,7 @@ import {
   Search,
 } from 'lucide-react';
 import { elearnKeys, formatClassSlug, useElearnPublic } from '../api';
+import { ElearnIcon, contentIconKey } from '../icons';
 import type { ElearnBootstrap, ElearnVideoDetail, VideoLesson } from '../types';
 import { EmptyState, PageIntro, Pill, SectionTitle, VideoCard } from '../components/ElearningBits';
 import { useElearning } from '../state';
@@ -78,15 +79,15 @@ export const VideosLibraryPage = () => {
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search video lessons, e.g. photosynthesis…"
             aria-label="Search video lessons"
-            className="min-h-11 w-full rounded-full border border-line bg-white pl-10 pr-4 text-base outline-none focus:border-emerald-500 sm:text-sm"
+            className="min-h-11 w-full rounded border border-line bg-white pl-10 pr-4 text-base outline-none focus:border-brand-500 sm:text-sm"
           />
         </label>
         <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setSubjectFilter('all')}
-            className={`min-h-9 shrink-0 rounded-full px-3.5 text-xs font-extrabold transition ${
-              subjectFilter === 'all' ? 'bg-emerald-900 text-white' : 'border border-line bg-white text-muted hover:text-emerald-800'
+            className={`min-h-9 shrink-0 rounded px-3.5 text-xs font-extrabold transition ${
+              subjectFilter === 'all' ? 'bg-brand-900 text-white' : 'border border-line bg-white text-muted hover:text-brand-800'
             }`}
           >
             All subjects
@@ -96,8 +97,8 @@ export const VideosLibraryPage = () => {
               key={subject.slug}
               type="button"
               onClick={() => setSubjectFilter(subject.slug)}
-              className={`min-h-9 shrink-0 rounded-full px-3.5 text-xs font-extrabold transition ${
-                subjectFilter === subject.slug ? 'bg-emerald-900 text-white' : 'border border-line bg-white text-muted hover:text-emerald-800'
+              className={`min-h-9 shrink-0 rounded px-3.5 text-xs font-extrabold transition ${
+                subjectFilter === subject.slug ? 'bg-brand-900 text-white' : 'border border-line bg-white text-muted hover:text-brand-800'
               }`}
             >
               {subject.name}
@@ -109,8 +110,8 @@ export const VideosLibraryPage = () => {
           <button
             type="button"
             onClick={() => setClassFilter('all')}
-            className={`min-h-8 rounded-full px-3 text-[11px] font-extrabold transition ${
-              classFilter === 'all' ? 'bg-emerald-100 text-emerald-900' : 'border border-line bg-white text-muted hover:text-emerald-800'
+            className={`min-h-8 rounded px-3 text-[11px] font-extrabold transition ${
+              classFilter === 'all' ? 'bg-brand-100 text-brand-900' : 'border border-line bg-white text-muted hover:text-brand-800'
             }`}
           >
             All
@@ -120,8 +121,8 @@ export const VideosLibraryPage = () => {
               key={item.slug}
               type="button"
               onClick={() => setClassFilter(item.slug)}
-              className={`min-h-8 rounded-full px-3 text-[11px] font-extrabold transition ${
-                classFilter === item.slug ? 'bg-emerald-100 text-emerald-900' : 'border border-line bg-white text-muted hover:text-emerald-800'
+              className={`min-h-8 rounded px-3 text-[11px] font-extrabold transition ${
+                classFilter === item.slug ? 'bg-brand-100 text-brand-900' : 'border border-line bg-white text-muted hover:text-brand-800'
               }`}
             >
               {item.name}
@@ -133,17 +134,17 @@ export const VideosLibraryPage = () => {
       {isPending ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {Array.from({ length: 6 }).map((_, index) => (
-            <div key={index} className="h-56 animate-pulse rounded-2xl border border-line bg-white" />
+            <div key={index} className="h-56 animate-pulse rounded border border-line bg-white" />
           ))}
         </div>
       ) : isError ? (
-        <EmptyState emoji="📡" title="Could not load video lessons" message="Check your connection and try again.">
-          <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+        <EmptyState icon="wifi-off" title="Could not load video lessons" message="Check your connection and try again.">
+          <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
             <RefreshCw size={13} aria-hidden="true" /> Try again
           </button>
         </EmptyState>
       ) : filtered.length === 0 ? (
-        <EmptyState emoji="🎬" title="No videos match your filters" message="Try a different subject, class or keyword.">
+        <EmptyState icon="video" title="No videos match your filters" message="Try a different subject, class or keyword.">
           <button
             type="button"
             onClick={() => {
@@ -151,7 +152,7 @@ export const VideosLibraryPage = () => {
               setClassFilter('all');
               setQuery('');
             }}
-            className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white"
+            className="inline-flex min-h-10 items-center rounded bg-brand-900 px-4 text-xs font-extrabold text-white"
           >
             Clear filters
           </button>
@@ -229,19 +230,19 @@ export const VideoWatchPage = () => {
   if (isPending) {
     return (
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="aspect-video animate-pulse rounded-3xl bg-emerald-950/10" />
-        <div className="h-60 animate-pulse rounded-2xl border border-line bg-white" />
+        <div className="aspect-video animate-pulse rounded bg-brand-900/10" />
+        <div className="h-60 animate-pulse rounded border border-line bg-white" />
       </div>
     );
   }
 
   if (isError || !video) {
     return (
-      <EmptyState emoji="🎬" title="Video lesson not found" message="This video may have been moved or unpublished.">
-        <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-4 text-xs font-extrabold text-emerald-800">
+      <EmptyState icon="video" title="Video lesson not found" message="This video may have been moved or unpublished.">
+        <button type="button" onClick={() => refetch()} className="inline-flex min-h-10 items-center gap-1.5 rounded border border-line bg-white px-4 text-xs font-extrabold text-brand-800">
           <RefreshCw size={13} aria-hidden="true" /> Retry
         </button>
-        <Link to="/elearning/videos" className="inline-flex min-h-10 items-center rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white">
+        <Link to="/elearning/videos" className="inline-flex min-h-10 items-center rounded bg-brand-900 px-4 text-xs font-extrabold text-white">
           Back to videos
         </Link>
       </EmptyState>
@@ -264,13 +265,13 @@ export const VideoWatchPage = () => {
 
   return (
     <div>
-      <Link to="/elearning/videos" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 hover:text-emerald-950">
+      <Link to="/elearning/videos" className="mb-4 inline-flex items-center gap-1.5 text-xs font-bold text-brand-800 hover:text-brand-900">
         <ArrowLeft size={14} aria-hidden="true" /> Video lessons
       </Link>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0">
-          <section className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${video.gradient} text-white`} aria-label="Video player preview">
+          <section className={`relative overflow-hidden rounded bg-gradient-to-br ${video.gradient} text-white`} aria-label="Video player preview">
             <div className="relative flex aspect-video items-center justify-center">
               <div
                 aria-hidden="true"
@@ -280,7 +281,12 @@ export const VideoWatchPage = () => {
                     'radial-gradient(circle at 20% 20%, rgba(255,255,255,.25), transparent 45%), radial-gradient(circle at 80% 85%, rgba(0,0,0,.35), transparent 50%)',
                 }}
               />
-              <span className="relative text-6xl drop-shadow sm:text-7xl" aria-hidden="true">{video.emoji}</span>
+              <ElearnIcon
+                name={contentIconKey(video.icon ?? video.subjectIcon, 'video')}
+                size={72}
+                strokeWidth={1.4}
+                className="relative text-white"
+              />
               <button
                 type="button"
                 onClick={() => {
@@ -290,11 +296,11 @@ export const VideoWatchPage = () => {
                 aria-label={playing ? 'Pause video' : finished ? 'Replay video' : 'Play video'}
                 className="absolute inset-0 flex items-center justify-center bg-black/0 transition hover:bg-black/10 focus-visible:bg-black/10"
               >
-                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 text-emerald-900 shadow-lg transition hover:scale-105">
+                <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 text-brand-900 shadow-lg transition hover:scale-105">
                   {playing ? <Pause size={26} aria-hidden="true" /> : finished ? <RotateCcw size={24} aria-hidden="true" /> : <Play size={26} className="ml-1" aria-hidden="true" />}
                 </span>
               </button>
-              <span className="absolute left-4 top-4 rounded-full bg-black/45 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide backdrop-blur">
+              <span className="absolute left-4 top-4 rounded bg-black/45 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide backdrop-blur">
                 Preview lesson · {playing ? 'Playing' : finished ? 'Finished' : 'Paused'}
               </span>
             </div>
@@ -308,7 +314,7 @@ export const VideoWatchPage = () => {
                     setPlaying((value) => !value);
                   }}
                   aria-label={playing ? 'Pause' : 'Play'}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-emerald-900 hover:bg-lime-200"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-brand-900 hover:bg-lime-accent"
                 >
                   {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} className="ml-0.5" aria-hidden="true" />}
                 </button>
@@ -321,18 +327,18 @@ export const VideoWatchPage = () => {
                   value={Math.min(elapsed, totalSeconds)}
                   onChange={(event) => setElapsed(Number(event.target.value))}
                   aria-label="Seek video"
-                  className="h-1.5 w-full cursor-pointer accent-lime-300"
+                  className="h-1.5 w-full cursor-pointer accent-lime-accent"
                 />
               </div>
-              <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/25">
-                <div className="h-full rounded-full bg-lime-300 transition-[width] duration-500" style={{ width: `${percent}%` }} />
+              <div className="mt-2 h-1 overflow-hidden rounded bg-white/25">
+                <div className="h-full rounded bg-lime-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
               </div>
             </div>
           </section>
 
           <p className="mt-2 text-[11px] text-muted">
             {video.videoUrl ? (
-              <a href={video.videoUrl} target="_blank" rel="noreferrer" className="font-bold text-emerald-800 underline">
+              <a href={video.videoUrl} target="_blank" rel="noreferrer" className="font-bold text-brand-800 underline">
                 Open video stream
               </a>
             ) : (
@@ -341,7 +347,7 @@ export const VideoWatchPage = () => {
             Playback progress is saved on this device.
           </p>
 
-          <article className="mt-4 rounded-3xl border border-line bg-white p-5 sm:p-6">
+          <article className="mt-4 rounded border border-line bg-white p-5 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <Pill tone="emerald">{video.subjectName || 'Video lesson'}</Pill>
               {video.classSlugs.map((classSlug) => (
@@ -360,8 +366,8 @@ export const VideoWatchPage = () => {
               <button
                 type="button"
                 onClick={() => toggleBookmark(bookmarkId)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-4 text-xs font-extrabold transition ${
-                  bookmarked ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-line bg-white text-emerald-800 hover:border-emerald-400'
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded border px-4 text-xs font-extrabold transition ${
+                  bookmarked ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-line bg-white text-brand-800 hover:border-brand-400'
                 }`}
               >
                 {bookmarked ? (
@@ -370,12 +376,12 @@ export const VideoWatchPage = () => {
                   <><Bookmark size={14} aria-hidden="true" /> Save for later</>
                 )}
               </button>
-              <Link to="/elearning/practice" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-emerald-900 px-4 text-xs font-extrabold text-white hover:bg-emerald-700">
+              <Link to="/elearning/practice" className="inline-flex min-h-10 items-center gap-1.5 rounded bg-brand-900 px-4 text-xs font-extrabold text-white hover:bg-brand-700">
                 Practise questions
               </Link>
               <Link
                 to={`/elearning/ai?q=${encodeURIComponent(`Please explain "${video.title}" in simple terms with an example.`)}`}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-4 text-xs font-extrabold text-emerald-800 hover:border-emerald-500"
+                className="inline-flex min-h-10 items-center gap-1.5 rounded border border-brand-300 bg-brand-50 px-4 text-xs font-extrabold text-brand-800 hover:border-brand-500"
               >
                 <Bot size={14} aria-hidden="true" /> Ask AI about this video
               </Link>
@@ -385,8 +391,8 @@ export const VideoWatchPage = () => {
 
         <aside className="space-y-4">
           {chapters.length > 0 && (
-            <section className="rounded-2xl border border-line bg-white p-4">
-              <h2 className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">
+            <section className="rounded border border-line bg-white p-4">
+              <h2 className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">
                 <ListVideo size={13} aria-hidden="true" /> Chapters
               </h2>
               <ol className="mt-2.5 space-y-1">
@@ -397,11 +403,11 @@ export const VideoWatchPage = () => {
                       <button
                         type="button"
                         onClick={() => setElapsed(chapter.seconds)}
-                        className={`flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs transition ${
-                          active ? 'bg-emerald-50 font-extrabold text-emerald-900' : 'text-ink hover:bg-cream'
+                        className={`flex w-full items-center gap-2.5 rounded px-2.5 py-2 text-left text-xs transition ${
+                          active ? 'bg-brand-50 font-extrabold text-brand-900' : 'text-ink hover:bg-cream'
                         }`}
                       >
-                        <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${active ? 'bg-emerald-900 text-white' : 'bg-cream text-muted'}`}>
+                        <span className={`shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums ${active ? 'bg-brand-900 text-white' : 'bg-cream text-muted'}`}>
                           {chapter.at}
                         </span>
                         <span className="min-w-0 flex-1 leading-snug">{chapter.label}</span>

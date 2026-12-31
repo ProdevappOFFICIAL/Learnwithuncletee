@@ -13,9 +13,8 @@ import {
 } from 'lucide-react';
 import { ROUTES } from '@/routes/paths';
 import { useAuth } from '@/context/AuthContext';
-import { siteInfo } from '@/data/content';
-import { siteLogoSrc } from '@/lib/branding';
 import { ACCENT_HEX, SIDEBAR_BG } from '@/lib/pageAccess';
+import { ElearnBrand } from '@/elearning/components/ElearnBrand';
 import { DashboardShellSkeleton } from '@/components/ui/Skeletons';
 import { PROTECTED_ROBOTS, resolveProtectedPageMeta, withSiteName } from '@/routes/pageMeta';
 import { WorkspaceSwitcher } from '@/components/dashboard/WorkspaceSwitcher';
@@ -260,14 +259,12 @@ export const ElearnConsoleLayout = () => {
       data-rounded="true"
       style={{ backgroundColor: SIDEBAR_BG.default }}
     >
-      <Link to={ROUTES.home} className="flex items-center gap-3 px-5 pb-3 pt-5">
-        <img
-          src={siteLogoSrc()}
-          alt=""
-          className="h-8 w-8 shrink-0 rounded-full border border-white/20 object-cover"
-        />
-        <span className="font-display text-sm font-extrabold leading-tight">{siteInfo.name}</span>
-      </Link>
+      <ElearnBrand
+        to={ROUTES.home}
+        tone="dark"
+        size="sm"
+        className="px-5 pb-3 pt-5"
+      />
 
       <div className="px-3 pb-3">
         <WorkspaceSwitcher current="elearn" showSchool={showSchool} />
@@ -395,9 +392,6 @@ export const ElearnConsoleLayout = () => {
               <Menu size={18} aria-hidden="true" />
             </button>
             <div className="min-w-0">
-              <p className="hidden text-[11px] font-bold uppercase tracking-[.18em] text-brand-700 sm:block">
-                Admin Portal
-              </p>
               <h1 className="truncate font-display text-lg font-extrabold leading-tight sm:text-xl">
                 {activeLabel}
               </h1>

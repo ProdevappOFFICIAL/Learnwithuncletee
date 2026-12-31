@@ -8,7 +8,8 @@ export interface ElearningSubject {
   id?: string;
   slug: string;
   name: string;
-  emoji: string;
+  emoji?: string;
+  icon?: string | null;
   gradient: string;
   description: string;
   classSlugs: string[];
@@ -25,6 +26,7 @@ export interface Lesson {
   subjectSlug: string;
   subjectName?: string;
   subjectEmoji?: string;
+  subjectIcon?: string | null;
   classSlugs: string[];
   title: string;
   summary: string;
@@ -48,11 +50,13 @@ export interface VideoLesson {
   title: string;
   subjectSlug: string;
   subjectName?: string;
+  subjectIcon?: string | null;
+  icon?: string | null;
   classSlugs: string[];
   durationMins: number;
   views: number;
   description: string;
-  emoji: string;
+  emoji?: string;
   gradient: string;
   videoUrl?: string | null;
   status?: string;
@@ -68,6 +72,7 @@ export interface PracticeQuestion {
   subjectSlug: string;
   subjectName?: string;
   subjectEmoji?: string;
+  subjectIcon?: string | null;
   classSlugs?: string[];
   kind?: 'PRACTICE' | 'PAST';
   topic: string;
@@ -107,6 +112,7 @@ export interface PastQuestion {
   subjectSlug: string;
   subjectName?: string;
   subjectEmoji?: string;
+  subjectIcon?: string | null;
   topic: string;
   question: string;
   options: string[];
@@ -136,6 +142,7 @@ export interface QaThread {
   category: 'Academic' | 'School-based';
   subjectSlug: string;
   subjectName?: string;
+  subjectIcon?: string | null;
   author: string;
   authorRole: string;
   createdAt: string;
@@ -166,7 +173,8 @@ export interface ElearningArticle {
   category: string;
   date: string;
   readMins: number;
-  emoji: string;
+  emoji?: string;
+  icon?: string | null;
   gradient: string;
   body: string[];
   status?: string;
@@ -178,7 +186,8 @@ export interface UpcomingExam {
   body: string;
   date: string;
   daysLeft: number;
-  emoji: string;
+  emoji?: string;
+  icon?: string | null;
 }
 
 export interface ElearnHomeData {

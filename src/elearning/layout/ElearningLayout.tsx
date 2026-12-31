@@ -1,315 +1,312 @@
-import { useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
 import {
-  BookOpen,
   Bot,
-  CircleHelp,
+  BookOpen,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardList,
   GraduationCap,
   Home,
   LayoutDashboard,
   LogIn,
   Menu,
+  MessageSquare,
+  Newspaper,
   PlayCircle,
   Search,
   Trophy,
   X,
 } from 'lucide-react';
 import { useElearnLearner } from '../auth/ElearnAuthContext';
-import { PageMetadata } from '@/components/ui/PageMetadata';
+import { ElearnBrand } from '../components/ElearnBrand';
 import { ROUTES } from '@/routes/paths';
-import { siteLogoSrc } from '@/lib/branding';
+import { siteInfo } from '@/data/content';
 
 const NAV_ITEMS = [
-  { to: '/elearning', label: 'Home', end: true, icon: Home },
+  { to: '/elearning', label: 'Home', icon: Home, end: true },
   { to: '/elearning/study', label: 'Study', icon: BookOpen },
   { to: '/elearning/videos', label: 'Videos', icon: PlayCircle },
   { to: '/elearning/practice', label: 'Practice', icon: GraduationCap },
-  { to: '/elearning/past-questions', label: 'Past Questions', icon: LayoutDashboard },
-  { to: '/elearning/questions', label: 'Ask & Answer', icon: CircleHelp },
+  { to: '/elearning/past-questions', label: 'Past Questions', icon: ClipboardList },
+  { to: '/elearning/questions', label: 'Ask & Answer', icon: MessageSquare },
   { to: '/elearning/leaderboard', label: 'Leaderboard', icon: Trophy },
-  { to: '/elearning/news', label: 'News', icon: BookOpen },
+  { to: '/elearning/news', label: 'News', icon: Newspaper },
+  { to: '/elearning/me', label: 'My Learning', icon: LayoutDashboard },
+  { to: '/elearning/ai', label: 'AI Study Buddy', icon: Bot },
 ];
 
-const MOBILE_TABS = [
-  { to: '/elearning', label: 'Home', end: true, icon: Home },
-  { to: '/elearning/study', label: 'Study', icon: BookOpen },
-  { to: '/elearning/practice', label: 'Practice', icon: GraduationCap },
-  { to: '/elearning/questions', label: 'Q&A', icon: CircleHelp },
-  { to: '/elearning/me', label: 'Me', icon: LayoutDashboard },
-];
+const COLLAPSE_KEY = 'lwu_elearning_sidebar_collapsed_v1';
 
-export const ElearningLayout = ({
-  title = 'Elearning',
-  description,
-  children,
-}: {
-  title?: string;
-  description?: string;
-  children: React.ReactNode;
-}) => {
+/**
+ * Public Elearning shell: collapsible left sidebar (icon rail when collapsed),
+ * top search bar, auth actions and landing-page brand styling.
+ */
+export const ElearningLayout = () => {
   const { user } = useElearnLearner();
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState('');
   const avatar = user?.avatarUrl ?? null;
+
+  // Restore the collapsed preference after mount (keeps SSR markup stable).
+  useEffect(() => {
+    try {
+      setCollapsed(localStorage.getItem(COLLAPSE_KEY) === '1');
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [location.pathname]);
+
+  const toggleCollapsed = () => {
+    setCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0');
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
 
   const submitSearch = (event: React.FormEvent) => {
     event.preventDefault();
     const q = query.trim();
-    if (!q) return;
+    if (!q) {
+      navigate('/elearning/search');
+      return;
+    }
     setMenuOpen(false);
     navigate(`/elearning/search?q=${encodeURIComponent(q)}`);
   };
 
-  const navClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-full px-3 py-1.5 text-xs font-bold transition ${
-      isActive ? 'bg-emerald-50 text-emerald-800' : 'text-muted hover:bg-cream hover:text-ink'
-    }`;
+  const isActive = (to: string, end?: boolean) =>
+    end
+      ? location.pathname === to
+      : location.pathname === to || location.pathname.startsWith(`${to}/`);
+
+  const renderSidebar = (isCollapsed: boolean, isMobile = false) => (
+    <div className="flex h-full flex-col border-r border-line bg-white">
+      <div
+        className={`flex items-center border-b border-line ${
+          isCollapsed ? 'justify-center px-2 py-4' : 'justify-between gap-2 px-4 py-4'
+        }`}
+      >
+        <ElearnBrand showName={!isCollapsed} size={isCollapsed ? 'md' : 'md'} />
+        {!isCollapsed && !isMobile && (
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label="Collapse sidebar"
+            title="Collapse sidebar"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50"
+          >
+            <ChevronLeft size={16} aria-hidden="true" />
+          </button>
+        )}
+        {isMobile && (
+          <button
+            type="button"
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50"
+          >
+            <X size={17} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {isCollapsed && !isMobile && (
+        <div className="px-2 pt-2">
+          <button
+            type="button"
+            onClick={toggleCollapsed}
+            aria-label="Expand sidebar"
+            title="Expand sidebar"
+            className="flex h-9 w-full items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50"
+          >
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <nav
+        className="scroll-slim flex-1 space-y-1 overflow-y-auto px-2 py-3"
+        aria-label="Elearning navigation"
+      >
+        {NAV_ITEMS.map((item) => {
+          const Icon = item.icon;
+          const active = isActive(item.to, item.end);
+          return (
+            <Link
+              key={item.to}
+              to={item.to}
+              title={isCollapsed ? item.label : undefined}
+              aria-label={item.label}
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-10 items-center rounded text-sm font-semibold transition ${
+                isCollapsed ? 'justify-center px-0' : 'gap-3 px-3'
+              } ${active ? 'bg-brand-50 text-brand-800' : 'text-muted hover:bg-cream hover:text-brand-800'}`}
+            >
+              <Icon size={18} strokeWidth={1.8} aria-hidden="true" className="shrink-0" />
+              {!isCollapsed && <span className="truncate">{item.label}</span>}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div className="border-t border-line p-2">
+        <Link
+          to={ROUTES.home}
+          title={isCollapsed ? 'Back to school website' : undefined}
+          className={`flex min-h-10 items-center rounded text-xs font-bold text-muted transition hover:bg-cream hover:text-brand-800 ${
+            isCollapsed ? 'justify-center px-0' : 'gap-2 px-3'
+          }`}
+        >
+          <ChevronLeft size={16} aria-hidden="true" className="shrink-0" />
+          {!isCollapsed && <span className="truncate">Back to school website</span>}
+        </Link>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7faf8] text-ink">
-      <PageMetadata
-        title={title === 'Elearning' ? 'Elearning | Learnwithuncletee' : `${title} | Learnwithuncletee Elearning`}
-        description={
-          description ??
-          'Learnwithuncletee Elearning — study notes, video lessons, CBT practice, past questions, Q&A and AI study help for JSS and SSS students.'
-        }
-      />
+    <div className="flex min-h-screen bg-cream text-ink">
+      {/* Desktop sidebar */}
+      <aside
+        className={`sticky top-0 hidden h-screen shrink-0 transition-[width] duration-200 lg:block ${
+          collapsed ? 'w-[72px]' : 'w-60'
+        }`}
+      >
+        {renderSidebar(collapsed)}
+      </aside>
 
-      <header className="sticky top-0 z-50 border-b border-emerald-950/10 bg-white/95 backdrop-blur">
-        <div className="border-b border-emerald-950/5 bg-emerald-950 text-emerald-50">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-1.5 text-[10px] font-semibold tracking-wide sm:px-6">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="flex h-4 w-4 items-center justify-center rounded bg-lime-300 text-[8px] font-black text-emerald-950">
-                L
-              </span>
-              Learnwithuncletee Elearning
-            </span>
-            <Link to={ROUTES.home} className="text-emerald-100/80 hover:text-white">
-              ← Back to school website
-            </Link>
-          </div>
+      {/* Mobile drawer */}
+      {menuOpen && (
+        <div
+          className="fixed inset-0 z-[60] lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Elearning menu"
+        >
+          <button
+            type="button"
+            aria-label="Close menu"
+            onClick={() => setMenuOpen(false)}
+            className="absolute inset-0 bg-brand-900/60"
+          />
+          <aside className="absolute inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-xl">
+            {renderSidebar(false, true)}
+          </aside>
         </div>
+      )}
 
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5 sm:px-6">
-          <Link to="/elearning" className="flex shrink-0 items-center gap-2" aria-label="Elearning home">
-            <img
-              src={siteLogoSrc()}
-              alt=""
-              className="h-9 w-9 rounded-full border border-emerald-100 object-cover"
-            />
-            <span className="leading-tight">
-              <span className="block text-sm font-extrabold tracking-tight text-ink">Learnwithuncletee</span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-[0.14em] text-emerald-800">
-                Elearning
-              </span>
-            </span>
-          </Link>
-
-          <nav className="ml-2 hidden flex-1 items-center gap-0.5 lg:flex" aria-label="Elearning">
-            {NAV_ITEMS.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end} className={navClass}>
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-
-          <form onSubmit={submitSearch} className="ml-auto hidden min-w-0 md:block" role="search">
-            <label className="relative block">
-              <Search
-                size={14}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
-                aria-hidden="true"
-              />
-              <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search lessons, past questions…"
-                aria-label="Search Elearning"
-                className="min-h-9 w-44 rounded-full border border-line bg-[#f7faf8] pl-8 pr-3 text-xs outline-none transition focus:border-emerald-500 lg:w-56"
-              />
-            </label>
-          </form>
-
-          <div className="ml-auto flex items-center gap-1.5 md:ml-0">
-            <Link
-              to="/elearning/ai"
-              title="AI Study Buddy"
-              aria-label="AI Study Buddy"
-              className={`hidden h-9 w-9 items-center justify-center rounded-full border text-emerald-800 sm:flex ${
-                location.pathname.startsWith('/elearning/ai')
-                  ? 'border-emerald-500 bg-emerald-50'
-                  : 'border-line bg-white hover:border-emerald-400'
-              }`}
-            >
-              <Bot size={16} aria-hidden="true" />
-            </Link>
-            <Link
-              to="/elearning/search"
-              aria-label="Search Elearning"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-emerald-800 md:hidden"
-            >
-              <Search size={16} aria-hidden="true" />
-            </Link>
-            {user ? (
-              <Link
-                to="/elearning/me"
-                className="flex items-center gap-2 rounded-full border border-line bg-white py-1 pl-1 pr-2.5 hover:border-emerald-400"
-              >
-                {avatar ? (
-                  <img src={avatar} alt="" className="h-7 w-7 rounded-full object-cover" />
-                ) : (
-                  <span className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-900 text-[10px] font-extrabold text-lime-300">
-                    {user.name.slice(0, 2).toUpperCase()}
-                  </span>
-                )}
-                <span className="hidden max-w-[90px] truncate text-[11px] font-extrabold text-ink sm:block">
-                  {user.name.split(' ')[0]}
-                </span>
-              </Link>
-            ) : (
-              <Link
-                to="/elearning/login"
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-emerald-900 px-3 text-[11px] font-extrabold text-white hover:bg-emerald-700"
-              >
-                <LogIn size={13} aria-hidden="true" /> <span className="hidden sm:inline">Sign in</span>
-              </Link>
-            )}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
+          <div className="flex min-h-[68px] items-center gap-3 px-4 sm:px-6">
             <button
               type="button"
-              onClick={() => setMenuOpen((value) => !value)}
-              aria-label={menuOpen ? 'Close Elearning menu' : 'Open Elearning menu'}
-              aria-expanded={menuOpen}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-emerald-900 lg:hidden"
+              onClick={() => setMenuOpen(true)}
+              aria-label="Open navigation menu"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-line text-brand-800 hover:bg-brand-50 lg:hidden"
             >
-              {menuOpen ? <X size={17} aria-hidden="true" /> : <Menu size={17} aria-hidden="true" />}
+              <Menu size={18} aria-hidden="true" />
             </button>
-          </div>
-        </div>
 
-        {menuOpen && (
-          <div className="border-t border-line bg-white px-4 pb-4 pt-2 lg:hidden">
-            <form onSubmit={submitSearch} className="mb-2 md:hidden" role="search">
-              <label className="relative block">
+            <div className="min-w-0 lg:hidden">
+              <ElearnBrand size="sm" />
+            </div>
+
+            <form onSubmit={submitSearch} role="search" className="hidden min-w-0 flex-1 justify-center px-4 md:flex">
+              <label className="relative block w-full max-w-xl">
                 <Search
-                  size={14}
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+                  size={16}
+                  className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted"
                   aria-hidden="true"
                 />
                 <input
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Search lessons, past questions…"
+                  placeholder="Search lessons, videos, past questions…"
                   aria-label="Search Elearning"
-                  className="min-h-10 w-full rounded-full border border-line bg-[#f7faf8] pl-8 pr-3 text-sm outline-none focus:border-emerald-500"
+                  className="min-h-11 w-full rounded-full border border-line bg-cream pl-10 pr-4 text-sm text-ink outline-none transition focus:border-brand-500 focus:bg-white"
                 />
               </label>
             </form>
-            <div className="grid grid-cols-2 gap-1.5">
-              {NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    onClick={() => setMenuOpen(false)}
-                    className={({ isActive }) =>
-                      `flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold ${
-                        isActive ? 'bg-emerald-50 text-emerald-800' : 'text-ink hover:bg-cream'
-                      }`
-                    }
+
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <Link
+                to="/elearning/search"
+                aria-label="Search Elearning"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-brand-800 hover:border-brand-500 md:hidden"
+              >
+                <Search size={17} aria-hidden="true" />
+              </Link>
+
+              {user ? (
+                <Link
+                  to="/elearning/me"
+                  className="flex min-h-10 items-center gap-2 rounded-full border border-line bg-white py-1 pl-1 pr-2 hover:border-brand-400 sm:pr-3"
+                >
+                  {avatar ? (
+                    <img src={avatar} alt="" className="h-8 w-8 rounded-full object-cover" />
+                  ) : (
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-900 text-[10px] font-extrabold text-lime-accent">
+                      {user.name.slice(0, 2).toUpperCase()}
+                    </span>
+                  )}
+                  <span className="hidden max-w-[110px] truncate text-xs font-bold text-ink sm:block">
+                    {user.name.split(' ')[0]}
+                  </span>
+                </Link>
+              ) : (
+                <>
+                  <Link
+                    to="/elearning/login"
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded border border-line bg-white px-3 text-sm font-bold text-brand-800 transition hover:border-brand-500 sm:px-4"
                   >
-                    <Icon size={16} aria-hidden="true" /> {item.label}
-                  </NavLink>
-                );
-              })}
-              <NavLink
-                to="/elearning/me"
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-ink hover:bg-cream"
-              >
-                <LayoutDashboard size={16} aria-hidden="true" /> My Learning
-              </NavLink>
-              <NavLink
-                to="/elearning/ai"
-                onClick={() => setMenuOpen(false)}
-                className="flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-bold text-ink hover:bg-cream"
-              >
-                <Bot size={16} aria-hidden="true" /> AI Study Buddy
-              </NavLink>
+                    <LogIn size={15} aria-hidden="true" className="hidden sm:block" /> Log In
+                  </Link>
+                  <Link
+                    to="/elearning/register"
+                    className="inline-flex min-h-10 items-center rounded bg-brand-900 px-3 text-sm font-bold text-white transition hover:bg-brand-700 sm:px-4"
+                  >
+                    Create Account
+                  </Link>
+                </>
+              )}
             </div>
           </div>
-        )}
-      </header>
+        </header>
 
-      <main className="flex-1 pb-24 lg:pb-0">
-        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{children}</div>
-      </main>
+        <main className="flex-1">
+          <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            <Outlet />
+          </div>
+        </main>
 
-      <footer className="border-t border-emerald-950/10 bg-white pb-24 lg:pb-0">
-        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:grid-cols-2 sm:px-6 lg:grid-cols-4">
-          <div className="sm:col-span-2">
-            <p className="flex items-center gap-2 text-sm font-extrabold text-ink">
-              <img src={siteLogoSrc()} alt="" className="h-8 w-8 rounded-full border border-line object-cover" />
-              Learnwithuncletee Elearning
+        <footer className="border-t border-line bg-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-6 sm:px-6 lg:px-8">
+            <ElearnBrand size="sm" />
+            <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-muted">
+              <Link to={ROUTES.home} className="hover:text-brand-700">School website</Link>
+              <Link to="/elearning/study" className="hover:text-brand-700">Study</Link>
+              <Link to="/elearning/practice" className="hover:text-brand-700">Practice</Link>
+              <Link to="/elearning/questions" className="hover:text-brand-700">Ask &amp; Answer</Link>
+            </div>
+            <p className="w-full text-[11px] text-muted sm:w-auto">
+              © {new Date().getFullYear()} {siteInfo.name}. Study notes, video lessons and CBT practice.
             </p>
-            <p className="mt-2 max-w-md text-xs leading-relaxed text-muted">
-              Study notes, video lessons, CBT practice, past questions and AI study help — built for
-              Learnwithuncletee pupils and teachers.
-            </p>
           </div>
-          <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-800">Learn</p>
-            <ul className="mt-2 space-y-1.5 text-xs font-semibold text-muted">
-              <li><Link to="/elearning/study" className="hover:text-emerald-800">Study library</Link></li>
-              <li><Link to="/elearning/videos" className="hover:text-emerald-800">Video lessons</Link></li>
-              <li><Link to="/elearning/practice" className="hover:text-emerald-800">CBT practice</Link></li>
-              <li><Link to="/elearning/past-questions" className="hover:text-emerald-800">Past questions</Link></li>
-            </ul>
-          </div>
-          <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-emerald-800">Community</p>
-            <ul className="mt-2 space-y-1.5 text-xs font-semibold text-muted">
-              <li><Link to="/elearning/questions" className="hover:text-emerald-800">Ask & Answer</Link></li>
-              <li><Link to="/elearning/leaderboard" className="hover:text-emerald-800">Leaderboard</Link></li>
-              <li><Link to="/elearning/me" className="hover:text-emerald-800">My Learning</Link></li>
-              <li><Link to={ROUTES.home} className="hover:text-emerald-800">School website</Link></li>
-            </ul>
-          </div>
-        </div>
-        <div className="border-t border-line px-4 py-3 text-center text-[10px] text-muted sm:px-6">
-          © {new Date().getFullYear()} Learnwithuncletee · Elearning (preview with sample content)
-        </div>
-      </footer>
-
-      <nav
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-emerald-950/10 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
-        aria-label="Elearning quick navigation"
-      >
-        <div className="mx-auto grid max-w-lg grid-cols-5">
-          {MOBILE_TABS.map((tab) => {
-            const Icon = tab.icon;
-            const active =
-              tab.end
-                ? location.pathname === tab.to
-                : location.pathname === tab.to || location.pathname.startsWith(`${tab.to}/`);
-            return (
-              <Link
-                key={tab.to}
-                to={tab.to}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-[9px] font-extrabold ${
-                  active ? 'text-emerald-800' : 'text-muted'
-                }`}
-              >
-                <Icon size={18} aria-hidden="true" />
-                {tab.label}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+        </footer>
+      </div>
     </div>
   );
 };

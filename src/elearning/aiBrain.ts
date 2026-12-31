@@ -27,7 +27,7 @@ const quizText = (question: PracticeQuestion) => {
     .map((option, index) => `   ${String.fromCharCode(65 + index)}. ${option}`)
     .join('\n');
   return (
-    `🧠 Quick quiz — ${question.subjectName ?? question.subjectSlug} · ${question.topic}\n\n` +
+    `Quick quiz — ${question.subjectName ?? question.subjectSlug} · ${question.topic}\n\n` +
     `${question.question}\n\n${options}\n\n` +
     `Reply with A, B, C or D. Say “skip” for another question or “stop quiz” to finish.`
   );
@@ -56,8 +56,8 @@ const TOPICS: TopicRule[] = [
       '5. Check both values in the original equations.\n\n' +
       'Worked example: x + y = 10 and x − y = 2. Add the equations: 2x = 12 → x = 6. Then y = 10 − 6 = 4.',
     links: [
-      { label: '🎬 Video: Solving simultaneous equations', to: '/elearning/videos/solving-simultaneous-equations-substitution' },
-      { label: '💬 Pupil Q&A on this topic', to: '/elearning/questions/how-do-i-solve-simultaneous-equations-quickly' },
+      { label: 'Video: Solving simultaneous equations', to: '/elearning/videos/solving-simultaneous-equations-substitution' },
+      { label: 'Pupil Q&A on this topic', to: '/elearning/questions/how-do-i-solve-simultaneous-equations-quickly' },
     ],
   },
   {
@@ -69,8 +69,8 @@ const TOPICS: TopicRule[] = [
       '• Light-independent stage / Calvin cycle (stroma): CO₂ is fixed using ATP and NADPH to form glucose.\n\n' +
       'Exam tip: the oxygen released comes from water, not from carbon dioxide.',
     links: [
-      { label: '🎬 Video: Photosynthesis light & dark reactions', to: '/elearning/videos/photosynthesis-light-and-dark-reactions' },
-      { label: '🧪 Practise Biology questions', to: '/elearning/practice/neco-biology-drill' },
+      { label: 'Video: Photosynthesis light & dark reactions', to: '/elearning/videos/photosynthesis-light-and-dark-reactions' },
+      { label: 'Practise Biology questions', to: '/elearning/practice/neco-biology-drill' },
     ],
   },
   {
@@ -81,8 +81,8 @@ const TOPICS: TopicRule[] = [
       '• Osmosis = a special case of diffusion — ONLY water moves through a semi-permeable membrane from a dilute solution to a concentrated one. Example: water entering a root hair cell.\n\n' +
       'Memory hook: osmosis is “water only, through a membrane”.',
     links: [
-      { label: '💬 Osmosis vs diffusion explained', to: '/elearning/questions/difference-between-osmosis-and-diffusion' },
-      { label: '📘 Lesson: Cell structure & functions', to: '/elearning/lessons/cell-structure-and-functions' },
+      { label: 'Osmosis vs diffusion explained', to: '/elearning/questions/difference-between-osmosis-and-diffusion' },
+      { label: 'Lesson: Cell structure & functions', to: '/elearning/lessons/cell-structure-and-functions' },
     ],
   },
   {
@@ -95,8 +95,8 @@ const TOPICS: TopicRule[] = [
       'Example: 6x + 4y − 2x + 3y = (6x − 2x) + (4y + 3y) = 4x + 7y.\n\n' +
       'To evaluate an expression, replace each letter with its value and follow BODMAS: for x = 4, 3x − 5 = 3(4) − 5 = 7.',
     links: [
-      { label: '📘 Lesson: Algebraic expressions', to: '/elearning/lessons/algebraic-expressions-notation-and-simplification' },
-      { label: '🧪 WAEC Mathematics drill', to: '/elearning/practice/waec-maths-drill' },
+      { label: 'Lesson: Algebraic expressions', to: '/elearning/lessons/algebraic-expressions-notation-and-simplification' },
+      { label: 'WAEC Mathematics drill', to: '/elearning/practice/waec-maths-drill' },
     ],
   },
   {
@@ -107,9 +107,9 @@ const TOPICS: TopicRule[] = [
       '1. Expand the bracket: 3x − 6 = 15.\n' +
       '2. Add 6 to both sides: 3x = 21.\n' +
       '3. Divide both sides by 3: x = 7.\n' +
-      '4. Check: 3(7 − 2) = 3 × 5 = 15 ✓.',
+      '4. Check: 3(7 − 2) = 3 × 5 = 15 .',
     links: [
-      { label: '📘 Lesson: Linear equations in one variable', to: '/elearning/lessons/linear-equations-in-one-variable' },
+      { label: 'Lesson: Linear equations in one variable', to: '/elearning/lessons/linear-equations-in-one-variable' },
     ],
   },
   {
@@ -122,8 +122,8 @@ const TOPICS: TopicRule[] = [
       '4. Count every atom on both sides after each change.\n\n' +
       'Example: H₂ + O₂ → H₂O becomes 2H₂ + O₂ → 2H₂O.',
     links: [
-      { label: '🎬 Video: Balancing chemical equations easily', to: '/elearning/videos/balancing-chemical-equations' },
-      { label: '💬 Pupil Q&A: balancing equations', to: '/elearning/questions/how-to-balance-chemical-equations' },
+      { label: 'Video: Balancing chemical equations easily', to: '/elearning/videos/balancing-chemical-equations' },
+      { label: 'Pupil Q&A: balancing equations', to: '/elearning/questions/how-to-balance-chemical-equations' },
     ],
   },
   {
@@ -135,7 +135,7 @@ const TOPICS: TopicRule[] = [
       '• Neutralisation: acid + base → salt + water. Example: HCl + NaOH → NaCl + H₂O.\n' +
       '• Soluble salts: acid + base / carbonate / metal. Insoluble salts (e.g. PbSO₄): precipitation.',
     links: [
-      { label: '📘 Lesson: Acids, bases and salts', to: '/elearning/lessons/acids-bases-and-salts' },
+      { label: 'Lesson: Acids, bases and salts', to: '/elearning/lessons/acids-bases-and-salts' },
     ],
   },
   {
@@ -147,8 +147,8 @@ const TOPICS: TopicRule[] = [
       '• A change in price moves you ALONG the curve; a change in income, tastes or technology SHIFTS the whole curve.\n' +
       '• Equilibrium is where quantity demanded = quantity supplied. Above it → surplus; below it → shortage.',
     links: [
-      { label: '📘 Lesson: Demand, supply & equilibrium', to: '/elearning/lessons/demand-and-supply' },
-      { label: '🎬 Video: Demand & supply graphs', to: '/elearning/videos/demand-supply-graphs-explained' },
+      { label: 'Lesson: Demand, supply & equilibrium', to: '/elearning/lessons/demand-and-supply' },
+      { label: 'Video: Demand & supply graphs', to: '/elearning/videos/demand-supply-graphs-explained' },
     ],
   },
   {
@@ -161,9 +161,9 @@ const TOPICS: TopicRule[] = [
       '4. Give exactly the number of points requested, with no repetition.\n\n' +
       'For comprehension vocabulary, choose the option that fits the passage’s context — not just the most common dictionary meaning.',
     links: [
-      { label: '📘 Lesson: Comprehension strategies', to: '/elearning/lessons/detailed-reading-comprehension-strategies' },
-      { label: '🎬 Video: Writing a good summary answer', to: '/elearning/videos/how-to-write-a-good-summary' },
-      { label: '📰 Guide: Summary questions in English', to: '/elearning/news/how-to-answer-summary-questions-in-english' },
+      { label: 'Lesson: Comprehension strategies', to: '/elearning/lessons/detailed-reading-comprehension-strategies' },
+      { label: 'Video: Writing a good summary answer', to: '/elearning/videos/how-to-write-a-good-summary' },
+      { label: 'Guide: Summary questions in English', to: '/elearning/news/how-to-answer-summary-questions-in-english' },
     ],
   },
   {
@@ -175,7 +175,7 @@ const TOPICS: TopicRule[] = [
       '• Plant cells have a cellulose cell wall, chloroplasts and a large central vacuole; animal cells do not.\n' +
       '• Diffusion = any particles, high → low concentration. Osmosis = water only, through a semi-permeable membrane, dilute → concentrated. Active transport uses ATP to move substances against the gradient.',
     links: [
-      { label: '📘 Lesson: Cell structure and functions', to: '/elearning/lessons/cell-structure-and-functions' },
+      { label: 'Lesson: Cell structure and functions', to: '/elearning/lessons/cell-structure-and-functions' },
     ],
   },
   {
@@ -187,7 +187,7 @@ const TOPICS: TopicRule[] = [
       '• Newton’s second law: F = ma. Example: a 5 kg mass accelerating at 2 m/s² needs F = 5 × 2 = 10 N.\n' +
       '• Balanced forces → zero net force → constant velocity.',
     links: [
-      { label: '📘 Lesson: Force & Newton’s first law', to: '/elearning/lessons/force-and-newton-first-law' },
+      { label: 'Lesson: Force & Newton’s first law', to: '/elearning/lessons/force-and-newton-first-law' },
     ],
   },
   {
@@ -199,8 +199,8 @@ const TOPICS: TopicRule[] = [
       '• The CPU processes data — it is the “brain” of the computer. RAM is temporary (volatile) memory; the hard disk and flash drive are non-volatile storage.\n' +
       '• Hardware = physical parts you can touch. Software = programs/instructions that tell the hardware what to do.',
     links: [
-      { label: '📘 Lesson: Introduction to computer hardware', to: '/elearning/lessons/introduction-to-computer-hardware' },
-      { label: '🎬 Video: Input & output devices', to: '/elearning/videos/computer-input-and-output-devices' },
+      { label: 'Lesson: Introduction to computer hardware', to: '/elearning/lessons/introduction-to-computer-hardware' },
+      { label: 'Video: Input & output devices', to: '/elearning/videos/computer-input-and-output-devices' },
     ],
   },
   {
@@ -211,7 +211,7 @@ const TOPICS: TopicRule[] = [
       '• Fundamental human rights include the right to life, dignity, personal liberty, fair hearing, freedom of expression and freedom from discrimination.\n' +
       '• Rights come with duties: obey the law, pay taxes, respect others’ rights and protect public property.',
     links: [
-      { label: '📘 Lesson: Citizenship & human rights', to: '/elearning/lessons/citizenship-and-human-rights' },
+      { label: 'Lesson: Citizenship & human rights', to: '/elearning/lessons/citizenship-and-human-rights' },
     ],
   },
   {
@@ -223,7 +223,7 @@ const TOPICS: TopicRule[] = [
       '• The soil profile runs from the O and A horizons (topsoil, rich in humus) down to the R horizon (rock).\n' +
       '• Crop growth depends on soil fertility, water, sunlight, pest control and good farm practice.',
     links: [
-      { label: '📘 Lesson: Soil and crop production', to: '/elearning/lessons/soil-and-crop-production' },
+      { label: 'Lesson: Soil and crop production', to: '/elearning/lessons/soil-and-crop-production' },
     ],
   },
   {
@@ -235,7 +235,7 @@ const TOPICS: TopicRule[] = [
       '• Fungi are not plants — they feed heterotrophically.\n' +
       '• Viruses are not placed in any kingdom because they are non-living outside a host cell.',
     links: [
-      { label: '📘 Lesson: Classification of living things', to: '/elearning/lessons/classification-of-living-things' },
+      { label: 'Lesson: Classification of living things', to: '/elearning/lessons/classification-of-living-things' },
     ],
   },
   {
@@ -248,9 +248,9 @@ const TOPICS: TopicRule[] = [
       '4. Take one full timed mock each weekend to build speed and stamina.\n' +
       '5. In the hall: answer easy questions first, flag long ones and never leave a blank.',
     links: [
-      { label: '🧪 JAMB CBT Mock', to: '/elearning/practice/jamb-mock-1' },
-      { label: '📜 Past questions library', to: '/elearning/past-questions' },
-      { label: '📰 Guide: Score above 300 in JAMB', to: '/elearning/news/how-to-score-above-300-in-the-2027-jamb-utme' },
+      { label: 'JAMB CBT Mock', to: '/elearning/practice/jamb-mock-1' },
+      { label: 'Past questions library', to: '/elearning/past-questions' },
+      { label: 'Guide: Score above 300 in JAMB', to: '/elearning/news/how-to-score-above-300-in-the-2027-jamb-utme' },
     ],
   },
   {
@@ -264,8 +264,8 @@ const TOPICS: TopicRule[] = [
       '• Sleep well — memory is consolidated during sleep.\n\n' +
       'Tell me your class and subjects if you want a one-week plan.',
     links: [
-      { label: '📰 Guide: 5 study habits that work', to: '/elearning/news/5-study-habits-that-actually-work-for-secondary-school-students' },
-      { label: '🧪 Turn it into practice', to: '/elearning/practice' },
+      { label: 'Guide: 5 study habits that work', to: '/elearning/news/5-study-habits-that-actually-work-for-secondary-school-students' },
+      { label: 'Turn it into practice', to: '/elearning/practice' },
     ],
   },
   {
@@ -278,8 +278,8 @@ const TOPICS: TopicRule[] = [
       '• Remind yourself: one hard question does not decide your result. Move on and come back.\n' +
       '• Sleep early the night before; a rested brain beats a cramming one.',
     links: [
-      { label: '🧪 Build confidence with a short CBT', to: '/elearning/practice' },
-      { label: '📰 Guide: Study habits that work', to: '/elearning/news/5-study-habits-that-actually-work-for-secondary-school-students' },
+      { label: 'Build confidence with a short CBT', to: '/elearning/practice' },
+      { label: 'Guide: Study habits that work', to: '/elearning/news/5-study-habits-that-actually-work-for-secondary-school-students' },
     ],
   },
 ];
@@ -293,7 +293,7 @@ const buildQuizReply = async (_current: PracticeQuestion | null): Promise<AiRepl
   } catch {
     return {
       text: 'I could not load a quiz question right now. Please try again in a moment, or open the practice centre to choose a CBT set.',
-      links: [{ label: '🧪 Open practice centre', to: '/elearning/practice' }],
+      links: [{ label: 'Open practice centre', to: '/elearning/practice' }],
       nextQuiz: null,
     };
   }
@@ -341,21 +341,21 @@ const findLibraryMatches = async (input: string) => {
     if (!found) continue;
     for (const lesson of (found.lessons ?? []).slice(0, 2)) {
       if (links.length < 4 && !seen.has(`/elearning/lessons/${lesson.slug}`)) {
-        notes.push(`📘 ${lesson.title} — ${lesson.summary}`);
+        notes.push(`${lesson.title} — ${lesson.summary}`);
       }
-      addLink(`📘 ${lesson.title}`, `/elearning/lessons/${lesson.slug}`);
+      addLink(lesson.title, `/elearning/lessons/${lesson.slug}`);
     }
     for (const video of (found.videos ?? []).slice(0, 1)) {
-      addLink(`🎬 ${video.title}`, `/elearning/videos/${video.slug}`);
+      addLink(video.title, `/elearning/videos/${video.slug}`);
     }
     for (const thread of (found.threads ?? []).slice(0, 1)) {
-      addLink(`💬 ${thread.title}`, `/elearning/questions/${thread.slug}`);
+      addLink(thread.title, `/elearning/questions/${thread.slug}`);
     }
     for (const article of (found.articles ?? []).slice(0, 1)) {
-      addLink(`📰 ${article.title}`, `/elearning/news/${article.slug}`);
+      addLink(article.title, `/elearning/news/${article.slug}`);
     }
     for (const subject of (found.subjects ?? []).slice(0, 1)) {
-      addLink(`${subject.emoji} ${subject.name} study notes`, `/elearning/study/${subject.slug}`);
+      addLink(`${subject.name} study notes`, `/elearning/study/${subject.slug}`);
     }
     if (links.length >= 4) break;
   }
@@ -383,7 +383,7 @@ export const buildAiReply = async (
       const correctLetter = String.fromCharCode(65 + correctIndex);
       const correctOption = quiz.options[correctIndex] ?? '';
       const intro = correct
-        ? `🎉 Correct! ${correctLetter}. ${correctOption}.`
+        ? `Correct! ${correctLetter}. ${correctOption}.`
         : `Not quite — the correct answer is ${correctLetter}. ${correctOption}.`;
       return {
         text:
@@ -414,22 +414,22 @@ export const buildAiReply = async (
   if (/^(hi|hello|hey|good (morning|afternoon|evening)|hi there|hello there)\b/.test(lower)) {
     return {
       text:
-        'Hello! 👋 I’m your AI Study Buddy. I can explain topics step by step, quiz you, ' +
+        'Hello! I’m your AI Study Buddy. I can explain topics step by step, quiz you, ' +
         'or point you to the right lesson, video or past question.\n\n' +
         'What would you like to work on today?',
       links: [
-        { label: '📘 Browse study notes', to: '/elearning/study' },
-        { label: '🧪 Try a quick CBT', to: '/elearning/practice' },
+        { label: 'Browse study notes', to: '/elearning/study' },
+        { label: 'Try a quick CBT', to: '/elearning/practice' },
       ],
       nextQuiz: quiz,
     };
   }
   if (/^(thanks|thank you|thank u|got it|i understand|understood|ok|okay)\b/.test(lower)) {
     return {
-      text: 'You’re welcome! 😊 Keep the momentum going — a short practice drill is a great way to lock in what you just learned.',
+      text: 'You’re welcome! Keep the momentum going — a short practice drill is a great way to lock in what you just learned.',
       links: [
-        { label: '🧪 Practice now', to: '/elearning/practice' },
-        { label: '📜 Past questions', to: '/elearning/past-questions' },
+        { label: 'Practice now', to: '/elearning/practice' },
+        { label: 'Past questions', to: '/elearning/past-questions' },
       ],
       nextQuiz: quiz,
     };
@@ -483,8 +483,8 @@ export const buildAiReply = async (
       '“Quiz me on Biology”), or ask for a study plan. You can also post the question in Ask & Answer ' +
       'so a teacher or classmate can help.',
     links: [
-      { label: '❓ Ask the community', to: '/elearning/questions/ask' },
-      { label: '📘 Browse study notes', to: '/elearning/study' },
+      { label: 'Ask the community', to: '/elearning/questions/ask' },
+      { label: 'Browse study notes', to: '/elearning/study' },
     ],
     nextQuiz: quiz,
   };

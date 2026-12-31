@@ -1,12 +1,15 @@
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
+  BookmarkCheck,
   BookOpenCheck,
   CheckCircle2,
   ChevronRight,
   Clock,
   Eye,
   FileQuestion,
+  Flame,
+  MessageSquare,
   PlayCircle,
   ThumbsUp,
   Timer,
@@ -24,6 +27,12 @@ import type {
   VideoLesson,
 } from '../types';
 import { formatClassSlug } from '../api';
+import {
+  ElearnIcon,
+  contentIconKey,
+  leaderboardIconKey,
+  subjectIconKey,
+} from '../icons';
 
 export const SectionTitle = ({
   eyebrow,
@@ -39,19 +48,17 @@ export const SectionTitle = ({
   <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
     <div className="min-w-0">
       {eyebrow && (
-        <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-emerald-700">
-          {eyebrow}
-        </p>
+        <p className="text-[11px] font-bold uppercase tracking-widest text-brand-700">{eyebrow}</p>
       )}
-      <h2 className="mt-1 font-display text-xl font-extrabold text-ink sm:text-2xl">{title}</h2>
-      {subtitle && <p className="mt-1 max-w-2xl text-sm text-muted">{subtitle}</p>}
+      <h2 className="mt-1 font-display text-2xl font-extrabold text-ink sm:text-3xl">{title}</h2>
+      {subtitle && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{subtitle}</p>}
     </div>
     {action && (
       <Link
         to={action.to}
-        className="inline-flex shrink-0 items-center gap-1 text-xs font-extrabold text-emerald-700 hover:text-emerald-900"
+        className="inline-flex shrink-0 items-center gap-1 text-sm font-bold text-brand-700 underline underline-offset-4 hover:text-brand-500"
       >
-        {action.label} <ArrowRight size={13} aria-hidden="true" />
+        {action.label} <ArrowRight size={14} aria-hidden="true" />
       </Link>
     )}
   </div>
@@ -67,7 +74,7 @@ export const Pill = ({
   className?: string;
 }) => {
   const tones: Record<string, string> = {
-    emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    emerald: 'border-brand-200 bg-brand-50 text-brand-800',
     amber: 'border-amber-200 bg-amber-50 text-amber-800',
     sky: 'border-sky-200 bg-sky-50 text-sky-800',
     rose: 'border-rose-200 bg-rose-50 text-rose-800',
@@ -76,7 +83,7 @@ export const Pill = ({
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${tones[tone]} ${className}`}
     >
       {children}
     </span>
@@ -85,14 +92,14 @@ export const Pill = ({
 
 export const ProgressBar = ({
   value,
-  tone = 'bg-emerald-500',
+  tone = 'bg-brand-500',
   className = '',
 }: {
   value: number;
   tone?: string;
   className?: string;
 }) => (
-  <div className={`h-2 overflow-hidden rounded-full bg-emerald-50 ${className}`}>
+  <div className={`h-2 overflow-hidden rounded-full bg-brand-50 ${className}`}>
     <div
       className={`h-full rounded-full ${tone} transition-[width] duration-700`}
       style={{ width: `${Math.max(0, Math.min(100, Math.round(value)))}%` }}
@@ -115,15 +122,18 @@ export const Ring = ({
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, value));
   return (
-    <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#d1fae5" strokeWidth={stroke} />
+    <div
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+    >
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke="#d4f0dd" strokeWidth={stroke} />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="#059669"
+          stroke="#0b6b3a"
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}
@@ -131,7 +141,9 @@ export const Ring = ({
         />
       </svg>
       <span className="absolute inset-0 flex flex-col items-center justify-center text-center leading-none">
-        <span className="font-display text-sm font-extrabold text-ink">{label ?? `${Math.round(clamped)}%`}</span>
+        <span className="font-display text-sm font-extrabold text-ink">
+          {label ?? `${Math.round(clamped)}%`}
+        </span>
       </span>
     </div>
   );
@@ -150,11 +162,13 @@ export const PageIntro = ({
 }) => (
   <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
     <div className="min-w-0 max-w-2xl">
-      <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-700">{eyebrow}</p>
-      <h1 className="mt-1.5 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+      <p className="inline-flex items-center border-l-2 border-brand-500 pl-3 text-xs font-bold uppercase tracking-widest text-brand-700">
+        {eyebrow}
+      </p>
+      <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
         {title}
       </h1>
-      {description && <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>}
+      {description && <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">{description}</p>}
     </div>
     {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
   </div>
@@ -163,23 +177,20 @@ export const PageIntro = ({
 export const SubjectCard = ({ subject }: { subject: ElearningSubject }) => (
   <Link
     to={`/elearning/study/${subject.slug}`}
-    className="group flex items-start gap-3 rounded-2xl border border-line bg-white p-4 transition hover:-translate-y-0.5 hover:border-emerald-300"
+    className="group flex items-start gap-3 border border-line bg-white p-4 transition hover:border-brand-500"
   >
-    <span
-      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-xl ${subject.gradient}`}
-      aria-hidden="true"
-    >
-      {subject.emoji}
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-700">
+      <ElearnIcon name={subjectIconKey(subject.slug, subject.icon)} size={21} />
     </span>
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm font-extrabold text-ink group-hover:text-emerald-800">
+      <span className="block truncate text-sm font-extrabold text-ink group-hover:text-brand-700">
         {subject.name}
       </span>
-      <span className="mt-0.5 line-clamp-2 block text-[11px] leading-snug text-muted">
+      <span className="mt-0.5 line-clamp-2 block text-xs leading-relaxed text-muted">
         {subject.description}
       </span>
-      <span className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700">
-        {subject.classSlugs.length} classes <ChevronRight size={11} aria-hidden="true" />
+      <span className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-brand-700">
+        {subject.classSlugs.length} classes <ChevronRight size={12} aria-hidden="true" />
       </span>
     </span>
   </Link>
@@ -193,75 +204,69 @@ export const LessonCard = ({
   lesson: Lesson;
   completed?: boolean;
   bookmarked?: boolean;
-}) => {
-  return (
-    <Link
-      to={`/elearning/lessons/${lesson.slug}`}
-      className="group flex h-full flex-col rounded-2xl border border-line bg-white p-4 transition hover:-translate-y-0.5 hover:border-emerald-300"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
-          <span aria-hidden="true">{lesson.subjectEmoji ?? '📘'}</span> {lesson.subjectName ?? 'Lesson'}
-        </span>
-        {completed && (
-          <CheckCircle2 size={15} className="text-emerald-600" aria-label="Completed" />
-        )}
-      </div>
-      <h3 className="mt-2 line-clamp-2 font-display text-sm font-extrabold leading-snug text-ink group-hover:text-emerald-800">
-        {lesson.title}
-      </h3>
-      <p className="mt-1.5 line-clamp-2 flex-1 text-[11px] leading-relaxed text-muted">
-        {lesson.summary}
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-muted">
-        <span className="inline-flex items-center gap-1">
-          <Clock size={11} aria-hidden="true" /> {lesson.durationMins} min
-        </span>
-        {lesson.classSlugs.slice(0, 2).map((slug) => (
-          <span key={slug} className="rounded-full bg-cream px-1.5 py-0.5">
-            {formatClassSlug(slug)}
-          </span>
-        ))}
-        {bookmarked && <span className="ml-auto text-amber-600">★ Saved</span>}
-      </div>
-    </Link>
-  );
-};
-
-export const VideoCard = ({
-  video,
-  progress,
-}: {
-  video: VideoLesson;
-  progress?: number;
 }) => (
   <Link
-    to={`/elearning/videos/${video.slug}`}
-    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white transition hover:-translate-y-0.5 hover:border-emerald-300"
+    to={`/elearning/lessons/${lesson.slug}`}
+    className="group flex h-full flex-col border border-line bg-white p-4 transition hover:border-brand-500"
   >
-    <div
-      className={`relative flex aspect-video items-center justify-center bg-gradient-to-br ${video.gradient}`}
-    >
-      <span className="text-4xl opacity-90" aria-hidden="true">
-        {video.emoji}
+    <div className="flex items-center justify-between gap-2">
+      <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-brand-700">
+        <ElearnIcon name={subjectIconKey(lesson.subjectSlug, lesson.subjectIcon)} size={14} />
+        <span className="truncate">{lesson.subjectName ?? 'Lesson'}</span>
       </span>
+      {completed && <CheckCircle2 size={15} className="shrink-0 text-brand-600" aria-label="Completed" />}
+    </div>
+    <h3 className="mt-2 line-clamp-2 font-display text-base font-extrabold leading-snug text-ink group-hover:text-brand-700">
+      {lesson.title}
+    </h3>
+    <p className="mt-1.5 line-clamp-2 flex-1 text-xs leading-relaxed text-muted">{lesson.summary}</p>
+    <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px] font-semibold text-muted">
+      <span className="inline-flex items-center gap-1">
+        <Clock size={11} aria-hidden="true" /> {lesson.durationMins} min
+      </span>
+      {lesson.classSlugs.slice(0, 2).map((slug) => (
+        <span key={slug} className="rounded bg-cream px-1.5 py-0.5">
+          {formatClassSlug(slug)}
+        </span>
+      ))}
+      {bookmarked && (
+        <span className="ml-auto inline-flex items-center gap-1 text-brand-700">
+          <BookmarkCheck size={12} aria-hidden="true" /> Saved
+        </span>
+      )}
+    </div>
+  </Link>
+);
+
+export const VideoCard = ({ video, progress }: { video: VideoLesson; progress?: number }) => (
+  <Link
+    to={`/elearning/videos/${video.slug}`}
+    className="group flex h-full flex-col overflow-hidden border border-line bg-white transition hover:border-brand-500"
+  >
+    <div className={`relative flex aspect-video items-center justify-center bg-gradient-to-br ${video.gradient}`}>
+      <ElearnIcon
+        name={contentIconKey(video.icon ?? video.subjectIcon, video.subjectIcon ? subjectIconKey(video.subjectSlug, video.subjectIcon) : 'video')}
+        size={40}
+        strokeWidth={1.6}
+        className="text-white"
+      />
       <span className="absolute inset-0 flex items-center justify-center bg-black/0 transition group-hover:bg-black/15">
-        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-emerald-800 shadow-none transition group-hover:scale-110">
+        <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/95 text-brand-800 transition group-hover:scale-110">
           <PlayCircle size={22} aria-hidden="true" />
         </span>
       </span>
-      <span className="absolute bottom-2 right-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-bold text-white">
+      <span className="absolute bottom-2 right-2 rounded bg-black/65 px-1.5 py-0.5 text-[10px] font-bold text-white">
         {video.durationMins}:00
       </span>
       {typeof progress === 'number' && progress > 0 && (
-        <span className="absolute bottom-0 left-0 h-1 bg-lime-300" style={{ width: `${progress}%` }} />
+        <span className="absolute bottom-0 left-0 h-1 bg-lime-accent" style={{ width: `${progress}%` }} />
       )}
     </div>
     <div className="flex flex-1 flex-col p-3.5">
-      <p className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-brand-700">
         {video.subjectName ?? 'Video lesson'}
       </p>
-      <h3 className="mt-1 line-clamp-2 text-sm font-extrabold leading-snug text-ink group-hover:text-emerald-800">
+      <h3 className="mt-1 line-clamp-2 text-sm font-extrabold leading-snug text-ink group-hover:text-brand-700">
         {video.title}
       </h3>
       <p className="mt-2 flex items-center gap-2 text-[10px] font-semibold text-muted">
@@ -272,37 +277,31 @@ export const VideoCard = ({
 );
 
 const bodyTone: Record<PracticeExam['body'], string> = {
-  JAMB: 'bg-emerald-600',
-  WAEC: 'bg-sky-600',
-  NECO: 'bg-violet-600',
-  BECE: 'bg-amber-600',
-  School: 'bg-rose-600',
+  JAMB: 'bg-brand-700',
+  WAEC: 'bg-sky-700',
+  NECO: 'bg-violet-700',
+  BECE: 'bg-amber-700',
+  School: 'bg-rose-700',
 };
 
 export const ExamCard = ({ exam }: { exam: PracticeExam }) => (
   <Link
     to={`/elearning/practice/${exam.id}`}
-    className="group flex h-full flex-col rounded-2xl border border-line bg-white p-4 transition hover:-translate-y-0.5 hover:border-emerald-300"
+    className="group flex h-full flex-col border border-line bg-white p-4 transition hover:border-brand-500"
   >
     <div className="flex items-center justify-between gap-2">
-      <span
-        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white ${bodyTone[exam.body]}`}
-      >
+      <span className={`rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white ${bodyTone[exam.body]}`}>
         {exam.body}
       </span>
-      <span className="text-[10px] font-bold uppercase tracking-wide text-muted">
-        {exam.difficulty}
-      </span>
+      <span className="text-[10px] font-bold uppercase tracking-wide text-muted">{exam.difficulty}</span>
     </div>
-    <h3 className="mt-2.5 font-display text-sm font-extrabold leading-snug text-ink group-hover:text-emerald-800">
+    <h3 className="mt-2.5 font-display text-base font-extrabold leading-snug text-ink group-hover:text-brand-700">
       {exam.title}
     </h3>
-    <p className="mt-1.5 line-clamp-2 flex-1 text-[11px] leading-relaxed text-muted">
-      {exam.description}
-    </p>
+    <p className="mt-1.5 line-clamp-2 flex-1 text-xs leading-relaxed text-muted">{exam.description}</p>
     <div className="mt-3 flex flex-wrap items-center gap-3 text-[10px] font-semibold text-muted">
       <span className="inline-flex items-center gap-1">
-        <FileQuestion size={11} aria-hidden="true" /> {exam.questionIds.length} questions
+        <FileQuestion size={11} aria-hidden="true" /> {exam.questionCount ?? exam.questionIds.length} questions
       </span>
       <span className="inline-flex items-center gap-1">
         <Timer size={11} aria-hidden="true" /> {exam.durationMins} min
@@ -311,7 +310,7 @@ export const ExamCard = ({ exam }: { exam: PracticeExam }) => (
         <Users size={11} aria-hidden="true" /> {exam.attempts.toLocaleString()}
       </span>
     </div>
-    <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700">
+    <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand-700">
       Start practice <ArrowRight size={13} aria-hidden="true" />
     </span>
   </Link>
@@ -320,25 +319,23 @@ export const ExamCard = ({ exam }: { exam: PracticeExam }) => (
 export const ArticleCard = ({ article }: { article: ElearningArticle }) => (
   <Link
     to={`/elearning/news/${article.slug}`}
-    className="group flex h-full flex-col overflow-hidden rounded-2xl border border-line bg-white transition hover:-translate-y-0.5 hover:border-emerald-300"
+    className="group flex h-full flex-col overflow-hidden border border-line bg-white transition hover:border-brand-500"
   >
-    <div className={`flex h-28 items-center justify-center bg-gradient-to-br ${article.gradient} text-4xl`}>
-      <span aria-hidden="true">{article.emoji}</span>
+    <div className={`flex h-28 items-center justify-center bg-gradient-to-br ${article.gradient}`}>
+      <ElearnIcon name={contentIconKey(article.icon, 'newspaper')} size={32} strokeWidth={1.6} className="text-white" />
     </div>
     <div className="flex flex-1 flex-col p-4">
-      <div className="flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
+      <div className="flex flex-wrap items-center gap-x-2 text-[10px] font-bold uppercase tracking-wide text-brand-700">
         {article.category}
         <span className="font-semibold normal-case tracking-normal text-muted">
           · {article.date} · {article.readMins} min read
         </span>
       </div>
-      <h3 className="mt-1.5 line-clamp-2 font-display text-sm font-extrabold leading-snug text-ink group-hover:text-emerald-800">
+      <h3 className="mt-1.5 line-clamp-2 font-display text-base font-extrabold leading-snug text-ink group-hover:text-brand-700">
         {article.title}
       </h3>
-      <p className="mt-1.5 line-clamp-2 flex-1 text-[11px] leading-relaxed text-muted">
-        {article.excerpt}
-      </p>
-      <span className="mt-3 inline-flex items-center gap-1 text-xs font-extrabold text-emerald-700">
+      <p className="mt-1.5 line-clamp-2 flex-1 text-xs leading-relaxed text-muted">{article.excerpt}</p>
+      <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-brand-700">
         Read guide <ArrowRight size={13} aria-hidden="true" />
       </span>
     </div>
@@ -353,140 +350,137 @@ export const PastQuestionCard = ({
   item: PastQuestion;
   open: boolean;
   onToggle: () => void;
-}) => {
-  return (
-    <article className="rounded-2xl border border-line bg-white p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <Pill tone="emerald">{item.examBody}</Pill>
-        <Pill tone="slate">{item.year}</Pill>
-        <span className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
-          {item.subjectEmoji ?? '📘'} {item.subjectName ?? item.subjectSlug}
-        </span>
-        <span className="ml-auto text-[10px] font-semibold text-muted">{item.topic}</span>
-      </div>
-      <p className="mt-2.5 text-sm font-semibold leading-relaxed text-ink">{item.question}</p>
-      <ol className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
-        {item.options.map((option, index) => {
-          const isAnswer = open && index === item.answer;
-          return (
-            <li
-              key={option}
-              className={`flex items-start gap-2 rounded-xl border px-2.5 py-1.5 text-xs ${
-                isAnswer
-                  ? 'border-emerald-300 bg-emerald-50 font-bold text-emerald-900'
-                  : 'border-line bg-cream/40 text-ink'
-              }`}
-            >
-              <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span>
-              <span>{option}</span>
-              {isAnswer && <CheckCircle2 size={13} className="ml-auto shrink-0 text-emerald-600" />}
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={onToggle}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 text-[11px] font-extrabold text-emerald-800 hover:border-emerald-400"
-        >
-          {open ? 'Hide answer' : 'Show answer & explanation'}
-        </button>
-      </div>
-      {open && (
-        <p className="mt-2.5 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2 text-xs leading-relaxed text-emerald-900">
-          <span className="font-extrabold">
-            Answer: {String.fromCharCode(65 + item.answer)}.
-          </span>{' '}
-          {item.explanation}
-        </p>
-      )}
-    </article>
-  );
-};
+}) => (
+  <article className="border border-line bg-white p-4">
+    <div className="flex flex-wrap items-center gap-2">
+      <Pill tone="emerald">{item.examBody}</Pill>
+      <Pill tone="slate">{item.year}</Pill>
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
+        <ElearnIcon name={subjectIconKey(item.subjectSlug, item.subjectIcon)} size={13} />
+        {item.subjectName ?? item.subjectSlug}
+      </span>
+      <span className="ml-auto text-[10px] font-semibold text-muted">{item.topic}</span>
+    </div>
+    <p className="mt-2.5 text-sm font-semibold leading-relaxed text-ink">{item.question}</p>
+    <ol className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+      {item.options.map((option, index) => {
+        const isAnswer = open && index === item.answer;
+        return (
+          <li
+            key={option}
+            className={`flex items-start gap-2 rounded border px-2.5 py-1.5 text-xs ${
+              isAnswer
+                ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
+                : 'border-line bg-cream/40 text-ink'
+            }`}
+          >
+            <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span>
+            <span>{option}</span>
+            {isAnswer && <CheckCircle2 size={13} className="ml-auto shrink-0 text-brand-600" aria-hidden="true" />}
+          </li>
+        );
+      })}
+    </ol>
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line px-3 text-xs font-bold text-brand-800 hover:border-brand-500"
+      >
+        {open ? 'Hide answer' : 'Show answer & explanation'}
+      </button>
+    </div>
+    {open && (
+      <p className="mt-2.5 border border-brand-200 bg-brand-50 px-3 py-2 text-xs leading-relaxed text-brand-900">
+        <span className="font-extrabold">Answer: {String.fromCharCode(65 + item.answer)}.</span>{' '}
+        {item.explanation}
+      </p>
+    )}
+  </article>
+);
 
-export const QaCard = ({ thread }: { thread: QaThread }) => {
-  return (
-    <Link
-      to={`/elearning/questions/${thread.slug}`}
-      className="group block rounded-2xl border border-line bg-white p-4 transition hover:border-emerald-300"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <Pill tone={thread.category === 'Academic' ? 'sky' : 'amber'}>{thread.category}</Pill>
-        <span className="text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">
-          {thread.subjectName ?? 'General'}
-        </span>
-        <span className="ml-auto text-[10px] text-muted">{thread.createdAt}</span>
-      </div>
-      <h3 className="mt-2 text-sm font-extrabold leading-snug text-ink group-hover:text-emerald-800">
-        {thread.title}
-      </h3>
-      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{thread.body}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-3 text-[10px] font-semibold text-muted">
-        <span>
-          {thread.author} · {thread.authorRole}
-        </span>
-        <span className="ml-auto inline-flex items-center gap-1">
-          <ThumbsUp size={11} aria-hidden="true" /> {thread.upvotes}
-        </span>
-        <span className="inline-flex items-center gap-1">
-          <BookOpenCheck size={11} aria-hidden="true" /> {thread.answers.length}{' '}
-          {thread.answers.length === 1 ? 'answer' : 'answers'}
-        </span>
-      </div>
-    </Link>
-  );
-};
+export const QaCard = ({ thread }: { thread: QaThread }) => (
+  <Link
+    to={`/elearning/questions/${thread.slug}`}
+    className="group block border border-line bg-white p-4 transition hover:border-brand-500"
+  >
+    <div className="flex flex-wrap items-center gap-2">
+      <Pill tone={thread.category === 'Academic' ? 'sky' : 'amber'}>{thread.category}</Pill>
+      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
+        <ElearnIcon name={subjectIconKey(thread.subjectSlug, thread.subjectIcon)} size={13} />
+        {thread.subjectName ?? 'General'}
+      </span>
+      <span className="ml-auto text-[10px] text-muted">{thread.createdAt}</span>
+    </div>
+    <h3 className="mt-2 text-sm font-extrabold leading-snug text-ink group-hover:text-brand-700">
+      {thread.title}
+    </h3>
+    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{thread.body}</p>
+    <div className="mt-3 flex flex-wrap items-center gap-3 text-[10px] font-semibold text-muted">
+      <span>{thread.author} · {thread.authorRole}</span>
+      <span className="ml-auto inline-flex items-center gap-1">
+        <ThumbsUp size={11} aria-hidden="true" /> {thread.upvotes}
+      </span>
+      <span className="inline-flex items-center gap-1">
+        <MessageSquare size={11} aria-hidden="true" /> {thread.answers.length}{' '}
+        {thread.answers.length === 1 ? 'answer' : 'answers'}
+      </span>
+    </div>
+  </Link>
+);
 
 export const LeaderboardTable = ({
   entries,
   highlight,
   compact = false,
+  rankOffset = 0,
 }: {
   entries: LeaderboardEntry[];
   highlight?: string;
   compact?: boolean;
+  rankOffset?: number;
 }) => (
-  <ol className="overflow-hidden rounded-2xl border border-line bg-white">
+  <ol className="overflow-hidden border border-line bg-white">
     {entries.map((entry, index) => (
       <li
         key={entry.name}
         className={`flex items-center gap-3 px-4 py-3 ${index > 0 ? 'border-t border-line' : ''} ${
-          highlight === entry.name ? 'bg-emerald-50' : ''
+          highlight === entry.name ? 'bg-brand-50' : ''
         }`}
       >
         <span
           className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold ${
-            index < 3 ? 'bg-amber-100 text-amber-800' : 'bg-cream text-muted'
+            rankOffset + index < 3 ? 'bg-amber-100 text-amber-800' : 'bg-cream text-muted'
           }`}
         >
-          {index + 1}
+          {rankOffset + index + 1}
         </span>
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br text-sm font-extrabold text-white ${entry.tone}`}
           aria-hidden="true"
         >
-          {entry.name
-            .split(' ')
-            .map((part) => part[0])
-            .slice(0, 2)
-            .join('')}
+          {entry.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}
         </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5 truncate text-sm font-extrabold text-ink">
-            {entry.name} <span aria-hidden="true">{entry.badge}</span>
+            {entry.name}
+            <ElearnIcon
+              name={leaderboardIconKey(rankOffset + index)}
+              size={14}
+              className="shrink-0 text-brand-600"
+            />
           </span>
           <span className="block truncate text-[10px] font-semibold text-muted">
             {entry.className} · {entry.cbtCount} CBTs · {entry.accuracy}% accuracy
           </span>
         </span>
         {!compact && (
-          <span className="hidden text-right text-[10px] font-semibold text-muted sm:block">
-            🔥 {entry.streak} day streak
+          <span className="hidden items-center gap-1 text-[10px] font-semibold text-muted sm:inline-flex">
+            <Flame size={12} className="text-orange-500" aria-hidden="true" /> {entry.streak} day streak
           </span>
         )}
         <span className="shrink-0 text-right">
-          <span className="block text-sm font-extrabold text-emerald-800">{entry.xp.toLocaleString()}</span>
+          <span className="block text-sm font-extrabold text-brand-800">{entry.xp.toLocaleString()}</span>
           <span className="block text-[9px] font-bold uppercase tracking-wide text-muted">XP</span>
         </span>
       </li>
@@ -495,25 +489,26 @@ export const LeaderboardTable = ({
 );
 
 export const EmptyState = ({
-  emoji = '🔍',
+  icon = 'search',
   title,
   message,
   children,
 }: {
-  emoji?: string;
+  icon?: string;
   title: string;
   message?: string;
   children?: React.ReactNode;
 }) => (
-  <div className="rounded-2xl border border-dashed border-line bg-white px-5 py-10 text-center">
-    <p className="text-3xl" aria-hidden="true">
-      {emoji}
-    </p>
-    <p className="mt-2 text-sm font-extrabold text-ink">{title}</p>
+  <div className="border border-dashed border-line bg-white px-5 py-10 text-center">
+    <span className="mx-auto flex h-11 w-11 items-center justify-center rounded bg-brand-50 text-brand-700">
+      <ElearnIcon name={icon} size={21} />
+    </span>
+    <p className="mt-3 text-sm font-extrabold text-ink">{title}</p>
     {message && <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-muted">{message}</p>}
-    {children && <div className="mt-4 flex justify-center gap-2">{children}</div>}
+    {children && <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>}
   </div>
 );
 
 export const TrophyIcon = Trophy;
 export const ChevronRightIcon = ChevronRight;
+export const BookOpenIcon = BookOpenCheck;

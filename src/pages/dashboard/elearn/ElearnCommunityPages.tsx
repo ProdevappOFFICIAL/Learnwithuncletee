@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   EyeOff,
+  Flame,
   MessageSquare,
   RefreshCw,
   Send,
@@ -12,6 +13,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { elearnApi } from '@/lib/elearnApi';
+import { ElearnIcon, leaderboardIconKey } from '@/elearning/icons';
 import {
   btnDanger,
   btnGhost,
@@ -277,14 +279,19 @@ export const ElearnLeaderboardPage = () => {
               <li key={entry.userId ?? entry.name} className="grid grid-cols-[44px_1fr_auto] items-center gap-3 px-4 py-3 md:grid-cols-[60px_1.5fr_1fr_auto_auto_auto]">
                 <span className={`flex h-8 w-8 items-center justify-center rounded text-xs font-extrabold ${index < 3 ? 'bg-amber-100 text-amber-800' : 'bg-cream text-muted'}`}>{index + 1}</span>
                 <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 truncate text-xs font-extrabold text-ink">{entry.name} <span aria-hidden="true">{entry.badge}</span></span>
+                  <span className="flex items-center gap-1.5 truncate text-xs font-extrabold text-ink">
+                    {entry.name}
+                    <ElearnIcon name={leaderboardIconKey(index)} size={14} className="shrink-0 text-brand-600" />
+                  </span>
                   <span className="flex items-center gap-1 text-[10px] font-semibold text-muted md:hidden">
                     {entry.className} · {entry.cbtCount} CBTs · {entry.accuracy}% accuracy · streak {entry.streak}d
                   </span>
                 </span>
                 <span className="hidden truncate text-xs font-semibold text-muted md:block">{entry.className}</span>
                 <span className="hidden text-xs font-semibold text-muted md:block">{entry.cbtCount}</span>
-                <span className="hidden text-xs font-semibold text-muted md:block">{entry.accuracy}% · 🔥 {entry.streak}d</span>
+                <span className="hidden items-center gap-1 text-xs font-semibold text-muted md:inline-flex">
+                  {entry.accuracy}% · <Flame size={12} className="text-orange-500" aria-hidden="true" /> {entry.streak}d
+                </span>
                 <span className="text-right text-sm font-extrabold text-brand-800">{Number(entry.xp).toLocaleString()} <span className="text-[9px] font-extrabold uppercase text-muted">XP</span></span>
               </li>
             ))}

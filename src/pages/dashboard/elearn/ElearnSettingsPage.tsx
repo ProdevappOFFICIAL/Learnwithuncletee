@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Pencil, Plus, Save, Trash2 } from 'lucide-react';
 import { elearnApi } from '@/lib/elearnApi';
+import { ElearnIcon, contentIconKey } from '@/elearning/icons';
 import {
   btnDanger,
   btnGhost,
   btnPrimary,
   ErrorBanner,
   Field,
+  IconSelect,
   inputCls,
   LoadingBlock,
   PageHeader,
@@ -34,7 +36,7 @@ export const ElearnSettingsPage = () => {
   } = useElearnStaffList<any>('/upcoming-exams');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
-  const [form, setForm] = useState({ title: '', body: 'School Mock', date: '', daysLeft: 0, emoji: '📝', order: 0 });
+  const [form, setForm] = useState({ title: '', body: 'School Mock', date: '', daysLeft: 0, icon: 'calendar-days', order: 0 });
   const [savingMilestone, setSavingMilestone] = useState(false);
   const [milestoneError, setMilestoneError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -91,7 +93,7 @@ export const ElearnSettingsPage = () => {
 
   const openCreate = () => {
     setEditing(null);
-    setForm({ title: '', body: 'School Mock', date: '', daysLeft: 0, emoji: '📝', order: upcoming.length });
+    setForm({ title: '', body: 'School Mock', date: '', daysLeft: 0, icon: 'calendar-days', order: upcoming.length });
     setMilestoneError(null);
     setOpen(true);
   };
@@ -102,7 +104,7 @@ export const ElearnSettingsPage = () => {
       body: item.body ?? 'School Mock',
       date: item.date ?? '',
       daysLeft: Number(item.daysLeft) || 0,
-      emoji: item.emoji ?? '📝',
+      icon: contentIconKey(item.icon, 'calendar-days'),
       order: Number(item.order) || 0,
     });
     setMilestoneError(null);
@@ -221,7 +223,9 @@ export const ElearnSettingsPage = () => {
             <ul className="divide-y divide-line">
               {upcoming.map((item) => (
                 <li key={item.id} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-lg" aria-hidden="true">{item.emoji}</span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-700">
+                    <ElearnIcon name={contentIconKey(item.icon, 'calendar-days')} size={18} />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-extrabold text-ink">{item.title}</span>
                     <span className="block text-[10px] font-semibold text-muted">{item.body} · {item.date} · {item.daysLeft} days left</span>
@@ -253,9 +257,9 @@ export const ElearnSettingsPage = () => {
             <Field label="Exam body / label"><input value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} className={inputCls} /></Field>
             <Field label="Date text"><input value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} className={inputCls} placeholder="15 Feb 2027" /></Field>
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid gap-3 sm:grid-cols-[120px_1fr_120px]">
             <Field label="Days left"><input type="number" min={0} value={form.daysLeft} onChange={(e) => setForm({ ...form, daysLeft: Number(e.target.value) })} className={inputCls} /></Field>
-            <Field label="Emoji"><input value={form.emoji} onChange={(e) => setForm({ ...form, emoji: e.target.value })} className={inputCls} /></Field>
+            <Field label="Icon"><IconSelect value={form.icon} onChange={(icon) => setForm({ ...form, icon })} /></Field>
             <Field label="Order"><input type="number" value={form.order} onChange={(e) => setForm({ ...form, order: Number(e.target.value) })} className={inputCls} /></Field>
           </div>
         </form>
