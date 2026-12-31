@@ -269,8 +269,17 @@ export const elearnApi = {
     elearnRequest<T>(scope, path, { method: 'DELETE' }),
 };
 
-/** Public Elearn reads (no Authorization header) used by SSR-safe React Query hooks. */
+/**
+ * Public Elearn reads (no Authorization header) used by SSR-safe React Query
+ * hooks. Every public endpoint lives under `/api/public/elearn/*`, so paths
+ * like `/home` or `/subjects/mathematics` are normalised to that prefix.
+ */
 export const elearnPublic = {
-  get: <T = any>(path: string, query?: Query) =>
-    elearnRequest<T>(null, path, { method: 'GET', query, auth: false }),
+  get: <T = any>(path: string, query?: Query) => {
+    let normalized = path.startsWith('/') ? path : `/${path}`;
+    if (normalized !== '/public/elearn' && !normalized.startsWith('/public/elearn/')) {
+      normalized = `/public/elearn${normalized}`;
+    }
+    return elearnRequest<T>(null, normalized, { method: 'GET', query, auth: false });
+  },
 };
