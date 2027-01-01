@@ -1,4 +1,47 @@
 export type QuestionType = 'Objective' | 'Theory' | 'Practical';
+export type QuestionFormat = 'MCQ_SINGLE' | 'MCQ_MULTIPLE' | 'FILL_BLANK' | 'THEORY' | 'PRACTICAL';
+
+export interface TopicRef {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+export interface SharedContent {
+  id: string;
+  subjectId: string;
+  subjectSlug?: string;
+  subjectName?: string;
+  title: string;
+  caption?: string;
+  body: string;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED' | string;
+  questionCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface SharedContentRef {
+  id: string;
+  title: string;
+  caption?: string;
+  body: string;
+  status?: string;
+}
+
+export interface FillBlankConfig {
+  blanks: Array<{
+    id: string;
+    accepted: string[];
+    ignoreCase?: boolean;
+    numeric?: boolean;
+    tolerance?: number;
+  }>;
+}
+
+export interface MultiSelectConfig {
+  correctIndexes: number[];
+}
 
 export interface ExamYear {
   id: string;
@@ -115,9 +158,17 @@ export interface PracticeQuestion {
   examYear?: number | null;
   year?: number | null;
   questionType?: QuestionType;
+  questionFormat?: QuestionFormat;
+  questionFormatLabel?: string;
+  answerConfig?: FillBlankConfig | MultiSelectConfig | Record<string, any> | null;
+  blankIds?: string[];
   topicId?: string | null;
+  topicIds?: string[];
+  topics?: TopicRef[];
   topic: string;
   topicSlug?: string;
+  sharedContentId?: string | null;
+  sharedContent?: SharedContentRef | null;
   question: string;
   options: string[];
   diagramUrl?: string | null;
@@ -127,7 +178,7 @@ export interface PracticeQuestion {
   modelAnswer?: string;
   explanation?: string;
   difficulty?: string;
-  chosen?: number | null;
+  chosen?: any;
   order?: number;
   sessionOrder?: number;
   status?: string;
@@ -165,9 +216,17 @@ export interface PastQuestion {
   subjectName?: string;
   subjectIcon?: string | null;
   questionType: QuestionType;
+  questionFormat?: QuestionFormat;
+  questionFormatLabel?: string;
+  answerConfig?: FillBlankConfig | MultiSelectConfig | Record<string, any> | null;
+  blankIds?: string[];
   topicId?: string | null;
+  topicIds?: string[];
+  topics?: TopicRef[];
   topic: string;
   topicSlug?: string;
+  sharedContentId?: string | null;
+  sharedContent?: SharedContentRef | null;
   question: string;
   options: string[];
   answer?: number | null;
@@ -311,7 +370,7 @@ export interface PracticeResult {
   total: number;
   timeSpentSec: number;
   date: string;
-  answers: Record<string, number>;
+  answers: Record<string, any>;
   xpEarned?: number;
   saved?: boolean;
   durationMins?: number;

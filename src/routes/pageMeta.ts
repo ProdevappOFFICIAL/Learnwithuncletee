@@ -199,6 +199,8 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   entry(ROUTES.elearnVideos, 'Elearn Video Lessons'),
   entry(ROUTES.elearnNews, 'Elearn News & Tips'),
   entry(ROUTES.elearnQuestions, 'Elearn Question Bank'),
+  entry(`${ROUTES.elearnQuestions}/:examTypeId/:yearId/:subjectSlug/questions`, 'Elearn Question Bank'),
+  entry(`${ROUTES.elearnQuestions}/:examTypeId/:yearId/:subjectSlug/shared`, 'Elearn Shared Questions'),
   entry(`${ROUTES.elearnQuestions}/:examTypeId/:yearId/:subjectSlug/scan`, 'Elearn AI Question Scanner'),
   entry(ROUTES.elearnPracticeSets, 'Elearn Practice Sets'),
   entry(ROUTES.elearnAttempts, 'Elearn Attempts & Results'),

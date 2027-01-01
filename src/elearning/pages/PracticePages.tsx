@@ -19,6 +19,16 @@ import { elearnKeys, useElearnPublic } from '../api';
 import { ElearnIcon, subjectIconKey } from '../icons';
 import type { PracticeExam, PracticeExamDetail, PracticeQuestion, PracticeResult } from '../types';
 import { EmptyState, ExamCard, PageIntro, Pill, Ring, SectionTitle } from '../components/ElearningBits';
+import { RichText } from '../components/RichText';
+import { CorrectAnswerSummary, SharedContentPanel } from '../components/QuestionDisplay';
+import { QuestionAnswerInput } from '../components/QuestionAnswerInput';
+import {
+  formatLabel,
+  getQuestionFormat,
+  isAnsweredValue,
+  isCorrectOption,
+  isQuestionCorrect,
+} from '../questionUtils';
 import { useElearning } from '../state';
 
 const BODY_FILTERS: Array<'All' | PracticeExam['body']> = ['All', 'JAMB', 'WAEC', 'NECO', 'BECE', 'School'];
@@ -133,11 +143,11 @@ export const PracticeRoomPage = () => {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState((exam?.durationMins ?? 0) * 60);
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [answers, setAnswers] = useState<Record<string, any>>({});
   const [flagged, setFlagged] = useState<Record<string, boolean>>({});
   const finishedRef = useRef(false);
 
-  const answeredCount = Object.keys(answers).length;
+  const answeredCount = questions.filter((question) => isAnsweredValue(question, answers[question.id])).length;
   const totalSeconds = (exam?.durationMins ?? 0) * 60;
   const current = questions[index];
 
@@ -334,6 +344,7 @@ export const PracticeRoomPage = () => {
               <span className="rounded bg-brand-900 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-white">
                 Question {index + 1} of {questions.length}
               </span>
+              <Pill tone="slate">{current.questionFormatLabel || formatLabel(getQuestionFormat(current))}</Pill>
               {current.topic && <Pill tone="slate">{current.topic}</Pill>}
             </div>
             <button
@@ -348,29 +359,12 @@ export const PracticeRoomPage = () => {
             </button>
           </div>
 
-          <h2 className="mt-4 text-base font-extrabold leading-relaxed text-ink sm:text-lg">{current.question}</h2>
-
-          <div className="mt-4 grid gap-2" role="radiogroup" aria-label="Answer options">
-            {current.options.map((option, optionIndex) => {
-              const selected = answers[current.id] === optionIndex;
-              return (
-                <button
-                  key={option}
-                  type="button"
-                  role="radio"
-                  aria-checked={selected}
-                  onClick={() => setAnswers((prev) => ({ ...prev, [current.id]: optionIndex }))}
-                  className={`flex min-h-12 items-start gap-3 rounded border px-4 py-3 text-left text-sm transition ${
-                    selected ? 'border-brand-500 bg-brand-50 font-bold text-brand-900 ring-1 ring-brand-500' : 'border-line bg-white text-ink hover:border-brand-300 hover:bg-brand-50/40'
-                  }`}
-                >
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-extrabold ${selected ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-white text-muted'}`}>
-                    {String.fromCharCode(65 + optionIndex)}
-                  </span>
-                  <span className="min-w-0 flex-1 leading-relaxed">{option}</span>
-                </button>
-              );
-            })}
+          <div className="mt-4">
+            <QuestionAnswerInput
+              question={current}
+              value={answers[current.id]}
+              onChange={(value) => setAnswers((prev) => ({ ...prev, [current.id]: value }))}
+            />
           </div>
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
@@ -409,7 +403,7 @@ export const PracticeRoomPage = () => {
           <div className="mt-3 grid grid-cols-8 gap-1.5 lg:grid-cols-5">
             {questions.map((question, questionIndex) => {
               const isCurrent = questionIndex === index;
-              const isAnswered = answers[question.id] !== undefined;
+              const isAnswered = isAnsweredValue(question, answers[question.id]);
               const isFlagged = Boolean(flagged[question.id]);
               return (
                 <button
@@ -472,10 +466,10 @@ export const PracticeResultPage = () => {
   }
 
   const questions = stored.questions ?? [];
-  const wrongCount = questions.filter((q) => stored.answers[q.id] !== q.answer).length;
-  const unanswered = questions.filter((q) => stored.answers[q.id] === undefined).length;
+  const wrongCount = questions.filter((q) => !isQuestionCorrect(q, stored.answers[q.id])).length;
+  const unanswered = questions.filter((q) => !isAnsweredValue(q, stored.answers[q.id])).length;
   const passed = stored.percent >= PASS_MARK;
-  const visibleQuestions = reviewMode === 'wrong' ? questions.filter((q) => stored.answers[q.id] !== q.answer) : questions;
+  const visibleQuestions = reviewMode === 'wrong' ? questions.filter((q) => !isQuestionCorrect(q, stored.answers[q.id])) : questions;
 
   return (
     <div>
@@ -565,43 +559,89 @@ export const PracticeResultPage = () => {
             {visibleQuestions.map((question) => {
               const questionNumber = questions.findIndex((item) => item.id === question.id) + 1;
               const chosen = stored.answers[question.id];
-              const correct = chosen === question.answer;
+              const answered = isAnsweredValue(question, chosen);
+              const correct = isQuestionCorrect(question, chosen);
+              const format = getQuestionFormat(question);
+              const isAuto = format !== 'THEORY' && format !== 'PRACTICAL';
+              const isFill = format === 'FILL_BLANK';
+              const chosenList = format === 'MCQ_MULTIPLE' && Array.isArray(chosen) ? chosen.map(Number) : [];
+              const blankStates: Record<string, boolean | undefined> = {};
+              if (isFill && chosen && typeof chosen === 'object') {
+                const config = (question.answerConfig ?? {}) as any;
+                const blanks = Array.isArray(config.blanks) ? config.blanks : [];
+                for (const blank of blanks) {
+                  const answer = String((chosen as any)?.[blank.id] ?? '').trim();
+                  const accepted = (blank.accepted ?? []).map((item: string) => String(item).trim().toLowerCase());
+                  blankStates[blank.id] = answer ? accepted.includes(answer.toLowerCase()) : false;
+                }
+              }
               return (
                 <li key={question.id} className="rounded border border-line bg-white p-4 sm:p-5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="rounded bg-brand-900 px-2.5 py-0.5 text-[10px] font-extrabold text-white">Q{questionNumber}</span>
+                    <Pill tone={isAuto ? 'sky' : 'amber'}>{question.questionFormatLabel || formatLabel(format)}</Pill>
                     <span className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">
                       <ElearnIcon name={subjectIconKey(question.subjectSlug, question.subjectIcon)} size={13} />{' '}
-                      {question.subjectName ?? question.subjectSlug} · {question.topic}
+                      {question.subjectName ?? question.subjectSlug} · {(question.topics ?? []).map((topic) => topic.name).join(' · ') || question.topic}
                     </span>
-                    <span className={`ml-auto inline-flex items-center gap-1 rounded px-2.5 py-0.5 text-[10px] font-extrabold ${correct ? 'bg-brand-50 text-brand-800' : chosen === undefined ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-800'}`}>
-                      {correct ? (<><CheckCircle2 size={12} aria-hidden="true" /> Correct</>) : chosen === undefined ? (<><AlertTriangle size={12} aria-hidden="true" /> Not answered</>) : (<><XCircle size={12} aria-hidden="true" /> Wrong</>)}
+                    <span className={`ml-auto inline-flex items-center gap-1 rounded px-2.5 py-0.5 text-[10px] font-extrabold ${correct ? 'bg-brand-50 text-brand-800' : !answered ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-800'}`}>
+                      {correct ? (<><CheckCircle2 size={12} aria-hidden="true" /> Correct</>) : !answered ? (<><AlertTriangle size={12} aria-hidden="true" /> Not answered</>) : (<><XCircle size={12} aria-hidden="true" /> Wrong</>)}
                     </span>
                   </div>
-                  <p className="mt-2.5 text-sm font-extrabold leading-relaxed text-ink">{question.question}</p>
-                  <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
-                    {question.options.map((option, optionIndex) => {
-                      const isCorrect = optionIndex === question.answer;
-                      const isChosen = optionIndex === chosen;
-                      return (
-                        <li
-                          key={option}
-                          className={`flex items-start gap-2 rounded border px-3 py-2 text-xs ${
-                            isCorrect ? 'border-brand-300 bg-brand-50 font-bold text-brand-900' : isChosen ? 'border-rose-300 bg-rose-50 text-rose-900' : 'border-line bg-white text-ink'
-                          }`}
-                        >
-                          <span className="font-extrabold">{String.fromCharCode(65 + optionIndex)}.</span>
-                          <span className="min-w-0 flex-1">{option}</span>
-                          {isCorrect && <CheckCircle2 size={14} className="shrink-0 text-brand-600" aria-hidden="true" />}
-                          {isChosen && !isCorrect && <XCircle size={14} className="shrink-0 text-rose-600" aria-hidden="true" />}
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  {question.sharedContent && (
+                    <div className="mt-2.5">
+                      <SharedContentPanel shared={question.sharedContent} />
+                    </div>
+                  )}
+                  <div className="mt-2.5">
+                    <RichText
+                      content={question.question}
+                      className="text-sm font-extrabold leading-relaxed text-ink"
+                      blankValues={isFill && chosen && typeof chosen === 'object' ? chosen : undefined}
+                      blankStates={blankStates}
+                    />
+                  </div>
+                  {question.diagramUrl && (
+                    <img src={question.diagramUrl} alt="Question diagram" className="mt-2.5 max-h-60 w-auto max-w-full rounded border border-line bg-white object-contain p-1" />
+                  )}
+                  {isFill ? (
+                    <div className="mt-2.5 rounded border border-brand-100 bg-brand-50/70 px-3 py-2 text-xs leading-relaxed text-brand-900">
+                      <CorrectAnswerSummary question={question} />
+                    </div>
+                  ) : (
+                    question.options.length > 0 && (
+                      <ul className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+                        {question.options.map((option, optionIndex) => {
+                          const isCorrect = isCorrectOption(question, optionIndex);
+                          const isChosen = format === 'MCQ_MULTIPLE' ? chosenList.includes(optionIndex) : Number(chosen) === optionIndex;
+                          return (
+                            <li
+                              key={`${optionIndex}-${option}`}
+                              className={`flex items-start gap-2 rounded border px-3 py-2 text-xs ${
+                                isCorrect ? 'border-brand-300 bg-brand-50 font-bold text-brand-900' : isChosen ? 'border-rose-300 bg-rose-50 text-rose-900' : 'border-line bg-white text-ink'
+                              }`}
+                            >
+                              <span className="font-extrabold">{String.fromCharCode(65 + optionIndex)}.</span>
+                              <RichText content={option} className="min-w-0 flex-1 text-xs leading-relaxed" />
+                              {isCorrect && <CheckCircle2 size={14} className="shrink-0 text-brand-600" aria-hidden="true" />}
+                              {isChosen && !isCorrect && <XCircle size={14} className="shrink-0 text-rose-600" aria-hidden="true" />}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )
+                  )}
+                  {!isAuto && question.modelAnswer && (
+                    <div className="mt-2.5 rounded border border-brand-100 bg-brand-50/70 px-3 py-2 text-xs leading-relaxed text-brand-900">
+                      <p className="font-extrabold">Model answer</p>
+                      <RichText content={question.modelAnswer} className="mt-1 text-xs text-brand-900" />
+                    </div>
+                  )}
                   {question.explanation && (
-                    <p className="mt-2.5 rounded border border-brand-100 bg-brand-50/70 px-3 py-2 text-xs leading-relaxed text-brand-900">
-                      <span className="font-extrabold">Explanation: </span>{question.explanation}
-                    </p>
+                    <div className="mt-2.5 rounded border border-brand-100 bg-brand-50/70 px-3 py-2 text-xs leading-relaxed text-brand-900">
+                      <span className="font-extrabold">Explanation: </span>
+                      <RichText content={question.explanation} className="mt-1 text-xs text-brand-900" />
+                    </div>
                   )}
                 </li>
               );

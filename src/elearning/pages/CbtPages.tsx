@@ -11,7 +11,6 @@ import {
   ChevronRight,
   Clock,
   Flag,
-  Image as ImageIcon,
   Loader2,
   Minus,
   Play,
@@ -32,6 +31,16 @@ import type {
   PracticeResult,
 } from '../types';
 import { EmptyState, PageIntro, Pill, SectionTitle } from '../components/ElearningBits';
+import { RichText } from '../components/RichText';
+import { CorrectAnswerSummary, SharedContentPanel } from '../components/QuestionDisplay';
+import { QuestionAnswerInput } from '../components/QuestionAnswerInput';
+import {
+  formatLabel,
+  getQuestionFormat,
+  isAnsweredValue,
+  isCorrectOption,
+  isQuestionCorrect,
+} from '../questionUtils';
 import {
   createCbtSession,
   getCbtResult,
@@ -1320,7 +1329,7 @@ export const CbtRoomPage = () => {
   const [session, setSession] = useState<CbtSessionInProgress | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [answers, setAnswers] = useState<Record<string, any>>({});
   const [flagged, setFlagged] = useState<Set<string>>(new Set());
   const [current, setCurrent] = useState(0);
   const [remaining, setRemaining] = useState(0);
@@ -1369,10 +1378,12 @@ export const CbtRoomPage = () => {
         throw new Error('Could not load this CBT session.');
       }
       setSession(sessionData);
-      const initialAnswers: Record<string, number> = {};
+      const initialAnswers: Record<string, any> = {};
       const initialFlagged = new Set<string>();
       for (const question of sessionData.questions) {
-        if (typeof question.chosenOption === 'number') initialAnswers[question.id] = question.chosenOption;
+        const saved: any = (question as any).savedAnswer;
+        if (saved !== undefined && saved !== null) initialAnswers[question.id] = saved;
+        else if (typeof question.chosenOption === 'number') initialAnswers[question.id] = question.chosenOption;
         if (question.flagged) initialFlagged.add(question.id);
       }
       setAnswers(initialAnswers);
@@ -1484,17 +1495,13 @@ export const CbtRoomPage = () => {
       </EmptyState>
     );
   }
-  const selected = answers[question.id];
-  const answeredCount = questions.filter((item) => typeof answers[item.id] === 'number').length;
+  const answeredCount = questions.filter((item) => isAnsweredValue(item, answers[item.id])).length;
   const flaggedCount = questions.filter((item) => flagged.has(item.id)).length;
   const isFlagged = flagged.has(question.id);
   const isLast = current === questions.length - 1;
   const timerTone =
     remaining <= 60 ? 'bg-rose-600 text-white' : remaining <= 300 ? 'bg-amber-500 text-white' : 'bg-brand-900 text-white';
 
-  const choose = (optionIndex: number) => {
-    setAnswers((prev) => ({ ...prev, [question.id]: optionIndex }));
-  };
   const toggleFlag = () => {
     setFlagged((prev) => {
       const next = new Set(prev);
@@ -1550,7 +1557,10 @@ export const CbtRoomPage = () => {
               {question.subjectName ?? question.subjectSlug}
             </span>
             {question.year && <Pill tone="slate">{question.year}</Pill>}
-            {question.topic && <Pill tone="emerald">{question.topic}</Pill>}
+            <Pill tone="slate">{question.questionFormatLabel || formatLabel(getQuestionFormat(question))}</Pill>
+            {(question.topic || (question.topics ?? []).length > 0) && (
+              <Pill tone="emerald">{(question.topics ?? []).map((topic) => topic.name).join(' · ') || question.topic}</Pill>
+            )}
             <button
               type="button"
               onClick={toggleFlag}
@@ -1565,51 +1575,13 @@ export const CbtRoomPage = () => {
             </button>
           </div>
 
-          <p className="mt-4 whitespace-pre-line text-base font-semibold leading-relaxed text-ink">
-            {question.question}
-          </p>
-
-          {question.diagramUrl && (
-            <figure className="mt-3">
-              <img
-                src={question.diagramUrl}
-                alt={`Diagram for question ${current + 1}`}
-                className="max-h-72 w-auto max-w-full rounded border border-line bg-white object-contain p-1"
-              />
-              <figcaption className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-muted">
-                <ImageIcon size={11} aria-hidden="true" /> Diagram
-              </figcaption>
-            </figure>
-          )}
-
-          <ol className="mt-5 grid gap-2.5">
-            {question.options.map((option, index) => {
-              const active = selected === index;
-              return (
-                <li key={`${index}-${option}`}>
-                  <button
-                    type="button"
-                    onClick={() => choose(index)}
-                    aria-pressed={active}
-                    className={`flex w-full items-start gap-3 rounded border px-3.5 py-3 text-left text-sm transition ${
-                      active
-                        ? 'border-brand-600 bg-brand-50 font-bold text-brand-900'
-                        : 'border-line bg-white text-ink hover:border-brand-400'
-                    }`}
-                  >
-                    <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-xs font-extrabold ${
-                        active ? 'border-brand-700 bg-brand-700 text-white' : 'border-line bg-white text-brand-800'
-                      }`}
-                    >
-                      {String.fromCharCode(65 + index)}
-                    </span>
-                    <span className="pt-0.5 leading-relaxed">{option}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+          <div className="mt-4">
+            <QuestionAnswerInput
+              question={question}
+              value={answers[question.id]}
+              onChange={(value) => setAnswers((prev) => ({ ...prev, [question.id]: value }))}
+            />
+          </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
             <button
@@ -1647,7 +1619,7 @@ export const CbtRoomPage = () => {
             <div className="mt-3 grid grid-cols-6 gap-1.5 sm:grid-cols-8 lg:grid-cols-6">
               {questions.map((item, index) => {
                 const isCurrent = index === current;
-                const answered = typeof answers[item.id] === 'number';
+                const answered = isAnsweredValue(item, answers[item.id]);
                 const flag = flagged.has(item.id);
                 return (
                   <button
@@ -1692,7 +1664,7 @@ export const CbtRoomPage = () => {
             <ul className="mt-2 space-y-1.5">
               {(session.subjects ?? []).map((item) => {
                 const answeredInSubject = questions.filter(
-                  (q) => q.subjectSlug === item.subjectSlug && typeof answers[q.id] === 'number',
+                  (q) => q.subjectSlug === item.subjectSlug && isAnsweredValue(q, answers[q.id]),
                 ).length;
                 return (
                   <li key={item.subjectSlug} className="flex items-center justify-between gap-2 text-xs">
@@ -1871,10 +1843,23 @@ export const CbtResultPage = () => {
         <SectionTitle eyebrow="Corrections" title="Review every question" />
         <div className="space-y-3">
           {questions.map((item, index) => {
-            const answer = item.answer ?? item.answerIndex ?? null;
             const chosen = item.chosen ?? null;
-            const isCorrect = chosen != null && answer != null && chosen === answer;
-            const isUnanswered = chosen == null;
+            const answered = isAnsweredValue(item, chosen);
+            const isCorrect = isQuestionCorrect(item, chosen);
+            const format = getQuestionFormat(item);
+            const isAuto = format !== 'THEORY' && format !== 'PRACTICAL';
+            const isFill = format === 'FILL_BLANK';
+            const chosenList = format === 'MCQ_MULTIPLE' && Array.isArray(chosen) ? chosen.map(Number) : [];
+            const blankStates: Record<string, boolean | undefined> = {};
+            if (isFill && chosen && typeof chosen === 'object') {
+              const config = (item.answerConfig ?? {}) as any;
+              const blanks = Array.isArray(config.blanks) ? config.blanks : [];
+              for (const blank of blanks) {
+                const answer = String((chosen as any)?.[blank.id] ?? '').trim();
+                const accepted = (blank.accepted ?? []).map((value: string) => String(value).trim().toLowerCase());
+                blankStates[blank.id] = answer ? accepted.includes(answer.toLowerCase()) : false;
+              }
+            }
             return (
               <article key={item.id} className="border border-line bg-white p-4 sm:p-5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1886,26 +1871,41 @@ export const CbtResultPage = () => {
                     {item.subjectName}
                   </span>
                   {item.year && <Pill tone="slate">{item.year}</Pill>}
-                  {item.topic && <Pill tone="emerald">{item.topic}</Pill>}
+                  <Pill tone={isAuto ? 'sky' : 'amber'}>{item.questionFormatLabel || formatLabel(format)}</Pill>
+                  {(item.topic || (item.topics ?? []).length > 0) && (
+                    <Pill tone="emerald">{(item.topics ?? []).map((topic) => topic.name).join(' · ') || item.topic}</Pill>
+                  )}
                   <span
                     className={`ml-auto inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-extrabold ${
                       isCorrect
                         ? 'bg-brand-50 text-brand-800'
-                        : isUnanswered
+                        : !answered
                           ? 'bg-slate-100 text-slate-600'
                           : 'bg-rose-50 text-rose-700'
                     }`}
                   >
                     {isCorrect ? (
                       <><CheckCircle2 size={12} aria-hidden="true" /> Correct</>
-                    ) : isUnanswered ? (
+                    ) : !answered ? (
                       <>Not answered</>
                     ) : (
                       <><XCircle size={12} aria-hidden="true" /> Incorrect</>
                     )}
                   </span>
                 </div>
-                <p className="mt-3 whitespace-pre-line text-sm font-semibold leading-relaxed text-ink">{item.question}</p>
+                {item.sharedContent && (
+                  <div className="mt-3">
+                    <SharedContentPanel shared={item.sharedContent} />
+                  </div>
+                )}
+                <div className="mt-3">
+                  <RichText
+                    content={item.question}
+                    className="text-sm font-semibold leading-relaxed text-ink"
+                    blankValues={isFill && chosen && typeof chosen === 'object' ? chosen : undefined}
+                    blankStates={blankStates}
+                  />
+                </div>
                 {item.diagramUrl && (
                   <img
                     src={item.diagramUrl}
@@ -1913,44 +1913,58 @@ export const CbtResultPage = () => {
                     className="mt-3 max-h-64 w-auto max-w-full rounded border border-line bg-white object-contain p-1"
                   />
                 )}
-                <ol className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {item.options.map((option, optionIndex) => {
-                    const isAnswer = answer === optionIndex;
-                    const isChosen = chosen === optionIndex;
-                    return (
-                      <li
-                        key={`${optionIndex}-${option}`}
-                        className={`flex items-start gap-2 rounded border px-3 py-2 text-xs leading-relaxed ${
-                          isAnswer
-                            ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
-                            : isChosen
-                              ? 'border-rose-300 bg-rose-50 text-rose-800'
-                              : 'border-line bg-cream/40 text-ink'
-                        }`}
-                      >
-                        <span className="font-extrabold">{String.fromCharCode(65 + optionIndex)}.</span>
-                        <span>{option}</span>
-                        <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] font-extrabold">
-                          {isAnswer && (
-                            <>
-                              <CheckCircle2 size={13} aria-hidden="true" /> Correct
-                            </>
-                          )}
-                          {isChosen && !isAnswer && (
-                            <>
-                              <XCircle size={13} aria-hidden="true" /> Your answer
-                            </>
-                          )}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ol>
+                {isFill ? (
+                  <div className="mt-3 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs leading-relaxed text-brand-900">
+                    <CorrectAnswerSummary question={item} />
+                  </div>
+                ) : (
+                  item.options.length > 0 && (
+                    <ol className="mt-3 grid gap-2 sm:grid-cols-2">
+                      {item.options.map((option, optionIndex) => {
+                        const isAnswer = isCorrectOption(item, optionIndex);
+                        const isChosen = format === 'MCQ_MULTIPLE' ? chosenList.includes(optionIndex) : Number(chosen) === optionIndex;
+                        return (
+                          <li
+                            key={`${optionIndex}-${option}`}
+                            className={`flex items-start gap-2 rounded border px-3 py-2 text-xs leading-relaxed ${
+                              isAnswer
+                                ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
+                                : isChosen
+                                  ? 'border-rose-300 bg-rose-50 text-rose-800'
+                                  : 'border-line bg-cream/40 text-ink'
+                            }`}
+                          >
+                            <span className="font-extrabold">{String.fromCharCode(65 + optionIndex)}.</span>
+                            <RichText content={option} className="min-w-0 flex-1 text-xs leading-relaxed" />
+                            <span className="ml-auto flex shrink-0 items-center gap-1 text-[10px] font-extrabold">
+                              {isAnswer && (
+                                <>
+                                  <CheckCircle2 size={13} aria-hidden="true" /> Correct
+                                </>
+                              )}
+                              {isChosen && !isAnswer && (
+                                <>
+                                  <XCircle size={13} aria-hidden="true" /> Your answer
+                                </>
+                              )}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  )
+                )}
+                {!isAuto && item.modelAnswer && (
+                  <div className="mt-3 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs leading-relaxed text-brand-900">
+                    <p className="font-extrabold">Model answer</p>
+                    <RichText content={item.modelAnswer} className="mt-1 text-xs text-brand-900" />
+                  </div>
+                )}
                 {item.explanation && (
-                  <p className="mt-3 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs leading-relaxed text-brand-900">
+                  <div className="mt-3 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs leading-relaxed text-brand-900">
                     <span className="font-extrabold">Explanation: </span>
-                    {item.explanation}
-                  </p>
+                    <RichText content={item.explanation} className="mt-1 text-xs text-brand-900" />
+                  </div>
                 )}
               </article>
             );

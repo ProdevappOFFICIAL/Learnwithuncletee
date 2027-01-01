@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -9,24 +9,34 @@ import {
   ImagePlus,
   Loader2,
   Plus,
+  RefreshCw,
   Sparkles,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import { elearnApi } from '@/lib/elearnApi';
+import { ELEARN_API_BASE, elearnApi, elearnTokenStore } from '@/lib/elearnApi';
 import { ROUTES } from '@/routes/paths';
 import { compressImageFile } from '@/elearning/imageUtils';
 import { renderPdfToImages } from '@/elearning/pdfToImages';
+import { RichText } from '@/elearning/components/RichText';
+import {
+  FORMAT_OPTIONS,
+  extractBlankIds,
+  formatLabel,
+  getQuestionFormat,
+  parseAcceptedInput,
+} from '@/elearning/questionUtils';
+import type { QuestionFormat } from '@/elearning/types';
 import {
   btnGhost,
   btnPrimary,
   ErrorBanner,
-  inputCls,
-  LoadingBlock,
   PageHeader,
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
+
+const RichEditor = lazy(() => import('@/lib/mdxEditor').then((m) => ({ default: m.RichEditor })));
 
 const MAX_PAGES = 12;
 const MAX_TOTAL_CHARS = 17_000_000;
@@ -44,88 +54,61 @@ interface ScanPageItem {
   dataUrl: string;
 }
 
-interface ScanJob {
+interface ScanJobSummary {
   id: string;
-  status: 'QUEUED' | 'PROCESSING' | 'REVIEW_READY' | 'IMPORTED' | 'FAILED' | string;
+  status: string;
   stage: string;
   progress: number;
   message: string;
   error?: string | null;
-  result?: {
-    questions?: any[];
-    scope?: any;
-    warnings?: string[];
-  } | null;
+  examTypeId?: string;
+  examYearId?: string;
+  subjectId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  draftCount?: number;
+  pageCount?: number;
 }
 
-interface ScanDraft {
+interface ScanDraftItem {
   id: string;
+  jobId: string;
   pageIndex: number;
+  position: number;
   sourceQuestionNumber: number;
-  questionType: 'Objective' | 'Theory' | 'Practical';
-  question: string;
-  options: string[];
-  answerIndex: number | null;
-  modelAnswer: string;
-  explanation: string;
-  topic: string;
-  topicSuggestion: string;
-  topicId: string | null;
-  newTopicMode: boolean;
-  confirmNewTopic: boolean;
-  difficulty: 'Easy' | 'Medium' | 'Hard';
-  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
-  diagramUrl: string | null;
-  diagramDescription: string;
-  confidence?: number;
-  needsReview: boolean;
-  reviewNotes: string[];
-  selected: boolean;
-  expanded: boolean;
+  stage: string;
+  version: number;
+  importedQuestionId?: string | null;
+  data: any;
+  updatedAt?: string;
 }
 
-const buildDrafts = (questions: any[], topics: any[]): ScanDraft[] =>
-  questions.map((q, index) => {
-    const suggestion = String(q.topic ?? '').trim();
-    const existing = suggestion
-      ? topics.find((topic: any) => String(topic.name).toLowerCase() === suggestion.toLowerCase())
-      : undefined;
-    const questionTypeRaw = String(q.questionType ?? 'Objective');
-    const questionType: ScanDraft['questionType'] =
-      questionTypeRaw === 'Theory' ? 'Theory' : questionTypeRaw === 'Practical' ? 'Practical' : 'Objective';
-    const options = Array.isArray(q.options) ? q.options.map(String) : [];
-    const rawAnswer = q.answerIndex;
-    const answerIndex =
-      questionType === 'Objective' && Number.isInteger(Number(rawAnswer))
-        ? Math.max(0, Math.min(Math.max(0, options.length - 1), Number(rawAnswer)))
-        : null;
-    const needsReview = Boolean(q.needsReview);
-    return {
-      id: String(q.id ?? makeId()),
-      pageIndex: Number(q.pageIndex) || 0,
-      sourceQuestionNumber: Number(q.sourceQuestionNumber) || index + 1,
-      questionType,
-      question: String(q.question ?? ''),
-      options: options.length ? options : ['', '', '', ''],
-      answerIndex,
-      modelAnswer: String(q.modelAnswer ?? ''),
-      explanation: String(q.explanation ?? ''),
-      topic: existing ? String(existing.name) : suggestion,
-      topicSuggestion: suggestion,
-      topicId: existing ? String(existing.id) : null,
-      newTopicMode: !existing && Boolean(suggestion),
-      confirmNewTopic: false,
-      difficulty: q.difficulty === 'Easy' ? 'Easy' : q.difficulty === 'Hard' ? 'Hard' : 'Medium',
-      status: 'DRAFT',
-      diagramUrl: q.diagramUrl ?? null,
-      diagramDescription: String(q.diagramDescription ?? ''),
-      confidence: Number.isFinite(Number(q.confidence)) ? Number(q.confidence) : undefined,
-      needsReview,
-      reviewNotes: Array.isArray(q.reviewNotes) ? q.reviewNotes.map(String) : [],
-      selected: !needsReview,
-      expanded: needsReview || index === 0,
-    };
-  });
+const ensureDraftData = (data: any) => {
+  const format = getQuestionFormat(data);
+  return {
+    questionFormat: format,
+    question: String(data?.question ?? ''),
+    options: Array.isArray(data?.options) ? data.options.map(String) : ['', '', '', ''],
+    answerIndex: typeof data?.answerIndex === 'number' ? data.answerIndex : 0,
+    answerConfig: data?.answerConfig && typeof data.answerConfig === 'object' ? data.answerConfig : null,
+    modelAnswer: String(data?.modelAnswer ?? ''),
+    explanation: String(data?.explanation ?? ''),
+    topicSuggestions: Array.isArray(data?.topicSuggestions) ? data.topicSuggestions.map(String) : [],
+    topicIds: Array.isArray(data?.topicIds) ? data.topicIds.map(String) : [],
+    newTopics: Array.isArray(data?.newTopics) ? data.newTopics.map(String) : [],
+    sharedContentId: data?.sharedContentId ?? '',
+    difficulty: ['Easy', 'Medium', 'Hard'].includes(String(data?.difficulty)) ? data.difficulty : 'Medium',
+    status: ['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(String(data?.status)) ? data.status : 'DRAFT',
+    diagramUrl: data?.diagramUrl ?? null,
+    diagramDescription: String(data?.diagramDescription ?? ''),
+    confidence: Number.isFinite(Number(data?.confidence)) ? Number(data.confidence) : undefined,
+    needsReview: Boolean(data?.needsReview),
+    reviewNotes: Array.isArray(data?.reviewNotes) ? data.reviewNotes.map(String) : [],
+    pageIndex: Number(data?.pageIndex) || 0,
+    position: Number(data?.position) || 0,
+    sourceQuestionNumber: Number(data?.sourceQuestionNumber) || 0,
+  };
+};
 
 const confidenceTone = (value?: number) => {
   if (value === undefined || !Number.isFinite(value)) return 'text-muted';
@@ -134,18 +117,34 @@ const confidenceTone = (value?: number) => {
   return 'text-rose-700';
 };
 
+const stageLabel = (stage: string) => {
+  if (stage === 'EXTRACTED') return 'Extracted — solving';
+  if (stage === 'SOLVING') return 'AI solving & verifying';
+  if (stage === 'READY') return 'Ready to review';
+  if (stage === 'IMPORTED') return 'Added to bank';
+  if (stage === 'FAILED') return 'Failed';
+  return stage;
+};
+
 export const ElearnQuestionScanPage = () => {
   const { examTypeId, yearId, subjectSlug } = useParams<{
     examTypeId: string;
+    examYearId?: string;
     yearId: string;
     subjectSlug: string;
   }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const jobId = searchParams.get('jobId');
+  const setJobIdParam = (id: string | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set('jobId', id);
+    else next.delete('jobId');
+    setSearchParams(next, { replace: true });
+  };
 
   const { data: examTypes = [] } = useElearnStaffList<any>('/exam-types');
   const examType = examTypes.find((type: any) => type.id === examTypeId);
-  const { data: years = [] } = useElearnStaffList<any>(
-    examTypeId ? `/exam-types/${examTypeId}/years` : null,
-  );
+  const { data: years = [] } = useElearnStaffList<any>(examTypeId ? `/exam-types/${examTypeId}/years` : null);
   const year = years.find((item: any) => item.id === yearId);
   const { data: subjects = [] } = useElearnStaffList<any>(
     examTypeId && yearId
@@ -156,11 +155,11 @@ export const ElearnQuestionScanPage = () => {
   const { data: topics = [], reload: reloadTopics } = useElearnStaffList<any>(
     subjectSlug ? `/topics?subject=${encodeURIComponent(subjectSlug)}` : null,
   );
-  const topicsRef = useRef<any[]>(topics);
-  topicsRef.current = topics;
-
+  const { data: sharedContents = [] } = useElearnStaffList<any>(
+    subjectSlug ? `/shared-contents?subjectSlug=${encodeURIComponent(subjectSlug)}` : null,
+  );
   const isWaec = examType?.slug === 'waec';
-  const bankHref = `${ROUTES.elearnQuestions}/${examTypeId}/${yearId}/${subjectSlug}`;
+  const bankHref = `${ROUTES.elearnQuestions}/${examTypeId}/${yearId}/${subjectSlug}/questions`;
 
   // Upload state
   const [pages, setPages] = useState<ScanPageItem[]>([]);
@@ -171,75 +170,262 @@ export const ElearnQuestionScanPage = () => {
   const [startError, setStartError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
 
-  // Job state
-  const [jobId, setJobId] = useState<string | null>(null);
-  const [job, setJob] = useState<ScanJob | null>(null);
-  const [pollNonce, setPollNonce] = useState(0);
+  // Job + streaming state
+  const [job, setJob] = useState<ScanJobSummary | null>(null);
+  const [drafts, setDrafts] = useState<ScanDraftItem[]>([]);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [streamMode, setStreamMode] = useState<'connecting' | 'streaming' | 'polling' | 'closed'>('connecting');
   const [pollError, setPollError] = useState<string | null>(null);
-  const initializedRef = useRef(false);
-
-  // Review state
-  const [drafts, setDrafts] = useState<ScanDraft[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [importedCount, setImportedCount] = useState(0);
+  const [recent, setRecent] = useState<ScanJobSummary[]>([]);
+  const [recentLoading, setRecentLoading] = useState(false);
+  const seenReadyRef = useRef<Set<string>>(new Set());
+  const saveTimersRef = useRef<Record<string, number>>({});
 
   const totalPageChars = useMemo(() => pages.reduce((sum, page) => sum + page.dataUrl.length, 0), [pages]);
-  const selectedCount = drafts.filter((draft) => draft.selected).length;
-  const reviewCount = drafts.filter((draft) => draft.needsReview).length;
+  const readyDrafts = drafts.filter((draft) => draft.stage === 'READY' && !draft.importedQuestionId);
+  const selectedDrafts = drafts.filter((draft) => selectedIds.has(draft.id) && draft.stage === 'READY' && !draft.importedQuestionId);
+  const importedCount = drafts.filter((draft) => draft.stage === 'IMPORTED').length;
+  const needsReviewCount = drafts.filter((draft) => draft.data?.needsReview && draft.stage === 'READY').length;
 
-  // Poll the scan job until review is ready / failed.
-  useEffect(() => {
-    if (!jobId) return;
-    let cancelled = false;
-    let timer = 0;
-    const tick = async () => {
-      try {
-        const res = await elearnApi.get<ScanJob>('staff', `/question-scans/${jobId}`);
-        if (cancelled) return;
-        const data = res.data;
-        setJob(data);
-        setPollError(null);
-        if (data.status === 'REVIEW_READY') {
-          window.clearInterval(timer);
-          if (!initializedRef.current) {
-            initializedRef.current = true;
-            setDrafts(buildDrafts(data.result?.questions ?? [], topicsRef.current));
-            setImportError(null);
-          }
-        } else if (data.status === 'FAILED' || data.status === 'IMPORTED') {
-          window.clearInterval(timer);
-        }
-      } catch (err: any) {
-        if (!cancelled) setPollError(err?.message ?? 'Could not read the scan progress.');
-      }
-    };
-    void tick();
-    timer = window.setInterval(() => void tick(), 1800);
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [jobId, pollNonce]);
-
-  const resetScan = (clearPages: boolean) => {
-    initializedRef.current = false;
-    setJobId(null);
-    setJob(null);
-    setDrafts([]);
-    setImportError(null);
-    setPollError(null);
-    setStartError(null);
-    setNotice(null);
-    setImportedCount(0);
-    if (clearPages) {
-      setPages([]);
-      setPrepWarnings([]);
-      setPrepError(null);
+  const loadRecent = async () => {
+    setRecentLoading(true);
+    try {
+      const res = await elearnApi.get<ScanJobSummary[]>('staff', '/question-scans', {
+        subjectId: subject?.id || undefined,
+        limit: 12,
+      });
+      setRecent(res.data ?? []);
+    } catch {
+      /* recent list is optional */
+    } finally {
+      setRecentLoading(false);
     }
   };
 
+  useEffect(() => {
+    if (!jobId) void loadRecent();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobId, subject?.id]);
+
+  useEffect(() => {
+    return () => {
+      Object.values(saveTimersRef.current).forEach((timer) => window.clearTimeout(timer));
+    };
+  }, []);
+
+  const jobMeta = (raw: any): ScanJobSummary => ({
+    id: raw.id,
+    status: raw.status,
+    stage: raw.stage ?? '',
+    progress: Number(raw.progress) || 0,
+    message: raw.message ?? '',
+    error: raw.error ?? null,
+    examTypeId: raw.examTypeId,
+    examYearId: raw.examYearId,
+    subjectId: raw.subjectId,
+    createdAt: raw.createdAt,
+    updatedAt: raw.updatedAt,
+    draftCount: raw.draftCount ?? raw.allDraftCount,
+    pageCount: raw.pageCount,
+  });
+
+  const mergeIncomingDrafts = (incoming: ScanDraftItem[], replaceMissing = false) => {
+    setDrafts((prev) => {
+      const map = new Map(prev.map((draft) => [draft.id, draft]));
+      if (replaceMissing) {
+        const keep = new Set(incoming.map((draft) => draft.id));
+        for (const id of [...map.keys()]) if (!keep.has(id)) map.delete(id);
+      }
+      for (const draft of incoming) {
+        const existing = map.get(draft.id);
+        if (!existing || draft.version >= existing.version) {
+          map.set(draft.id, { ...draft, data: ensureDraftData(draft.data) });
+        }
+      }
+      return [...map.values()].sort(
+        (a, b) => a.pageIndex - b.pageIndex || a.position - b.position || String(a.id).localeCompare(String(b.id)),
+      );
+    });
+    for (const draft of incoming) {
+      if (
+        draft.stage === 'READY' &&
+        !draft.importedQuestionId &&
+        !seenReadyRef.current.has(draft.id)
+      ) {
+        seenReadyRef.current.add(draft.id);
+        const data = ensureDraftData(draft.data);
+        if (!data.needsReview) setSelectedIds((prev) => new Set(prev).add(draft.id));
+      }
+    }
+  };
+
+  const applyJob = (raw: any) => {
+    setJob((prev) => ({ ...(prev ?? ({} as ScanJobSummary)), ...jobMeta(raw) }));
+  };
+
+  // Live streaming via SSE (fetch ReadableStream with auth) + polling fallback.
+  useEffect(() => {
+    if (!jobId) return;
+    let cancelled = false;
+    let pollTimer = 0;
+    let fallbackTimer = 0;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+    let abort: AbortController | null = null;
+    let polling = false;
+    let connected = false;
+    seenReadyRef.current = new Set();
+    setDrafts([]);
+    setSelectedIds(new Set());
+    setExpandedIds(new Set());
+    setJob(null);
+    setPollError(null);
+    setImportError(null);
+    setNotice(null);
+    setStreamMode('connecting');
+
+    const startPolling = () => {
+      if (polling || cancelled) return;
+      polling = true;
+      setStreamMode('polling');
+      const tick = async () => {
+        if (cancelled) return;
+        try {
+          const res = await elearnApi.get<any>('staff', `/question-scans/${jobId}`);
+          if (cancelled) return;
+          applyJob(res.data);
+          if (Array.isArray(res.data?.drafts)) mergeIncomingDrafts(res.data.drafts);
+          setPollError(null);
+        } catch (err: any) {
+          if (!cancelled) setPollError(err?.message ?? 'Could not read scan progress.');
+        }
+        if (!cancelled) pollTimer = window.setTimeout(() => void tick(), 1800);
+      };
+      void tick();
+    };
+
+    const connectStream = async () => {
+      const token = elearnTokenStore.access('staff');
+      if (!token) throw new Error('Not signed in.');
+      abort = new AbortController();
+      const res = await fetch(`${ELEARN_API_BASE}/admin/elearn/question-scans/${jobId}/stream`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'text/event-stream' },
+        signal: abort.signal,
+      });
+      if (!res.ok || !res.body) throw new Error(`Stream failed (${res.status})`);
+      reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      const handleEvent = (eventName: string, rawData: string) => {
+        let data: any = null;
+        try {
+          data = JSON.parse(rawData);
+        } catch {
+          return;
+        }
+        if (!connected) {
+          connected = true;
+          setStreamMode('streaming');
+        }
+        if (eventName === 'snapshot') {
+          applyJob(data);
+          if (Array.isArray(data.drafts)) mergeIncomingDrafts(data.drafts, true);
+        } else if (eventName === 'draft') {
+          mergeIncomingDrafts([data as ScanDraftItem]);
+        } else if (eventName === 'job') {
+          applyJob(data);
+        } else if (eventName === 'deleted') {
+          setJob((prev) => (prev ? { ...prev, status: 'DELETED', message: 'Scan removed.' } : prev));
+        }
+      };
+      while (!cancelled) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        let boundary = buffer.indexOf('\n\n');
+        while (boundary >= 0) {
+          const chunk = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          boundary = buffer.indexOf('\n\n');
+          let eventName = 'message';
+          const dataLines: string[] = [];
+          for (const line of chunk.split('\n')) {
+            if (line.startsWith('event:')) eventName = line.slice(6).trim();
+            else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
+          }
+          if (dataLines.length) handleEvent(eventName, dataLines.join('\n'));
+        }
+      }
+      if (!cancelled) throw new Error('Stream closed.');
+    };
+
+    void connectStream().catch(() => {
+      if (!cancelled) startPolling();
+    });
+    // If the stream hangs and never produces a snapshot, fall back to polling.
+    fallbackTimer = window.setTimeout(() => {
+      if (!cancelled && !polling && !connected) {
+        try {
+          abort?.abort();
+        } catch {
+          /* ignore */
+        }
+        startPolling();
+      }
+    }, 4000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(fallbackTimer);
+      window.clearTimeout(pollTimer);
+      try {
+        abort?.abort();
+      } catch {
+        /* ignore */
+      }
+      try {
+        void reader?.cancel();
+      } catch {
+        /* ignore */
+      }
+      setStreamMode('closed');
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jobId]);
+
+  const scheduleSave = (draftId: string, data: any) => {
+    if (!jobId) return;
+    const timers = saveTimersRef.current;
+    if (timers[draftId]) window.clearTimeout(timers[draftId]);
+    timers[draftId] = window.setTimeout(() => {
+      void elearnApi.patch('staff', `/question-scans/${jobId}/drafts/${draftId}`, { data }).catch(() => {});
+    }, 700);
+  };
+
+  const commitDraft = (draft: ScanDraftItem, nextData: any) => {
+    const clean = ensureDraftData(nextData);
+    setDrafts((prev) => prev.map((item) => (item.id === draft.id ? { ...item, data: clean } : item)));
+    scheduleSave(draft.id, clean);
+  };
+
+  const toggleExpanded = (id: string) =>
+    setExpandedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const toggleSelected = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  // ── Upload helpers ─────────────────────────────────────────────────────────
   const onFiles = async (fileList: FileList | null) => {
     const files = Array.from(fileList ?? []);
     if (files.length === 0) return;
@@ -265,9 +451,7 @@ export const ElearnQuestionScanPage = () => {
             continue;
           }
           if (result.truncated) {
-            warnings.push(
-              `${file.name} has ${result.totalPages} pages; only the first ${result.pages.length} were added (max ${MAX_PAGES} pages per scan).`,
-            );
+            warnings.push(`${file.name} has ${result.totalPages} pages; only the first ${result.pages.length} were added (max ${MAX_PAGES} pages per scan).`);
           }
           const baseName = file.name.replace(/\.pdf$/i, '');
           result.pages.forEach((page, index) => {
@@ -300,27 +484,15 @@ export const ElearnQuestionScanPage = () => {
   const startScan = async () => {
     if (pages.length === 0) return;
     setStartError(null);
-    setPollError(null);
     setStarting(true);
     try {
-      initializedRef.current = false;
       const res = await elearnApi.post<any>('staff', '/question-scans', {
         examTypeId,
         examYearId: yearId,
         subjectSlug,
         pages: pages.map((page) => ({ name: page.name, dataUrl: page.dataUrl })),
       });
-      setDrafts([]);
-      setImportedCount(0);
-      setJob({
-        id: res.data.id,
-        status: res.data.status ?? 'QUEUED',
-        stage: res.data.stage ?? 'Queued',
-        progress: Number(res.data.progress) || 0,
-        message: res.data.message ?? 'Waiting to start',
-      });
-      setJobId(res.data.id);
-      setPollNonce((value) => value + 1);
+      setJobIdParam(res.data.id);
     } catch (err: any) {
       setStartError(err?.message ?? 'Could not start the scan.');
     } finally {
@@ -328,61 +500,64 @@ export const ElearnQuestionScanPage = () => {
     }
   };
 
-  const retryScan = async () => {
+  const resetScan = (clearPages = true) => {
+    Object.values(saveTimersRef.current).forEach((timer) => window.clearTimeout(timer));
+    saveTimersRef.current = {};
+    setJobIdParam(null);
+    setJob(null);
+    setDrafts([]);
+    setSelectedIds(new Set());
+    setExpandedIds(new Set());
+    setImportError(null);
+    setNotice(null);
+    setPollError(null);
+    setStreamMode('connecting');
+    if (clearPages) {
+      setPages([]);
+      setPrepWarnings([]);
+      setPrepError(null);
+    }
+  };
+
+  const retryJob = async () => {
     if (!jobId) return;
     setStartError(null);
-    setPollError(null);
     try {
-      const res = await elearnApi.post<any>('staff', `/question-scans/${jobId}/retry`, {});
-      setJob((prev) => ({
-        ...(prev ?? { id: jobId, stage: 'Queued', progress: 0, message: '' }),
-        status: res.data.status ?? 'QUEUED',
-        stage: res.data.stage ?? 'Queued',
-        progress: Number(res.data.progress) || 0,
-        message: 'Retrying scan',
-        error: null,
-      }));
-      initializedRef.current = false;
-      setDrafts([]);
-      setPollNonce((value) => value + 1);
+      await elearnApi.post('staff', `/question-scans/${jobId}/retry`, {});
+      setNotice('Scan restarted — it will resume from the last incomplete step.');
+      const next = new URLSearchParams(searchParams);
+      next.set('jobId', jobId);
+      // Force the stream effect to reconnect by cycling the job id param.
+      setSearchParams(next, { replace: true });
+      setJob((prev) => (prev ? { ...prev, status: 'QUEUED', stage: 'Queued', error: null, message: 'Retrying scan' } : prev));
     } catch (err: any) {
       setStartError(err?.message ?? 'Could not retry the scan.');
     }
   };
 
-  const updateDraft = (id: string, patch: Partial<ScanDraft>) =>
-    setDrafts((prev) => prev.map((draft) => (draft.id === id ? { ...draft, ...patch } : draft)));
-
-  const removeDraft = (id: string) => setDrafts((prev) => prev.filter((draft) => draft.id !== id));
-
-  const onDraftDiagram = async (id: string, file: File | undefined) => {
-    if (!file) return;
-    setImportError(null);
-    try {
-      const { dataUrl } = await compressImageFile(file, { maxDim: 1280, quality: 0.82 });
-      updateDraft(id, { diagramUrl: dataUrl });
-    } catch (err: any) {
-      setImportError(err?.message ?? 'Could not process that image.');
-    }
-  };
-
-  const validateDraft = (draft: ScanDraft): string | null => {
-    if (!draft.question.trim() || draft.question.trim().length < 2) return 'Question text is required.';
-    if (draft.questionType === 'Objective') {
-      const options = draft.options.map((option) => option.trim());
-      if (options.length < 2 || options.some((option) => !option)) {
-        return 'Objective questions need at least two filled options.';
+  const validateDraft = (draft: ScanDraftItem): string | null => {
+    const data = ensureDraftData(draft.data);
+    const format = data.questionFormat;
+    if (!data.question.trim() || data.question.trim().length < 2) return 'Question text is required.';
+    if ((format === 'THEORY' || format === 'PRACTICAL') && !isWaec) return 'Only WAEC allows Theory or Practical questions.';
+    if (format === 'MCQ_SINGLE' || format === 'MCQ_MULTIPLE') {
+      const options = data.options.map((option: string) => String(option ?? '').trim());
+      if (options.length < 2 || options.some((option: string) => !option)) return 'Fill in every option (2–6 options).';
+      if (format === 'MCQ_SINGLE') {
+        if (!Number.isInteger(data.answerIndex) || data.answerIndex < 0 || data.answerIndex >= options.length) return 'Mark the correct option.';
+      } else {
+        const indexes = (data.answerConfig?.correctIndexes ?? []).filter((index: number) => Number.isInteger(index) && index >= 0 && index < options.length);
+        if (indexes.length < 2) return 'Mark at least two correct options.';
       }
-      if (draft.answerIndex === null || draft.answerIndex < 0 || draft.answerIndex >= options.length) {
-        return 'Mark the correct answer option.';
-      }
-    } else if (!isWaec) {
-      return 'Only WAEC allows Theory or Practical questions.';
     }
-    if (draft.newTopicMode) {
-      if (!draft.topic.trim()) return 'Name the new topic or select “No topic”.';
-      if (!draft.confirmNewTopic) {
-        return `Confirm creating the new topic “${draft.topic.trim()}” before adding this question.`;
+    if (format === 'FILL_BLANK') {
+      const blankIds = extractBlankIds(data.question);
+      if (blankIds.length === 0) return 'Add at least one [[blank:n]] token to the question.';
+      const blanks = Array.isArray(data.answerConfig?.blanks) ? data.answerConfig.blanks : [];
+      for (const id of blankIds) {
+        const blank = blanks.find((entry: any) => String(entry.id) === String(id));
+        const accepted = (Array.isArray(blank?.accepted) ? blank.accepted : []).map((value: any) => String(value ?? '').trim()).filter(Boolean);
+        if (accepted.length === 0) return `Add an accepted answer for blank ${id}.`;
       }
     }
     return null;
@@ -392,76 +567,81 @@ export const ElearnQuestionScanPage = () => {
     if (!jobId) return;
     setImportError(null);
     setNotice(null);
-    const selectedDrafts = drafts.filter((draft) => draft.selected);
     if (selectedDrafts.length === 0) {
-      setImportError('Select at least one question to add to the Question Bank.');
+      setImportError('Select at least one ready question to add to the Question Bank.');
       return;
     }
-    const problems: Array<{ id: string; label: string; message: string }> = [];
-    selectedDrafts.forEach((draft) => {
+    const problems: Array<{ draft: ScanDraftItem; message: string }> = [];
+    for (const draft of selectedDrafts) {
       const problem = validateDraft(draft);
-      if (problem) {
-        const index = drafts.findIndex((item) => item.id === draft.id);
-        problems.push({ id: draft.id, label: `Q${index + 1}`, message: problem });
-      }
-    });
+      if (problem) problems.push({ draft, message: problem });
+    }
     if (problems.length > 0) {
-      const problemIds = new Set(problems.map((problem) => problem.id));
-      setDrafts((prev) => prev.map((draft) => (problemIds.has(draft.id) ? { ...draft, expanded: true } : draft)));
-      setImportError(
-        `${problems.length} selected question${problems.length === 1 ? '' : 's'} need attention: ${problems
-          .slice(0, 2)
-          .map((problem) => `${problem.label} — ${problem.message}`)
-          .join(' ')}${problems.length > 2 ? ' …' : ''}`,
-      );
+      setExpandedIds((prev) => new Set([...prev, ...problems.map((problem) => problem.draft.id)]));
+      setImportError(`${problems.length} selected question${problems.length === 1 ? '' : 's'} need attention: ${problems[0].message}`);
       return;
     }
-
     setImporting(true);
     try {
-      const payload = selectedDrafts.map((draft) => ({
-        questionType: draft.questionType,
-        question: draft.question.trim(),
-        options: draft.questionType === 'Objective' ? draft.options.map((option) => option.trim()) : [],
-        answerIndex: draft.questionType === 'Objective' ? draft.answerIndex : null,
-        modelAnswer: draft.questionType === 'Objective' ? '' : draft.modelAnswer.trim(),
-        explanation: draft.explanation.trim(),
-        topicId: draft.newTopicMode ? undefined : draft.topicId || null,
-        topic: draft.newTopicMode ? draft.topic.trim() : undefined,
-        difficulty: draft.difficulty,
-        status: draft.status,
-        diagramUrl: draft.diagramUrl || null,
-      }));
-      const res = await elearnApi.post<any>('staff', `/question-scans/${jobId}/import`, { questions: payload });
+      const payload = selectedDrafts.map((draft) => {
+        const data = ensureDraftData(draft.data);
+        if (data.questionFormat === 'FILL_BLANK') {
+          const blankIds = extractBlankIds(data.question);
+          const existingBlanks = Array.isArray(data.answerConfig?.blanks) ? data.answerConfig.blanks : [];
+          data.answerConfig = {
+            blanks: blankIds.map((id) => {
+              const blank = existingBlanks.find((entry: any) => String(entry.id) === String(id)) ?? {};
+              return {
+                id,
+                accepted: (Array.isArray(blank.accepted) ? blank.accepted : []).map((value: any) => String(value ?? '').trim()).filter(Boolean),
+                ignoreCase: blank.ignoreCase !== false,
+                numeric: Boolean(blank.numeric),
+                tolerance: Number(blank.tolerance) || 0,
+              };
+            }),
+          };
+        }
+        return {
+          id: draft.id,
+          data: {
+            questionFormat: data.questionFormat,
+            question: data.question.trim(),
+            options: data.questionFormat === 'MCQ_SINGLE' || data.questionFormat === 'MCQ_MULTIPLE'
+              ? data.options.map((option: string) => String(option ?? '').trim())
+              : [],
+            answerIndex: data.questionFormat === 'MCQ_SINGLE' ? data.answerIndex : null,
+            answerConfig: data.questionFormat === 'MCQ_MULTIPLE' || data.questionFormat === 'FILL_BLANK' ? data.answerConfig : null,
+            modelAnswer: data.questionFormat === 'THEORY' || data.questionFormat === 'PRACTICAL' ? data.modelAnswer : '',
+            explanation: data.explanation,
+            topicIds: data.topicIds,
+            newTopics: data.newTopics,
+            sharedContentId: data.sharedContentId || null,
+            difficulty: data.difficulty,
+            status: data.status,
+            diagramUrl: data.diagramUrl || null,
+          },
+        };
+      });
+      const res = await elearnApi.post<any>('staff', `/question-scans/${jobId}/import`, { drafts: payload });
       const created: string[] = res.data?.created ?? [];
-      const failed: Array<{ index: number; message: string }> = res.data?.failed ?? [];
-      await reloadTopics();
-      if (failed.length === 0) {
-        setImportedCount(created.length || selectedDrafts.length);
-        setJob((prev) =>
-          prev
-            ? {
-                ...prev,
-                status: 'IMPORTED',
-                stage: 'Imported',
-                progress: 100,
-                message: `${created.length || selectedDrafts.length} question${created.length === 1 ? '' : 's'} added to the Question Bank as drafts.`,
-              }
-            : prev,
-        );
-        setDrafts([]);
-        setImportError(null);
+      const failed: Array<{ index: number; id?: string; message: string }> = res.data?.failed ?? [];
+      const failedIds = new Set(failed.map((item) => item.id).filter(Boolean) as string[]);
+      if (failed.length > 0) {
+        setSelectedIds((prev) => {
+          const next = new Set(prev);
+          for (const draft of selectedDrafts) {
+            if (!failedIds.has(draft.id)) next.delete(draft.id);
+          }
+          return next;
+        });
+        setImportError(`${failed.length} question${failed.length === 1 ? '' : 's'} could not be added: ${failed[0].message}`);
       } else {
-        const failedIndexes = new Set(failed.map((item) => item.index));
-        const keepIds = new Set(selectedDrafts.filter((_, index) => failedIndexes.has(index)).map((draft) => draft.id));
-        setDrafts((prev) =>
-          prev
-            .filter((draft) => !draft.selected || keepIds.has(draft.id))
-            .map((draft) => (keepIds.has(draft.id) ? { ...draft, expanded: true } : draft)),
-        );
-        setNotice(`${created.length} question${created.length === 1 ? '' : 's'} added. ${failed.length} could not be added — fix the highlighted items and add them again.`);
-        setImportError(`Could not add: ${failed.slice(0, 2).map((item) => failedMessage(item, selectedDrafts)).join(' ')}`);
+        setSelectedIds(new Set());
       }
+      setNotice(
+        `${created.length} question${created.length === 1 ? '' : 's'} added to the Question Bank${failed.length ? ` · ${failed.length} needs attention` : ''}.`,
+      );
+      await reloadTopics();
     } catch (err: any) {
       setImportError(err?.message ?? 'Could not add the selected questions.');
     } finally {
@@ -469,60 +649,40 @@ export const ElearnQuestionScanPage = () => {
     }
   };
 
-  const failedMessage = (item: { index: number; message: string }, selectedDrafts: ScanDraft[]) => {
-    const draft = selectedDrafts[item.index];
-    const draftIndex = draft ? drafts.findIndex((entry) => entry.id === draft.id) : -1;
-    return `${draftIndex >= 0 ? `Q${draftIndex + 1}: ` : ''}${item.message}`;
+  // ── Render: header + scope ─────────────────────────────────────────────────
+  const scopeLine = `${subject?.name ?? subjectSlug ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`;
+
+  const applySuggestion = (draft: ScanDraftItem, suggestion: string) => {
+    const data = ensureDraftData(draft.data);
+    const name = suggestion.trim();
+    if (!name) return;
+    const existing = topics.find((topic: any) => String(topic.name).toLowerCase() === name.toLowerCase());
+    if (existing) {
+      if (!data.topicIds.includes(existing.id)) {
+        commitDraft(draft, { ...data, topicIds: [...data.topicIds, existing.id], newTopics: data.newTopics.filter((entry: string) => entry.toLowerCase() !== name.toLowerCase()) });
+      }
+    } else if (!data.newTopics.some((entry: string) => entry.toLowerCase() === name.toLowerCase())) {
+      commitDraft(draft, { ...data, newTopics: [...data.newTopics, name] });
+    }
   };
 
-  const scopeCard = (
-    <dl className="space-y-2.5 text-xs">
-      <div className="flex items-start justify-between gap-3">
-        <dt className="font-bold text-muted">Exam type</dt>
-        <dd className="text-right font-extrabold text-ink">{examType?.name ?? examTypeId ?? '—'}</dd>
-      </div>
-      <div className="flex items-start justify-between gap-3">
-        <dt className="font-bold text-muted">Exam year</dt>
-        <dd className="text-right font-extrabold text-ink">{year?.year ?? yearId ?? '—'}</dd>
-      </div>
-      <div className="flex items-start justify-between gap-3">
-        <dt className="font-bold text-muted">Subject</dt>
-        <dd className="text-right font-extrabold text-ink">{subject?.name ?? subjectSlug ?? '—'}</dd>
-      </div>
-      <div className="flex items-start justify-between gap-3">
-        <dt className="font-bold text-muted">Allowed question types</dt>
-        <dd className="text-right font-semibold text-ink">{isWaec ? 'Objective, Theory, Practical' : 'Objective'}</dd>
-      </div>
-      <div className="flex items-start justify-between gap-3">
-        <dt className="font-bold text-muted">Subject topics</dt>
-        <dd className="text-right font-semibold text-ink">{topics.length} existing topic{topics.length === 1 ? '' : 's'}</dd>
-      </div>
-    </dl>
-  );
-
-  // ── Import success screen ──────────────────────────────────────────────────
+  // ── Success screen when everything is imported ─────────────────────────────
   if (jobId && job?.status === 'IMPORTED') {
     return (
       <div>
-        <PageHeader
-          eyebrow="Question Bank · AI Scanner"
-          title="Questions added"
-          description={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`}
-        />
+        <PageHeader eyebrow="Question Bank · AI Scanner" title="Questions added" description={scopeLine} />
         <section className="mx-auto max-w-2xl rounded border border-line bg-white p-6 text-center">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-brand-50 text-brand-700">
             <CheckCircle2 size={28} aria-hidden="true" />
           </span>
-          <h2 className="mt-4 font-display text-xl font-extrabold text-ink">
-            {importedCount || job.message.match(/^\d+/)?.[0] || 'Selected'} question{importedCount === 1 ? '' : 's'} added
+          <h2 className="mt-4 font-display text-xl font-extrabold text-ink;">
+            {importedCount > 0 ? `${importedCount} question${importedCount === 1 ? '' : 's'} added` : 'All questions added'}
           </h2>
           <p className="mt-2 text-sm leading-relaxed text-muted">
-            {job.message || 'The reviewed questions are now in the Question Bank. They were added with the status you chose — the scanner defaults every question to Draft and never auto-publishes.'}
+            {job.message || 'The reviewed questions are now in the Question Bank. Questions are added with the status you chose — the scanner defaults to Draft and never auto-publishes.'}
           </p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Link to={bankHref} className={btnPrimary}>
-              Back to Question Bank
-            </Link>
+            <Link to={bankHref} className={btnPrimary}>Back to Question Bank</Link>
             <button type="button" onClick={() => resetScan(true)} className={btnGhost}>
               <Sparkles size={14} aria-hidden="true" /> Scan more pages
             </button>
@@ -532,736 +692,701 @@ export const ElearnQuestionScanPage = () => {
     );
   }
 
-  // ── Failed screen ──────────────────────────────────────────────────────────
-  if (jobId && job?.status === 'FAILED') {
-    return (
-      <div>
-        <PageHeader
-          eyebrow="Question Bank · AI Scanner"
-          title="Scan failed"
-          description={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`}
-        />
-        <section className="mx-auto max-w-2xl rounded border border-rose-200 bg-white p-6">
-          <span className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-700">
-            <AlertTriangle size={24} aria-hidden="true" />
-          </span>
-          <h2 className="mt-3 font-display text-lg font-extrabold text-ink">The scanner could not finish this job</h2>
-          <p className="mt-2 whitespace-pre-line rounded border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs font-semibold leading-relaxed text-rose-800">
-            {job.error || 'An unexpected error stopped the scan.'}
-          </p>
-          <p className="mt-3 text-xs leading-relaxed text-muted">
-            Your {pages.length} uploaded page{pages.length === 1 ? '' : 's'} are still ready. Retry after checking the school AI
-            service is reachable, or start over with clearer pages.
-          </p>
-          {startError && <div className="mt-3"><ErrorBanner message={startError} /></div>}
-          <div className="mt-5 flex flex-wrap gap-2">
-            <button type="button" onClick={() => void retryScan()} className={btnPrimary}>
-              Retry scan
-            </button>
-            <button type="button" onClick={() => resetScan(false)} className={btnGhost}>
-              Start over with these pages
-            </button>
-            <Link to={bankHref} className={btnGhost}>
-              Back to Question Bank
-            </Link>
-          </div>
-        </section>
-      </div>
-    );
-  }
-
-  // ── Progress screen ────────────────────────────────────────────────────────
-  if (jobId && (job?.status === 'QUEUED' || job?.status === 'PROCESSING' || !job)) {
-    const progress = Math.max(0, Math.min(100, Number(job?.progress) || 0));
-    return (
-      <div>
-        <PageHeader
-          eyebrow="Question Bank · AI Scanner"
-          title="Scanning question pages"
-          description={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`}
-        />
-        <section className="overflow-hidden rounded border border-line bg-white">
-          <div className="border-b border-line bg-cream/50 px-5 py-4">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Multi-agent AI pipeline</p>
-            <h2 className="mt-1 font-display text-lg font-extrabold text-ink">{job?.stage || 'Starting scan'}</h2>
-            <p className="mt-1 text-xs text-muted">{job?.message || 'Preparing your pages…'}</p>
-          </div>
-          <div className="space-y-4 p-5">
-            <div>
-              <div className="flex items-center justify-between text-[11px] font-bold text-muted">
-                <span>{job?.stage || 'Queued'}</span>
-                <span>{progress}%</span>
-              </div>
-              <div className="mt-2 h-2 overflow-hidden rounded bg-cream">
-                <div className="h-full rounded bg-brand-500 transition-[width] duration-500" style={{ width: `${progress}%` }} />
-              </div>
-            </div>
-            <div className="flex items-start gap-2 rounded border border-brand-200 bg-brand-50 px-3.5 py-3 text-xs leading-relaxed text-brand-900">
-              <Loader2 size={15} className="mt-0.5 shrink-0 animate-spin" aria-hidden="true" />
-              <p>
-                Reading each page, solving every question with two independent solvers, resolving disagreements with an arbiter,
-                verifying against the page image, then writing explanations and classifying topics. This can take a minute or two
-                for a full page of questions. Keep this tab open.
-              </p>
-            </div>
-            {pollError && <ErrorBanner message={pollError} />}
-            <div className="rounded border border-line bg-cream/40 p-4">
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.14em] text-muted">Scan scope</p>
-              <div className="mt-2">{scopeCard}</div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => resetScan(false)} className={btnGhost}>
-                Cancel and go back
-              </button>
-              <Link to={bankHref} className={btnGhost}>
-                Question Bank
-              </Link>
-            </div>
-          </div>
-        </section>
-      </div>
-    );
-  }
-
-  // ── Review screen ──────────────────────────────────────────────────────────
-  if (jobId && job?.status === 'REVIEW_READY') {
-    const warnings: string[] = Array.isArray(job.result?.warnings) ? job.result!.warnings!.map(String) : [];
-    return (
-      <div>
-        <PageHeader
-          eyebrow="Question Bank · AI Scanner"
-          title="Review scanned questions"
-          description={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''} · Every question is editable before you add it. Imported questions default to Draft.`}
-          action={
-            <Link to={bankHref} className={btnGhost}>
-              Back to Question Bank
-            </Link>
-          }
-        />
-        {notice && (
-          <p role="status" className="mb-3 rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-800">
-            {notice}
-          </p>
-        )}
-        {pollError && <ErrorBanner message={pollError} />}
-        {drafts.length === 0 ? (
-          <LoadingBlock label="Loading extracted questions…" />
-        ) : (
-          <div className="space-y-4">
-            <section className="rounded border border-line bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-base font-extrabold text-ink">
-                    {drafts.length} question{drafts.length === 1 ? '' : 's'} extracted
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted">
-                    {reviewCount > 0
-                      ? `${reviewCount} flagged for review. Flagged questions start unselected — check them and tick to include.`
-                      : 'No review flags. Check each question and add the ones you want.'}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setDrafts((prev) => prev.map((draft) => ({ ...draft, selected: true })))}
-                    className="rounded border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400"
-                  >
-                    Select all
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDrafts((prev) => prev.map((draft) => ({ ...draft, selected: false })))}
-                    className="rounded border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400"
-                  >
-                    Select none
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDrafts((prev) => prev.map((draft) => ({ ...draft, selected: draft.needsReview })))}
-                    className="rounded border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400"
-                  >
-                    Only flagged
-                  </button>
-                </div>
-              </div>
-              {warnings.length > 0 && (
-                <ul className="mt-3 space-y-1 rounded border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold text-amber-800">
-                  {warnings.map((warning, index) => (
-                    <li key={index}>• {warning}</li>
-                  ))}
-                </ul>
-              )}
-              <div className="mt-4 rounded border border-line bg-cream/40 p-3.5">{scopeCard}</div>
-              <p className="mt-2 text-[11px] text-muted">
-                Pipeline: extractor → two independent solvers → arbiter on disagreement → verifier against the page image → explanation
-                writer → topic/difficulty classifier. Still check every answer before adding.
-              </p>
-            </section>
-
-            <div className="rounded border border-line bg-white p-4">
-              {importError && (
-                <div className="mb-3">
-                  <ErrorBanner message={importError} />
-                </div>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-ink">
-                  {selectedCount} of {drafts.length} selected · new questions default to <span className="uppercase">Draft</span>
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" onClick={() => resetScan(true)} className={btnGhost}>
-                    Start over
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void importSelected()}
-                    disabled={importing || selectedCount === 0}
-                    className={btnPrimary}
-                  >
-                    {importing ? (
-                      <>
-                        <Loader2 size={14} className="animate-spin" aria-hidden="true" /> Adding…
-                      </>
-                    ) : (
-                      <>
-                        <Plus size={14} aria-hidden="true" /> Add {selectedCount} selected to Question Bank
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="space-y-3">
-              {drafts.map((draft, index) => {
-                const topicsForSubject = topics;
-                const topicValue = draft.topicId
-                  ? draft.topicId
-                  : draft.newTopicMode
-                    ? '__new__'
-                    : '';
-                const isObjective = draft.questionType === 'Objective';
-                return (
-                  <article
-                    key={draft.id}
-                    className={`rounded border bg-white ${
-                      draft.needsReview ? 'border-amber-300' : 'border-line'
-                    } ${draft.selected ? '' : 'opacity-80'}`}
-                  >
-                    <div className="flex flex-wrap items-start gap-2.5 border-b border-line px-4 py-3">
-                      <input
-                        type="checkbox"
-                        checked={draft.selected}
-                        onChange={(event) => updateDraft(draft.id, { selected: event.target.checked })}
-                        aria-label={`Include question ${index + 1}`}
-                        className="mt-1 h-4 w-4 shrink-0 accent-brand-700"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="rounded bg-brand-900 px-2 py-0.5 text-[10px] font-extrabold text-white">Q{index + 1}</span>
-                          <span className="text-[10px] font-bold text-muted">
-                            Page {draft.pageIndex + 1} · source #{draft.sourceQuestionNumber}
-                          </span>
-                          <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-extrabold text-brand-800">{draft.questionType}</span>
-                          <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-extrabold text-muted">{draft.difficulty}</span>
-                          <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-extrabold uppercase text-muted">{draft.status}</span>
-                          {draft.confidence !== undefined && (
-                            <span className={`text-[10px] font-extrabold ${confidenceTone(draft.confidence)}`}>
-                              {Math.round(draft.confidence * 100)}% confidence
-                            </span>
-                          )}
-                          {draft.needsReview && (
-                            <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                              <AlertTriangle size={10} aria-hidden="true" /> Needs review
-                            </span>
-                          )}
-                        </div>
-                        {!draft.expanded && (
-                          <p className="mt-1.5 line-clamp-2 text-xs font-semibold leading-relaxed text-ink">{draft.question || 'No question text yet.'}</p>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => updateDraft(draft.id, { expanded: !draft.expanded })}
-                          className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400"
-                        >
-                          {draft.expanded ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
-                          {draft.expanded ? 'Hide editor' : 'Edit details'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeDraft(draft.id)}
-                          aria-label={`Remove question ${index + 1} from this scan`}
-                          className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400"
-                        >
-                          <Trash2 size={12} aria-hidden="true" /> Omit
-                        </button>
-                      </div>
-                    </div>
-
-                    {draft.expanded && (
-                      <div className="space-y-4 p-4">
-                        {draft.reviewNotes.length > 0 && (
-                          <ul className="space-y-1 rounded border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-amber-800">
-                            {draft.reviewNotes.map((note, noteIndex) => (
-                              <li key={noteIndex}>• {note}</li>
-                            ))}
-                          </ul>
-                        )}
-
-                        <div className="grid gap-3 sm:grid-cols-3">
-                          <label className="block text-xs font-bold text-ink">
-                            Question type
-                            <select
-                              value={draft.questionType}
-                              onChange={(event) => {
-                                const questionType = event.target.value as ScanDraft['questionType'];
-                                updateDraft(draft.id, {
-                                  questionType,
-                                  ...(questionType === 'Objective' && draft.options.length < 2
-                                    ? { options: ['', '', '', ''] }
-                                    : {}),
-                                });
-                              }}
-                              className={`${inputSm} mt-1.5`}
-                            >
-                              <option value="Objective">Objective</option>
-                              {isWaec && <option value="Theory">Theory</option>}
-                              {isWaec && <option value="Practical">Practical</option>}
-                            </select>
-                          </label>
-                          <label className="block text-xs font-bold text-ink">
-                            Difficulty
-                            <select
-                              value={draft.difficulty}
-                              onChange={(event) => updateDraft(draft.id, { difficulty: event.target.value as ScanDraft['difficulty'] })}
-                              className={`${inputSm} mt-1.5`}
-                            >
-                              <option value="Easy">Easy</option>
-                              <option value="Medium">Medium</option>
-                              <option value="Hard">Hard</option>
-                            </select>
-                          </label>
-                          <label className="block text-xs font-bold text-ink">
-                            Status when added
-                            <select
-                              value={draft.status}
-                              onChange={(event) => updateDraft(draft.id, { status: event.target.value as ScanDraft['status'] })}
-                              className={`${inputSm} mt-1.5`}
-                            >
-                              <option value="DRAFT">Draft (recommended)</option>
-                              <option value="PUBLISHED">Published</option>
-                              <option value="ARCHIVED">Archived</option>
-                            </select>
-                          </label>
-                        </div>
-
-                        <div>
-                          <p className="text-xs font-bold text-ink">Topic</p>
-                          <div className="mt-1.5 flex flex-col gap-2 sm:flex-row">
-                            <select
-                              value={topicValue}
-                              onChange={(event) => {
-                                const value = event.target.value;
-                                if (!value) {
-                                  updateDraft(draft.id, { topicId: null, newTopicMode: false, topic: '', confirmNewTopic: false });
-                                } else if (value === '__new__') {
-                                  updateDraft(draft.id, {
-                                    topicId: null,
-                                    newTopicMode: true,
-                                    topic: draft.topicSuggestion || draft.topic || '',
-                                    confirmNewTopic: false,
-                                  });
-                                } else {
-                                  const topic = topicsForSubject.find((item: any) => item.id === value);
-                                  if (topic) {
-                                    updateDraft(draft.id, {
-                                      topicId: String(topic.id),
-                                      newTopicMode: false,
-                                      topic: String(topic.name),
-                                      confirmNewTopic: false,
-                                    });
-                                  }
-                                }
-                              }}
-                              className={`${inputSm} sm:max-w-sm`}
-                            >
-                              <option value="">No topic</option>
-                              {topicsForSubject.map((topic: any) => (
-                                <option key={topic.id} value={topic.id}>{topic.name}</option>
-                              ))}
-                              <option value="__new__">
-                                {draft.topicSuggestion ? `New topic from AI: “${draft.topicSuggestion}”` : 'Create a new topic…'}
-                              </option>
-                            </select>
-                            {draft.topicSuggestion && (
-                              <p className="self-center text-[11px] text-muted">
-                                AI suggestion: <span className="font-bold text-brand-800">{draft.topicSuggestion}</span>
-                              </p>
-                            )}
-                          </div>
-                          {draft.newTopicMode && (
-                            <div className="mt-2 rounded border border-brand-200 bg-brand-50/60 p-3">
-                              <label className="block text-xs font-bold text-ink">
-                                New topic name
-                                <input
-                                  value={draft.topic}
-                                  onChange={(event) =>
-                                    updateDraft(draft.id, { topic: event.target.value, confirmNewTopic: false })
-                                  }
-                                  placeholder={`e.g. ${draft.topicSuggestion || 'Quadratic Equations'}`}
-                                  maxLength={120}
-                                  className={`${inputSm} mt-1.5`}
-                                />
-                              </label>
-                              <label className="mt-2 flex items-start gap-2 text-[11px] font-semibold leading-relaxed text-brand-900">
-                                <input
-                                  type="checkbox"
-                                  checked={draft.confirmNewTopic}
-                                  disabled={!draft.topic.trim()}
-                                  onChange={(event) => updateDraft(draft.id, { confirmNewTopic: event.target.checked })}
-                                  className="mt-0.5 h-4 w-4 shrink-0 accent-brand-700 disabled:opacity-40"
-                                />
-                                <span>
-                                  I confirm creating the new topic “{draft.topic.trim() || '…'}” under{' '}
-                                  {subject?.name ?? 'this subject'} if it does not exist yet.
-                                </span>
-                              </label>
-                            </div>
-                          )}
-                          <p className="mt-1 text-[10px] text-muted">
-                            Topics are shared across exam years for this subject. Existing topics can be picked directly; new topics
-                            need your confirmation.
-                          </p>
-                        </div>
-
-                        <label className="block text-xs font-bold text-ink">
-                          Question
-                          <textarea
-                            value={draft.question}
-                            onChange={(event) => updateDraft(draft.id, { question: event.target.value })}
-                            rows={3}
-                            className={`${inputCls} mt-1.5`}
-                          />
-                        </label>
-
-                        <div className="rounded border border-line bg-cream/40 p-3">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-xs font-bold text-ink">
-                              Diagram {draft.diagramUrl && <span className="font-semibold text-emerald-700">· cropped from page {draft.pageIndex + 1}</span>}
-                            </p>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-500">
-                                <ImagePlus size={12} aria-hidden="true" /> {draft.diagramUrl ? 'Replace image' : 'Add diagram'}
-                                <input
-                                  type="file"
-                                  accept="image/png,image/jpeg,image/webp,image/gif"
-                                  className="hidden"
-                                  onChange={(event) => {
-                                    void onDraftDiagram(draft.id, event.target.files?.[0]);
-                                    event.target.value = '';
-                                  }}
-                                />
-                              </label>
-                              {draft.diagramUrl && (
-                                <button
-                                  type="button"
-                                  onClick={() => updateDraft(draft.id, { diagramUrl: null })}
-                                  className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-300"
-                                >
-                                  <X size={11} aria-hidden="true" /> Remove
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                          {draft.diagramDescription && (
-                            <p className="mt-1.5 text-[11px] text-muted">
-                              <span className="font-bold text-ink">Diagram notes: </span>
-                              {draft.diagramDescription}
-                            </p>
-                          )}
-                          {draft.diagramUrl ? (
-                            <img
-                              src={draft.diagramUrl}
-                              alt={`Diagram cropped from page ${draft.pageIndex + 1}`}
-                              className="mt-2.5 max-h-64 w-auto max-w-full rounded border border-line bg-white object-contain p-1"
-                            />
-                          ) : (
-                            <p className="mt-2 text-[11px] text-muted">
-                              No diagram attached. The scanner crops diagrams deterministically from the page; add one here if the question needs a figure.
-                            </p>
-                          )}
-                        </div>
-
-                        {isObjective ? (
-                          <div>
-                            <p className="text-xs font-bold text-ink">
-                              Options <span className="font-semibold text-muted">— click the letter to mark the correct answer</span>
-                            </p>
-                            <div className="mt-2 space-y-2">
-                              {draft.options.map((option, optionIndex) => (
-                                <div key={optionIndex} className="flex items-center gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => updateDraft(draft.id, { answerIndex: optionIndex })}
-                                    aria-label={`Mark option ${String.fromCharCode(65 + optionIndex)} as correct`}
-                                    aria-pressed={draft.answerIndex === optionIndex}
-                                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded border text-xs font-extrabold transition ${
-                                      draft.answerIndex === optionIndex
-                                        ? 'border-brand-600 bg-brand-600 text-white'
-                                        : 'border-line bg-white text-muted hover:border-brand-400'
-                                    }`}
-                                  >
-                                    {draft.answerIndex === optionIndex ? <CheckCircle2 size={14} aria-hidden="true" /> : String.fromCharCode(65 + optionIndex)}
-                                  </button>
-                                  <input
-                                    value={option}
-                                    onChange={(event) => {
-                                      const options = [...draft.options];
-                                      options[optionIndex] = event.target.value;
-                                      updateDraft(draft.id, { options });
-                                    }}
-                                    placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`}
-                                    className="min-h-10 flex-1 rounded border border-line bg-white px-3 text-sm outline-none focus:border-brand-500"
-                                  />
-                                  {draft.options.length > 2 && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        const options = draft.options.filter((_, idx) => idx !== optionIndex);
-                                        const answerIndex =
-                                          draft.answerIndex === null
-                                            ? null
-                                            : draft.answerIndex >= options.length
-                                              ? 0
-                                              : draft.answerIndex > optionIndex
-                                                ? draft.answerIndex - 1
-                                                : draft.answerIndex;
-                                        updateDraft(draft.id, { options, answerIndex });
-                                      }}
-                                      aria-label={`Remove option ${String.fromCharCode(65 + optionIndex)}`}
-                                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-muted hover:border-rose-300 hover:text-rose-600"
-                                    >
-                                      <X size={13} aria-hidden="true" />
-                                    </button>
-                                  )}
-                                </div>
-                              ))}
-                              {draft.options.length < 6 && (
-                                <button
-                                  type="button"
-                                  onClick={() => updateDraft(draft.id, { options: [...draft.options, ''] })}
-                                  className="inline-flex min-h-8 items-center gap-1 rounded border border-dashed border-brand-300 px-3 text-[11px] font-extrabold text-brand-800 hover:bg-brand-50"
-                                >
-                                  <Plus size={12} aria-hidden="true" /> Add option
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        ) : (
-                          <label className="block text-xs font-bold text-ink">
-                            Model answer / marking guide
-                            <textarea
-                              value={draft.modelAnswer}
-                              onChange={(event) => updateDraft(draft.id, { modelAnswer: event.target.value })}
-                              rows={4}
-                              className={`${inputCls} mt-1.5`}
-                              placeholder="Expected answer or marking points shown to students when they reveal the answer."
-                            />
-                          </label>
-                        )}
-
-                        <label className="block text-xs font-bold text-ink">
-                          Explanation
-                          <textarea
-                            value={draft.explanation}
-                            onChange={(event) => updateDraft(draft.id, { explanation: event.target.value })}
-                            rows={4}
-                            className={`${inputCls} mt-1.5`}
-                            placeholder="Detailed explanation shown after submission / reveal."
-                          />
-                        </label>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-white p-4">
-              <p className="text-xs text-muted">Unselected or omitted questions will not be added.</p>
-              <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={() => resetScan(true)} className={btnGhost}>
-                  Start over
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void importSelected()}
-                  disabled={importing || selectedCount === 0}
-                  className={btnPrimary}
-                >
-                  {importing ? 'Adding…' : `Add ${selectedCount} selected to Question Bank`}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // ── Upload / setup screen ──────────────────────────────────────────────────
   return (
     <div>
       <PageHeader
         eyebrow="Question Bank · AI Scanner"
-        title="Scan questions into the Question Bank"
-        description={`Upload photos or PDF scans of exam pages. The school AI extracts every question, solves and verifies answers, writes explanations and proposes topics — you review and edit everything before adding. Questions default to Draft and never auto-publish.`}
-        action={
-          <Link to={bankHref} className={btnGhost}>
-            Back to Question Bank
-          </Link>
+        title={jobId ? 'Scanning & reviewing questions' : 'Scan questions into the Question Bank'}
+        description={
+          jobId
+            ? 'Questions stream in as the AI creates them. You can review and add ready questions immediately, even while later questions are still being processed. Everything is saved on the backend — reload or come back any time to resume.'
+            : 'Upload photos or PDF scans of exam pages. The school AI extracts every question, solves and verifies answers, writes explanations and suggests topics in real time. You can add ready questions while the scan is still running. Questions default to Draft and never auto-publish.'
         }
+        action={<Link to={bankHref} className={btnGhost}>Back to Question Bank</Link>}
       />
 
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
-        <section className="rounded border border-line bg-white p-5">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Step 1</p>
-          <h2 className="mt-1 font-display text-lg font-extrabold text-ink">Upload question pages</h2>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            Images (PNG, JPG, WebP, GIF) and PDFs up to {MAX_PAGES} pages per scan. PDFs are rendered page by page in your browser and
-            images are optimised before upload.
-          </p>
-
-          <label
-            className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded border border-dashed px-4 py-8 text-center transition ${
-              preparing || starting
-                ? 'cursor-not-allowed border-line bg-cream/40 opacity-70'
-                : 'border-brand-300 bg-brand-50/50 hover:bg-brand-50'
-            }`}
-          >
-            {preparing ? (
-              <Loader2 size={26} className="animate-spin text-brand-700" aria-hidden="true" />
-            ) : (
-              <Upload size={26} className="text-brand-700" aria-hidden="true" />
+      {!jobId && (
+        <div className="grid gap-4 lg:grid-cols-[1.15fr_.85fr]">
+          <section className="rounded border border-line bg-white p-5">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Step 1</p>
+            <h2 className="mt-1 font-display text-lg font-extrabold text-ink">Upload question pages</h2>
+            <p className="mt-1 text-xs leading-relaxed text-muted">
+              Images (PNG, JPG, WebP, GIF) and PDFs up to {MAX_PAGES} pages per scan. PDFs are rendered page by page in your browser and images are optimised before upload.
+            </p>
+            <label
+              className={`mt-4 flex cursor-pointer flex-col items-center justify-center rounded border border-dashed px-4 py-8 text-center transition ${
+                preparing || starting ? 'cursor-not-allowed border-line bg-cream/40 opacity-70' : 'border-brand-300 bg-brand-50/50 hover:bg-brand-50'
+              }`}
+            >
+              {preparing ? <Loader2 size={26} className="animate-spin text-brand-700" aria-hidden="true" /> : <Upload size={26} className="text-brand-700" aria-hidden="true" />}
+              <span className="mt-2 text-sm font-extrabold text-brand-900">{preparing ? prepMessage || 'Preparing pages…' : 'Choose images or PDF files'}</span>
+              <span className="mt-2 inline-flex items-center gap-1 rounded bg-white px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-brand-800 ring-1 ring-brand-200">
+                <FileText size={11} aria-hidden="true" /> Images + PDF
+              </span>
+              <input
+                type="file"
+                multiple
+                accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf"
+                className="hidden"
+                disabled={preparing || starting}
+                onChange={(event) => {
+                  void onFiles(event.target.files);
+                  event.target.value = '';
+                }}
+              />
+            </label>
+            {prepError && <div className="mt-3"><ErrorBanner message={prepError} /></div>}
+            {prepWarnings.length > 0 && (
+              <ul className="mt-3 space-y-1 rounded border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold text-amber-800">
+                {prepWarnings.map((warning, index) => <li key={index}>• {warning}</li>)}
+              </ul>
             )}
-            <span className="mt-2 text-sm font-extrabold text-brand-900">
-              {preparing ? prepMessage || 'Preparing pages…' : 'Choose images or PDF files'}
-            </span>
-            <span className="mt-1 text-[11px] text-muted">or drop files using the picker · keeps the original reading order</span>
-            <span className="mt-2 inline-flex items-center gap-1 rounded bg-white px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wide text-brand-800 ring-1 ring-brand-200">
-              <FileText size={11} aria-hidden="true" /> Images + PDF
-            </span>
-            <input
-              type="file"
-              multiple
-              accept="image/png,image/jpeg,image/webp,image/gif,application/pdf,.pdf"
-              className="hidden"
-              disabled={preparing || starting}
-              onChange={(event) => {
-                void onFiles(event.target.files);
-                event.target.value = '';
-              }}
-            />
-          </label>
-
-          {prepError && <div className="mt-3"><ErrorBanner message={prepError} /></div>}
-          {prepWarnings.length > 0 && (
-            <ul className="mt-3 space-y-1 rounded border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold text-amber-800">
-              {prepWarnings.map((warning, index) => (
-                <li key={index}>• {warning}</li>
-              ))}
-            </ul>
-          )}
-
-          {pages.length > 0 && (
-            <div className="mt-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-bold text-ink">
-                  {pages.length} page{pages.length === 1 ? '' : 's'} ready
-                  <span className="ml-2 font-normal text-muted">({(totalPageChars / 1_000_000).toFixed(1)} MB encoded)</span>
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setPages([])}
-                  disabled={preparing || starting}
-                  className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-muted hover:border-rose-300 hover:text-rose-700 disabled:opacity-50"
-                >
-                  <Trash2 size={11} aria-hidden="true" /> Clear all pages
-                </button>
+            {pages.length > 0 && (
+              <div className="mt-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-bold text-ink">
+                    {pages.length} page{pages.length === 1 ? '' : 's'} ready
+                    <span className="ml-2 font-normal text-muted">({(totalPageChars / 1_000_000).toFixed(1)} MB encoded)</span>
+                  </p>
+                  <button type="button" onClick={() => setPages([])} disabled={preparing || starting} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-muted hover:border-rose-300 hover:text-rose-700 disabled:opacity-50">
+                    <Trash2 size={11} aria-hidden="true" /> Clear all pages
+                  </button>
+                </div>
+                <ol className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {pages.map((page, index) => (
+                    <li key={page.id} className="relative overflow-hidden rounded border border-line bg-cream">
+                      <img src={page.dataUrl} alt={`Page ${index + 1}: ${page.name}`} className="h-36 w-full object-cover object-top" />
+                      <span className="absolute left-2 top-2 rounded bg-brand-900/90 px-1.5 py-0.5 text-[10px] font-extrabold text-white">{index + 1}</span>
+                      <button type="button" onClick={() => setPages((prev) => prev.filter((item) => item.id !== page.id))} disabled={preparing || starting} aria-label={`Remove page ${index + 1}`} className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded bg-white/95 text-rose-700 shadow hover:bg-rose-50 disabled:opacity-50">
+                        <X size={12} aria-hidden="true" />
+                      </button>
+                      <p className="truncate px-2 py-1.5 text-[10px] font-semibold text-muted" title={page.name}>{page.name}</p>
+                    </li>
+                  ))}
+                </ol>
               </div>
-              <ol className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {pages.map((page, index) => (
-                  <li key={page.id} className="group relative overflow-hidden rounded border border-line bg-cream">
-                    <img src={page.dataUrl} alt={`Page ${index + 1}: ${page.name}`} className="h-36 w-full object-cover object-top" />
-                    <span className="absolute left-2 top-2 rounded bg-brand-900/90 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
-                      {index + 1}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPages((prev) => prev.filter((item) => item.id !== page.id))}
-                      disabled={preparing || starting}
-                      aria-label={`Remove page ${index + 1}`}
-                      className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded bg-white/95 text-rose-700 shadow hover:bg-rose-50 disabled:opacity-50"
-                    >
-                      <X size={12} aria-hidden="true" />
+            )}
+          </section>
+
+          <section className="flex flex-col rounded border border-line bg-white p-5">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Step 2</p>
+            <h2 className="mt-1 font-display text-lg font-extrabold text-ink">Check scope & start scan</h2>
+            <dl className="mt-3 space-y-2 rounded border border-line bg-cream/40 p-3.5 text-xs">
+              <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Exam type</dt><dd className="font-extrabold text-ink">{examType?.name ?? examTypeId ?? '—'}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Exam year</dt><dd className="font-extrabold text-ink">{year?.year ?? yearId ?? '—'}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Subject</dt><dd className="font-extrabold text-ink">{subject?.name ?? subjectSlug ?? '—'}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Formats detected</dt><dd className="text-right font-semibold text-ink">{isWaec ? 'Multiple choice, multi-answer, fill gaps, Theory, Practical' : 'Multiple choice, multi-answer, fill gaps'}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Subject topics</dt><dd className="font-semibold text-ink">{topics.length} existing</dd></div>
+            </dl>
+            <div className="mt-4 space-y-2 rounded border border-brand-200 bg-brand-50/70 p-3.5 text-[11px] leading-relaxed text-brand-900">
+              <p className="font-extrabold uppercase tracking-wide">Live, resumable multi-agent scan</p>
+              <p>Questions stream onto the page as soon as each page is read, then update live as two independent solvers, an arbiter, a verifier, an explanation writer and a topic classifier finish each one. You can add ready questions immediately.</p>
+              <p className="font-semibold">Uploaded pages, drafts and edits are saved to the backend. If the internet drops, you reload or leave and return, the scan resumes from where it stopped.</p>
+            </div>
+            {startError && <div className="mt-3"><ErrorBanner message={startError} /></div>}
+            <div className="mt-4 flex-1" />
+            <button type="button" onClick={() => void startScan()} disabled={pages.length === 0 || preparing || starting} className={`${btnPrimary} mt-4 w-full`}>
+              {starting ? (<><Loader2 size={15} className="animate-spin" aria-hidden="true" /> Starting scan…</>) : (<><Sparkles size={15} aria-hidden="true" /> Start AI scan ({pages.length} page{pages.length === 1 ? '' : 's'})</>)}
+            </button>
+            {pages.length === 0 && <p className="mt-2 text-center text-[11px] text-muted">Upload at least one page to enable scanning.</p>}
+          </section>
+
+          <section className="rounded border border-line bg-white p-5 lg:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Resume</p>
+                <h2 className="mt-1 font-display text-lg font-extrabold text-ink">Recent scans</h2>
+                <p className="mt-0.5 text-xs text-muted">Scans are saved on the backend — reopen one to continue reviewing or adding questions.</p>
+              </div>
+              <button type="button" onClick={() => void loadRecent()} className={btnGhost} disabled={recentLoading}>
+                <RefreshCw size={13} className={recentLoading ? 'animate-spin' : ''} aria-hidden="true" /> Refresh
+              </button>
+            </div>
+            {recent.length === 0 ? (
+              <p className="mt-4 rounded border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+                {recentLoading ? 'Loading recent scans…' : 'No recent scans for this subject yet.'}
+              </p>
+            ) : (
+              <ul className="mt-4 divide-y divide-line rounded border border-line">
+                {recent.map((item) => (
+                  <li key={item.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                          item.status === 'FAILED' ? 'bg-rose-100 text-rose-800' : item.status === 'IMPORTED' ? 'bg-brand-100 text-brand-800' : item.status === 'REVIEW_READY' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'
+                        }`}>
+                          {item.status.replace('_', ' ')}
+                        </span>
+                        <span className="text-[10px] font-semibold text-muted">{item.stage} · {item.progress ?? 0}%</span>
+                        {item.createdAt && <span className="text-[10px] text-muted">{new Date(item.createdAt).toLocaleString()}</span>}
+                      </div>
+                      <p className="mt-1 truncate text-xs font-semibold text-ink">{item.message || item.error || 'Scan job'}</p>
+                      {item.error && item.status === 'FAILED' && <p className="mt-0.5 line-clamp-2 text-[11px] text-rose-700">{item.error}</p>}
+                    </div>
+                    <button type="button" onClick={() => setJobIdParam(item.id)} className={item.status === 'IMPORTED' ? btnGhost : btnPrimary}>
+                      {item.status === 'IMPORTED' ? 'View' : item.status === 'REVIEW_READY' ? 'Continue review' : item.status === 'FAILED' ? 'Open' : 'Resume scan'}
                     </button>
-                    <p className="truncate px-2 py-1.5 text-[10px] font-semibold text-muted" title={page.name}>
-                      {page.name}
-                    </p>
                   </li>
                 ))}
-              </ol>
-            </div>
-          )}
-        </section>
-
-        <section className="flex flex-col rounded border border-line bg-white p-5">
-          <p className="text-[10px] font-extrabold uppercase tracking-[0.16em] text-brand-700">Step 2</p>
-          <h2 className="mt-1 font-display text-lg font-extrabold text-ink">Check scope & start scan</h2>
-          <div className="mt-3 rounded border border-line bg-cream/40 p-3.5">{scopeCard}</div>
-
-          <div className="mt-4 space-y-2 rounded border border-brand-200 bg-brand-50/70 p-3.5 text-[11px] leading-relaxed text-brand-900">
-            <p className="font-extrabold uppercase tracking-wide">How the multi-agent scan works</p>
-            <p>
-              Each page is read by an extractor that also locates diagrams for deterministic cropping. Every question is solved by two
-              independent solvers; an arbiter resolves disagreements, a verifier re-checks the answer against the page image, then an
-              explanation writer and topic/difficulty classifier finish the draft.
-            </p>
-            <p className="font-semibold">
-              Uses the default school AI runtime. Requires the school AI service to accept image input; if it rejects images, the job
-              fails with a clear error instead of switching providers.
-            </p>
-          </div>
-
-          {startError && <div className="mt-3"><ErrorBanner message={startError} /></div>}
-
-          <div className="mt-4 flex-1" />
-          <button
-            type="button"
-            onClick={() => void startScan()}
-            disabled={pages.length === 0 || preparing || starting}
-            className={`${btnPrimary} mt-4 w-full`}
-          >
-            {starting ? (
-              <>
-                <Loader2 size={15} className="animate-spin" aria-hidden="true" /> Starting scan…
-              </>
-            ) : (
-              <>
-                <Sparkles size={15} aria-hidden="true" /> Start AI scan ({pages.length} page{pages.length === 1 ? '' : 's'})
-              </>
+              </ul>
             )}
-          </button>
-          {pages.length === 0 && (
-            <p className="mt-2 text-center text-[11px] text-muted">Upload at least one page to enable scanning.</p>
+          </section>
+        </div>
+      )}
+
+      {jobId && (
+        <div className="space-y-4">
+          <section className="rounded border border-line bg-white p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-brand-900 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                    {job?.status?.replace('_', ' ') ?? 'Connecting…'}
+                  </span>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wide text-brand-700">{scopeLine}</span>
+                  <span className="text-[10px] font-semibold text-muted">
+                    {streamMode === 'streaming' ? 'Live stream connected' : streamMode === 'polling' ? 'Live updates (polling fallback)' : streamMode === 'connecting' ? 'Connecting to live stream…' : 'Updates paused'}
+                  </span>
+                </div>
+                <h2 className="mt-1.5 font-display text-lg font-extrabold text-ink">{job?.stage || 'Preparing scan'}</h2>
+                <p className="mt-0.5 text-xs text-muted">{job?.message || 'Waiting for the scan to start…'}</p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => void loadRecent()} className={btnGhost}><RefreshCw size={13} aria-hidden="true" /> Refresh</button>
+                <button type="button" onClick={() => resetScan(true)} className={btnGhost}>Start over</button>
+              </div>
+            </div>
+            <div className="mt-3">
+              <div className="h-2 overflow-hidden rounded bg-cream">
+                <div className="h-full rounded bg-brand-500 transition-[width] duration-500" style={{ width: `${Math.max(0, Math.min(100, Number(job?.progress) || 0))}%` }} />
+              </div>
+              {pollError && <div className="mt-3"><ErrorBanner message={pollError} /></div>}
+              {job?.status === 'FAILED' && (
+                <div className="mt-3 rounded border border-rose-200 bg-rose-50 px-3.5 py-3 text-xs text-rose-800">
+                  <p className="font-extrabold">The scanner could not finish this job</p>
+                  <p className="mt-1 whitespace-pre-line">{job.error || 'An unexpected error stopped the scan.'}</p>
+                  {startError && <p className="mt-2 font-semibold">{startError}</p>}
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <button type="button" onClick={() => void retryJob()} className={btnPrimary}>Retry scan</button>
+                    <button type="button" onClick={() => resetScan(false)} className={btnGhost}>Start over with these pages</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {notice && (
+            <p role="status" className="rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-800">{notice}</p>
           )}
-          <Link to={bankHref} className={`${btnGhost} mt-2 w-full`}>
-            Cancel
-          </Link>
-        </section>
-      </div>
+          {importError && <ErrorBanner message={importError} />}
+
+          {drafts.length === 0 && job?.status !== 'FAILED' ? (
+            <section className="rounded border border-line bg-white p-6">
+              <div className="flex items-center gap-2 text-sm font-semibold text-muted">
+                <Loader2 size={16} className="animate-spin text-brand-700" aria-hidden="true" />
+                {job?.stage || 'Reading your pages…'} — questions will appear here as soon as they are extracted.
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-muted">
+                Keep this tab open or come back later from Recent scans. Uploaded pages and extracted drafts are saved, so the scan continues even if you reload or lose connection.
+              </p>
+            </section>
+          ) : drafts.length > 0 ? (
+            <>
+              <section className="rounded border border-line bg-white p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-extrabold text-ink">
+                      {drafts.length} question{drafts.length === 1 ? '' : 's'} detected · {readyDrafts.length} ready · {importedCount} added
+                      {needsReviewCount > 0 ? ` · ${needsReviewCount} flagged` : ''}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-muted">
+                      {selectedDrafts.length} selected to add. Ready questions can be added now while the rest are still processing. Drafts default to Draft — nothing publishes automatically.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => setSelectedIds(new Set(readyDrafts.filter((draft) => !draft.data?.needsReview).map((draft) => draft.id)))} className="rounded border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
+                      Select ready
+                    </button>
+                    <button type="button" onClick={() => setSelectedIds(new Set())} className="rounded border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
+                      Select none
+                    </button>
+                    <button type="button" onClick={() => setSelectedIds(new Set(readyDrafts.filter((draft) => draft.data?.needsReview).map((draft) => draft.id)))} className="rounded border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
+                      Only flagged
+                    </button>
+                    <button type="button" onClick={() => void importSelected()} disabled={importing || selectedDrafts.length === 0} className={btnPrimary}>
+                      {importing ? (<><Loader2 size={14} className="animate-spin" aria-hidden="true" /> Adding…</>) : (<><Plus size={14} aria-hidden="true" /> Add {selectedDrafts.length} selected</>)}
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              <div className="space-y-3">
+                {drafts.map((draft, index) => {
+                  const data = ensureDraftData(draft.data);
+                  const format = data.questionFormat;
+                  const expanded = expandedIds.has(draft.id);
+                  const ready = draft.stage === 'READY' || draft.stage === 'IMPORTED';
+                  const imported = draft.stage === 'IMPORTED' || Boolean(draft.importedQuestionId);
+                  const selectable = draft.stage === 'READY' && !imported;
+                  const blankIds = extractBlankIds(data.question);
+                  const isChoice = format === 'MCQ_SINGLE' || format === 'MCQ_MULTIPLE';
+                  const currentBlanks: any[] = Array.isArray(data.answerConfig?.blanks) ? data.answerConfig.blanks : [];
+                  const selected = selectedIds.has(draft.id);
+                  return (
+                    <article
+                      key={draft.id}
+                      className={`rounded border bg-white ${
+                        data.needsReview && ready ? 'border-amber-300' : 'border-line'
+                      } ${imported ? 'opacity-80' : ''}`}
+                    >
+                      <div className="flex flex-wrap items-start gap-2.5 border-b border-line px-4 py-3">
+                        {selectable ? (
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={() => toggleSelected(draft.id)}
+                            aria-label={`Include question ${index + 1}`}
+                            className="mt-1 h-4 w-4 shrink-0 accent-brand-700"
+                          />
+                        ) : (
+                          <span className="mt-1 flex h-4 w-4 shrink-0 items-center justify-center">
+                            {imported ? <CheckCircle2 size={15} className="text-brand-600" aria-hidden="true" /> : <Loader2 size={14} className="animate-spin text-brand-600" aria-hidden="true" />}
+                          </span>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded bg-brand-900 px-2 py-0.5 text-[10px] font-extrabold text-white">Q{index + 1}</span>
+                            <span className="text-[10px] font-bold text-muted">Page {draft.pageIndex + 1} · source #{draft.sourceQuestionNumber || draft.position + 1}</span>
+                            <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-extrabold text-brand-800">{formatLabel(format)}</span>
+                            <span className={`rounded px-2 py-0.5 text-[10px] font-extrabold ${
+                              imported ? 'bg-brand-100 text-brand-800' : draft.stage === 'READY' ? 'bg-sky-100 text-sky-800' : 'bg-amber-100 text-amber-800'
+                            }`}>
+                              {stageLabel(draft.stage)}
+                            </span>
+                            {data.confidence !== undefined && <span className={`text-[10px] font-extrabold ${confidenceTone(data.confidence)}`}>{Math.round(data.confidence * 100)}% confidence</span>}
+                            {data.needsReview && ready && (
+                              <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                                <AlertTriangle size={10} aria-hidden="true" /> Needs review
+                              </span>
+                            )}
+                          </div>
+                          {!expanded && (
+                            <div className="mt-1.5 line-clamp-2 text-xs font-semibold leading-relaxed text-ink">
+                              <RichText content={data.question || 'Waiting for question text…'} className="text-xs" />
+                            </div>
+                          )}
+                          {!ready && (
+                            <p className="mt-1 text-[11px] text-muted">
+                              {draft.stage === 'EXTRACTED' ? 'Question extracted — AI solvers are starting…' : 'Two solvers, arbiter, verifier, explanation writer and classifier are working on this question…'}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {ready && !imported && (
+                            <button type="button" onClick={() => toggleExpanded(draft.id)} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400">
+                              {expanded ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
+                              {expanded ? 'Hide editor' : 'Edit details'}
+                            </button>
+                          )}
+                          {!imported && ready && (
+                            <button type="button" onClick={() => setDrafts((prev) => prev.filter((item) => item.id !== draft.id))} className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400">
+                              <Trash2 size={11} aria-hidden="true" /> Omit
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {expanded && ready && !imported && (
+                        <div className="space-y-4 p-4">
+                          {data.reviewNotes.length > 0 && (
+                            <ul className="space-y-1 rounded border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-amber-800">
+                              {data.reviewNotes.map((note: string, noteIndex: number) => <li key={noteIndex}>• {note}</li>)}
+                            </ul>
+                          )}
+
+                          <div className="grid gap-3 sm:grid-cols-3">
+                            <label className="block text-xs font-bold text-ink">
+                              Question format
+                              <select
+                                value={format}
+                                onChange={(event) => {
+                                  const nextFormat = event.target.value as QuestionFormat;
+                                  const next: any = { ...data, questionFormat: nextFormat };
+                                  if ((nextFormat === 'MCQ_SINGLE' || nextFormat === 'MCQ_MULTIPLE') && next.options.length < 2) next.options = ['', '', '', ''];
+                                  if (nextFormat === 'MCQ_MULTIPLE' && !next.answerConfig) next.answerConfig = { correctIndexes: [] };
+                                  if (nextFormat === 'MCQ_SINGLE') next.answerConfig = null;
+                                  commitDraft(draft, next);
+                                }}
+                                className={`${inputSm} mt-1.5`}
+                              >
+                                {FORMAT_OPTIONS.filter((option) => isWaec || (option.value !== 'THEORY' && option.value !== 'PRACTICAL')).map((option) => (
+                                  <option key={option.value} value={option.value}>{option.label}</option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="block text-xs font-bold text-ink">
+                              Difficulty
+                              <select value={data.difficulty} onChange={(event) => commitDraft(draft, { ...data, difficulty: event.target.value })} className={`${inputSm} mt-1.5`}>
+                                <option value="Easy">Easy</option>
+                                <option value="Medium">Medium</option>
+                                <option value="Hard">Hard</option>
+                              </select>
+                            </label>
+                            <label className="block text-xs font-bold text-ink">
+                              Status when added
+                              <select value={data.status} onChange={(event) => commitDraft(draft, { ...data, status: event.target.value })} className={`${inputSm} mt-1.5`}>
+                                <option value="DRAFT">Draft (recommended)</option>
+                                <option value="PUBLISHED">Published</option>
+                                <option value="ARCHIVED">Archived</option>
+                              </select>
+                            </label>
+                          </div>
+
+                          <div className="rounded border border-line bg-cream/30 p-3">
+                            <p className="text-xs font-extrabold text-ink">Topics (multiple allowed)</p>
+                            {data.topicSuggestions.length > 0 && (
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                <span className="text-[10px] font-extrabold uppercase tracking-wide text-muted">AI suggestions:</span>
+                                {data.topicSuggestions.map((suggestion: string) => {
+                                  const existing = topics.find((topic: any) => String(topic.name).toLowerCase() === suggestion.toLowerCase());
+                                  const active = existing ? data.topicIds.includes(existing.id) : data.newTopics.some((entry: string) => entry.toLowerCase() === suggestion.toLowerCase());
+                                  return (
+                                    <button
+                                      key={suggestion}
+                                      type="button"
+                                      disabled={active}
+                                      onClick={() => applySuggestion(draft, suggestion)}
+                                      className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 text-[10px] font-extrabold ${
+                                        active ? 'border-brand-300 bg-brand-100 text-brand-800' : 'border-line bg-white text-brand-800 hover:border-brand-400'
+                                      }`}
+                                    >
+                                      {active ? <CheckCircle2 size={10} aria-hidden="true" /> : <Plus size={10} aria-hidden="true" />}
+                                      {suggestion}{!existing ? ' (new)' : ''}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            {data.newTopics.length > 0 && (
+                              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                                <span className="text-[10px] font-extrabold uppercase tracking-wide text-amber-700">New topics to create:</span>
+                                {data.newTopics.map((name: string) => (
+                                  <span key={name} className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                                    {name}
+                                    <button type="button" onClick={() => commitDraft(draft, { ...data, newTopics: data.newTopics.filter((entry: string) => entry !== name) })} aria-label={`Remove new topic ${name}`} className="text-amber-700 hover:text-rose-700">
+                                      <X size={10} aria-hidden="true" />
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            <div className="mt-2 grid max-h-32 gap-1.5 overflow-y-auto rounded border border-line bg-white p-2 sm:grid-cols-2 lg:grid-cols-3">
+                              {topics.length === 0 ? (
+                                <p className="col-span-full px-1 py-1 text-[11px] text-muted">No existing topics for this subject yet — use an AI suggestion or add a new topic below.</p>
+                              ) : (
+                                topics.map((topic: any) => {
+                                  const checked = data.topicIds.includes(topic.id);
+                                  return (
+                                    <label key={topic.id} className={`flex cursor-pointer items-center gap-2 rounded border px-2.5 py-1.5 text-[11px] font-semibold ${checked ? 'border-brand-300 bg-brand-50 text-brand-900' : 'border-line bg-white text-ink hover:border-brand-200'}`}>
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={() => commitDraft(draft, { ...data, topicIds: checked ? data.topicIds.filter((id: string) => id !== topic.id) : [...data.topicIds, topic.id] })}
+                                        className="h-3.5 w-3.5 accent-brand-700"
+                                      />
+                                      <span className="truncate">{topic.name}</span>
+                                    </label>
+                                  );
+                                })
+                              )}
+                            </div>
+                            <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+                              <input
+                                placeholder="Add a new topic name…"
+                                maxLength={120}
+                                className="min-h-9 flex-1 rounded border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-brand-500"
+                                onKeyDown={(event) => {
+                                  if (event.key !== 'Enter') return;
+                                  event.preventDefault();
+                                  const value = (event.currentTarget.value || '').trim();
+                                  if (!value) return;
+                                  applySuggestion(draft, value);
+                                  event.currentTarget.value = '';
+                                }}
+                              />
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  const input = event.currentTarget.previousElementSibling as HTMLInputElement | null;
+                                  const value = (input?.value || '').trim();
+                                  if (!value) return;
+                                  applySuggestion(draft, value);
+                                  if (input) input.value = '';
+                                }}
+                                className={btnGhost}
+                              >
+                                <Plus size={12} aria-hidden="true" /> Add new topic
+                              </button>
+                            </div>
+                            <p className="mt-1 text-[10px] text-muted">New topic names are created only when you add them here, and only under {subject?.name ?? 'this subject'}.</p>
+                          </div>
+
+                          <label className="block text-xs font-bold text-ink">
+                            Shared question / material (optional)
+                            <select
+                              value={data.sharedContentId || ''}
+                              onChange={(event) => commitDraft(draft, { ...data, sharedContentId: event.target.value })}
+                              className={`${inputSm} mt-1.5`}
+                            >
+                              <option value="">No shared material</option>
+                              {sharedContents.map((shared: any) => <option key={shared.id} value={shared.id}>{shared.title}</option>)}
+                            </select>
+                          </label>
+
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-bold text-ink">Question</p>
+                              <span className="text-[10px] text-muted">
+                                {format === 'FILL_BLANK' ? 'Use “Insert blank” for every gap.' : 'Formula button inserts KaTeX math.'}
+                              </span>
+                            </div>
+                            <div className="mt-1.5">
+                              <Suspense fallback={<div className="rounded border border-line bg-cream/40 p-4 text-xs text-muted">Loading editor…</div>}>
+                                <RichEditor
+                                  key={`${draft.id}-question`}
+                                  initialValue={data.question}
+                                  onChange={(markdown) => commitDraft(draft, { ...data, question: markdown })}
+                                  placeholder="Question text…"
+                                  showBlank={format === 'FILL_BLANK'}
+                                />
+                              </Suspense>
+                            </div>
+                          </div>
+
+                          <div className="rounded border border-line bg-cream/40 p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <p className="text-xs font-bold text-ink">
+                                Diagram {data.diagramUrl && <span className="font-semibold text-emerald-700">· cropped from page {draft.pageIndex + 1}</span>}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <label className="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-500">
+                                  <ImagePlus size={12} aria-hidden="true" /> {data.diagramUrl ? 'Replace image' : 'Add diagram'}
+                                  <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp,image/gif"
+                                    className="hidden"
+                                    onChange={(event) => {
+                                      const file = event.target.files?.[0];
+                                      event.target.value = '';
+                                      if (!file) return;
+                                      void compressImageFile(file, { maxDim: 1280, quality: 0.82 })
+                                        .then(({ dataUrl }) => {
+                                          if (dataUrl.length > 1_900_000) throw new Error('Diagram image is too large.');
+                                          commitDraft(draft, { ...data, diagramUrl: dataUrl });
+                                        })
+                                        .catch((err: any) => setImportError(err?.message ?? 'Could not process that image.'));
+                                    }}
+                                  />
+                                </label>
+                                {data.diagramUrl && (
+                                  <button type="button" onClick={() => commitDraft(draft, { ...data, diagramUrl: null })} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-300">
+                                    <X size={11} aria-hidden="true" /> Remove
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                            {data.diagramDescription && <p className="mt-1.5 text-[11px] text-muted"><span className="font-bold text-ink">Diagram notes: </span>{data.diagramDescription}</p>}
+                            {data.diagramUrl ? (
+                              <img src={data.diagramUrl} alt={`Diagram cropped from page ${draft.pageIndex + 1}`} className="mt-2.5 max-h-64 w-auto max-w-full rounded border border-line bg-white object-contain p-1" />
+                            ) : (
+                              <p className="mt-2 text-[11px] text-muted">No diagram attached. The scanner crops diagrams deterministically from the page; add one here if needed.</p>
+                            )}
+                          </div>
+
+                          {isChoice && (
+                            <div>
+                              <p className="text-xs font-bold text-ink">
+                                Options <span className="font-semibold text-muted">— click the letter to {format === 'MCQ_MULTIPLE' ? 'mark all correct answers' : 'mark the correct answer'}; supports $LaTeX$</span>
+                              </p>
+                              <div className="mt-2 space-y-2">
+                                {data.options.map((option: string, optionIndex: number) => {
+                                  const marked = format === 'MCQ_MULTIPLE'
+                                    ? (data.answerConfig?.correctIndexes ?? []).map(Number).includes(optionIndex)
+                                    : data.answerIndex === optionIndex;
+                                  return (
+                                    <div key={optionIndex} className="flex items-start gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          if (format === 'MCQ_MULTIPLE') {
+                                            const current = (data.answerConfig?.correctIndexes ?? []).map(Number);
+                                            const next = marked ? current.filter((value: number) => value !== optionIndex) : [...current, optionIndex].sort((a: number, b: number) => a - b);
+                                            commitDraft(draft, { ...data, answerConfig: { ...(data.answerConfig ?? {}), correctIndexes: next } });
+                                          } else {
+                                            commitDraft(draft, { ...data, answerIndex: optionIndex });
+                                          }
+                                        }}
+                                        aria-label={`Mark option ${String.fromCharCode(65 + optionIndex)} as correct`}
+                                        aria-pressed={marked}
+                                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded border text-xs font-extrabold transition ${marked ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-white text-muted hover:border-brand-400'}`}
+                                      >
+                                        {marked ? <CheckCircle2 size={14} aria-hidden="true" /> : String.fromCharCode(65 + optionIndex)}
+                                      </button>
+                                      <textarea
+                                        value={option}
+                                        onChange={(event) => {
+                                          const options = [...data.options];
+                                          options[optionIndex] = event.target.value;
+                                          commitDraft(draft, { ...data, options });
+                                        }}
+                                        rows={2}
+                                        placeholder={`Option ${String.fromCharCode(65 + optionIndex)}`}
+                                        className="min-h-10 flex-1 rounded border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand-500"
+                                      />
+                                      {data.options.length > 2 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const options = data.options.filter((_: any, idx: number) => idx !== optionIndex);
+                                            const answerIndex = format === 'MCQ_SINGLE'
+                                              ? (data.answerIndex >= options.length ? 0 : data.answerIndex > optionIndex ? data.answerIndex - 1 : data.answerIndex)
+                                              : data.answerIndex;
+                                            const current = (data.answerConfig?.correctIndexes ?? []).map(Number).filter((idx: number) => idx !== optionIndex).map((idx: number) => (idx > optionIndex ? idx - 1 : idx));
+                                            commitDraft(draft, {
+                                              ...data,
+                                              options,
+                                              answerIndex,
+                                              ...(format === 'MCQ_MULTIPLE' ? { answerConfig: { ...(data.answerConfig ?? {}), correctIndexes: current } } : {}),
+                                            });
+                                          }}
+                                          aria-label={`Remove option ${String.fromCharCode(65 + optionIndex)}`}
+                                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded border border-line text-muted hover:border-rose-300 hover:text-rose-600"
+                                        >
+                                          <X size={13} aria-hidden="true" />
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                                {data.options.length < 6 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => commitDraft(draft, { ...data, options: [...data.options, ''] })}
+                                    className="inline-flex min-h-8 items-center gap-1 rounded border border-dashed border-brand-300 px-3 text-[11px] font-extrabold text-brand-800 hover:bg-brand-50"
+                                  >
+                                    <Plus size={12} aria-hidden="true" /> Add option
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {format === 'FILL_BLANK' && (
+                            <div className="rounded border border-line bg-cream/30 p-3">
+                              <p className="text-xs font-extrabold text-ink">Blank answers</p>
+                              {blankIds.length === 0 ? (
+                                <p className="mt-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800">
+                                  No blanks found. Click “Insert blank” in the question editor above to add [[blank:1]] tokens.
+                                </p>
+                              ) : (
+                                <div className="mt-2 space-y-2">
+                                  {blankIds.map((id) => {
+                                    const blank = currentBlanks.find((entry: any) => String(entry.id) === String(id)) ?? { id, accepted: [], ignoreCase: true, numeric: false, tolerance: 0 };
+                                    const updateBlank = (patch: any) => {
+                                      const nextBlank = { ...blank, ...patch };
+                                      const others = currentBlanks.filter((entry: any) => String(entry.id) !== String(id));
+                                      commitDraft(draft, { ...data, answerConfig: { ...(data.answerConfig ?? {}), blanks: [...others, nextBlank].sort((a: any, b: any) => Number(a.id) - Number(b.id)) } });
+                                    };
+                                    return (
+                                      <div key={id} className="rounded border border-line bg-white p-2.5">
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <span className="rounded bg-brand-900 px-2 py-0.5 text-[10px] font-extrabold text-white">Blank {id}</span>
+                                          <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-ink">
+                                            <label className="inline-flex items-center gap-1.5">
+                                              <input type="checkbox" checked={blank.ignoreCase !== false} onChange={(event) => updateBlank({ ignoreCase: event.target.checked })} className="h-3.5 w-3.5 accent-brand-700" /> Ignore case
+                                            </label>
+                                            <label className="inline-flex items-center gap-1.5">
+                                              <input type="checkbox" checked={Boolean(blank.numeric)} onChange={(event) => updateBlank({ numeric: event.target.checked })} className="h-3.5 w-3.5 accent-brand-700" /> Numeric
+                                            </label>
+                                            {blank.numeric && (
+                                              <label className="inline-flex items-center gap-1">
+                                                ± tolerance
+                                                <input type="number" min={0} step="any" value={blank.tolerance ?? 0} onChange={(event) => updateBlank({ tolerance: Number(event.target.value) || 0 })} className="min-h-7 w-20 rounded border border-line px-2 text-[11px]" />
+                                              </label>
+                                            )}
+                                          </div>
+                                        </div>
+                                        <textarea
+                                          value={typeof blank.acceptedText === 'string' ? blank.acceptedText : (Array.isArray(blank.accepted) ? blank.accepted : []).join('\n')}
+                                          onChange={(event) => {
+                                            updateBlank({ acceptedText: event.target.value, accepted: parseAcceptedInput(event.target.value) });
+                                          }}
+                                          rows={2}
+                                          placeholder="One accepted answer per line"
+                                          className="mt-2 w-full rounded border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand-500"
+                                        />
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {(format === 'THEORY' || format === 'PRACTICAL') && (
+                            <label className="block text-xs font-bold text-ink">
+                              Model answer / marking guide
+                              <textarea
+                                value={data.modelAnswer}
+                                onChange={(event) => commitDraft(draft, { ...data, modelAnswer: event.target.value })}
+                                rows={4}
+                                className="mt-1.5 w-full rounded border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand-500"
+                                placeholder="Expected answer or marking points shown to students when they reveal the answer."
+                              />
+                            </label>
+                          )}
+
+                          <div>
+                            <p className="text-xs font-bold text-ink">Explanation</p>
+                            <div className="mt-1.5">
+                              <Suspense fallback={<div className="rounded border border-line bg-cream/40 p-4 text-xs text-muted">Loading editor…</div>}>
+                                <RichEditor
+                                  key={`${draft.id}-explanation`}
+                                  initialValue={data.explanation}
+                                  onChange={(markdown) => commitDraft(draft, { ...data, explanation: markdown })}
+                                  placeholder="Detailed explanation shown after submission / reveal…"
+                                />
+                              </Suspense>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {!expanded && ready && !imported && (
+                        <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2.5 text-[11px] text-muted">
+                          <button type="button" onClick={() => toggleExpanded(draft.id)} className="font-extrabold text-brand-700 underline">Review & edit before adding</button>
+                          <span>·</span>
+                          <span>Question defaults to Draft</span>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-white p-4">
+                <p className="text-xs text-muted">Unselected or omitted questions are not added. You can keep this page open while remaining questions finish.</p>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" onClick={() => resetScan(true)} className={btnGhost}>Start over</button>
+                  <button type="button" onClick={() => void importSelected()} disabled={importing || selectedDrafts.length === 0} className={btnPrimary}>
+                    {importing ? 'Adding…' : `Add ${selectedDrafts.length} selected to Question Bank`}
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 };

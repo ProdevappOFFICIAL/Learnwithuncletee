@@ -31,7 +31,9 @@ const ElearnNewsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnCo
 const ElearnQuestionBankPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnQuestionBankPage');
 const ElearnExamYearsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnExamYearsPage');
 const ElearnExamSubjectsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnExamSubjectsPage');
-const ElearnQuestionsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnQuestionsPage');
+const ElearnSubjectLandingPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnSubjectLandingPage'), 'ElearnSubjectLandingPage');
+const ElearnQuestionsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnQuestionsPage'), 'ElearnQuestionsPage');
+const ElearnSharedQuestionsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnSharedQuestionsPage'), 'ElearnSharedQuestionsPage');
 const ElearnQuestionScanPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnQuestionScanPage'), 'ElearnQuestionScanPage');
 const ElearnPracticeSetsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnPracticeSetsPage');
 const ElearnAttemptsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnAssessmentPages'), 'ElearnAttemptsPage');
@@ -374,7 +376,9 @@ const appRoutes = [
       { path: 'questions', element: <ElearnQuestionBankPage /> },
       { path: 'questions/:examTypeId', element: <ElearnExamYearsPage /> },
       { path: 'questions/:examTypeId/:yearId', element: <ElearnExamSubjectsPage /> },
-      { path: 'questions/:examTypeId/:yearId/:subjectSlug', element: <ElearnQuestionsPage /> },
+      { path: 'questions/:examTypeId/:yearId/:subjectSlug', element: <ElearnSubjectLandingPage /> },
+      { path: 'questions/:examTypeId/:yearId/:subjectSlug/questions', element: <ElearnQuestionsPage /> },
+      { path: 'questions/:examTypeId/:yearId/:subjectSlug/shared', element: <ElearnSharedQuestionsPage /> },
       { path: 'questions/:examTypeId/:yearId/:subjectSlug/scan', element: <ElearnQuestionScanPage /> },
       { path: 'practice-sets', element: <ElearnPracticeSetsPage /> },
       { path: 'attempts', element: <ElearnAttemptsPage /> },

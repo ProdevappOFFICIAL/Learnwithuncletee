@@ -12,6 +12,9 @@ import { elearnKeys, useElearnPublic } from '../api';
 import type { ElearningSubject, ExamType, PastQuestion, PastQuestionsResponse } from '../types';
 import { ElearnIcon, subjectIconKey } from '../icons';
 import { EmptyState, Pill } from './ElearningBits';
+import { RichText } from './RichText';
+import { CorrectAnswerSummary, SharedContentPanel } from './QuestionDisplay';
+import { formatLabel, getQuestionFormat, isAutoQuestion, isCorrectOption } from '../questionUtils';
 
 const PAGE_SIZE = 10;
 
@@ -39,8 +42,10 @@ const QuestionItem = ({
   showSubject: boolean;
 }) => {
   const [open, setOpen] = useState(false);
-  const answer =
-    typeof item.answer === 'number' ? item.answer : typeof item.answerIndex === 'number' ? item.answerIndex : null;
+  const auto = isAutoQuestion(item);
+  const format = getQuestionFormat(item);
+  const topicNames = (item.topics ?? []).map((topic) => topic.name).filter(Boolean);
+  const topicLabel = topicNames.length ? topicNames.join(' · ') : item.topic;
   return (
     <article className="border border-line bg-white p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -50,7 +55,7 @@ const QuestionItem = ({
         <Pill tone="emerald">{item.examTypeName || item.examTypeSlug}</Pill>
         {item.year ? <Pill tone="slate">{item.year}</Pill> : null}
         {item.questionType ? (
-          <Pill tone={item.questionType === 'Objective' ? 'sky' : 'amber'}>{item.questionType}</Pill>
+          <Pill tone={auto ? 'sky' : 'amber'}>{item.questionFormatLabel || formatLabel(format)}</Pill>
         ) : null}
         {(showSubject || item.subjectName) && (
           <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
@@ -58,12 +63,19 @@ const QuestionItem = ({
             {item.subjectName ?? item.subjectSlug}
           </span>
         )}
-        {item.topic && <span className="ml-auto text-[10px] font-semibold text-muted">{item.topic}</span>}
+        {topicLabel && <span className="ml-auto text-right text-[10px] font-semibold text-muted">{topicLabel}</span>}
       </div>
 
-      <p className="mt-3 whitespace-pre-line text-sm font-semibold leading-relaxed text-ink sm:text-[15px]">
-        {item.question}
-      </p>
+      {item.sharedContent && (
+        <div className="mt-3">
+          <SharedContentPanel shared={item.sharedContent} />
+        </div>
+      )}
+
+      <RichText
+        content={item.question}
+        className="mt-3 text-sm font-semibold leading-relaxed text-ink sm:text-[15px]"
+      />
 
       {item.diagramUrl && (
         <figure className="mt-3">
@@ -79,10 +91,10 @@ const QuestionItem = ({
         </figure>
       )}
 
-      {item.options.length > 0 && (
+      {format !== 'FILL_BLANK' && item.options.length > 0 && (
         <ol className="mt-3 grid gap-2 sm:grid-cols-2">
           {item.options.map((option, index) => {
-            const isAnswer = open && answer === index;
+            const isAnswer = open && isCorrectOption(item, index);
             return (
               <li
                 key={`${index}-${option}`}
@@ -93,7 +105,7 @@ const QuestionItem = ({
                 }`}
               >
                 <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span>
-                <span>{option}</span>
+                <RichText content={option} className="min-w-0 flex-1 text-xs leading-relaxed" />
                 {isAnswer && (
                   <CheckCircle2 size={13} className="ml-auto shrink-0 text-brand-600" aria-hidden="true" />
                 )}
@@ -110,36 +122,32 @@ const QuestionItem = ({
           className="inline-flex min-h-9 items-center rounded border border-line px-3 text-xs font-bold text-brand-800 transition hover:border-brand-500 hover:bg-brand-50"
           aria-expanded={open}
         >
-          {open ? 'Hide answer' : item.questionType === 'Objective' ? 'Show answer & explanation' : 'Show model answer & guide'}
+          {open ? 'Hide answer' : auto ? 'Show answer & explanation' : 'Show model answer & guide'}
         </button>
       </div>
 
       {open && (
         <div className="mt-3 space-y-2 rounded border border-brand-200 bg-brand-50 px-3.5 py-3 text-xs leading-relaxed text-brand-900">
-          {item.questionType === 'Objective' ? (
-            answer !== null ? (
-              <p>
-                <span className="font-extrabold">
-                  Correct answer: {String.fromCharCode(65 + answer)}.
-                </span>{' '}
-                {item.explanation}
-              </p>
-            ) : (
-              <p className="italic text-muted">Answer not available for this question.</p>
-            )
+          {auto ? (
+            <>
+              <CorrectAnswerSummary question={item} />
+              {item.explanation ? (
+                <RichText content={item.explanation} className="text-xs leading-relaxed text-brand-900" />
+              ) : null}
+            </>
           ) : (
             <>
               {item.modelAnswer && (
-                <p className="whitespace-pre-line">
+                <div>
                   <span className="font-extrabold">Model answer: </span>
-                  {item.modelAnswer}
-                </p>
+                  <RichText content={item.modelAnswer} className="mt-1 text-xs text-brand-900" />
+                </div>
               )}
               {item.explanation && (
-                <p className="whitespace-pre-line">
+                <div>
                   <span className="font-extrabold">Marking guide: </span>
-                  {item.explanation}
-                </p>
+                  <RichText content={item.explanation} className="mt-1 text-xs text-brand-900" />
+                </div>
               )}
               {!item.modelAnswer && !item.explanation && (
                 <p className="italic text-muted">No model answer has been added yet.</p>

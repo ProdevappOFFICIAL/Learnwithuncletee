@@ -33,6 +33,9 @@ import {
   subjectIconKey,
 } from '../icons';
 import { parseVideoUrl } from '../videoEmbed';
+import { RichText } from './RichText';
+import { CorrectAnswerSummary, SharedContentPanel } from './QuestionDisplay';
+import { formatLabel, getQuestionFormat, isAutoQuestion, isCorrectOption } from '../questionUtils';
 
 export const SectionTitle = ({
   eyebrow,
@@ -364,83 +367,94 @@ export const PastQuestionCard = ({
   open: boolean;
   onToggle: () => void;
 }) => (
-  <article className="border border-line bg-white p-4">
-    <div className="flex flex-wrap items-center gap-2">
-      <Pill tone="emerald">{item.examTypeName || item.examTypeSlug}</Pill>
-      {item.year && <Pill tone="slate">{item.year}</Pill>}
-      {item.questionType && <Pill tone="sky">{item.questionType}</Pill>}
-      <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
-        <ElearnIcon name={subjectIconKey(item.subjectSlug, item.subjectIcon)} size={13} />
-        {item.subjectName ?? item.subjectSlug}
-      </span>
-      <span className="ml-auto text-[10px] font-semibold text-muted">{item.topic}</span>
-    </div>
-    <p className="mt-2.5 whitespace-pre-line text-sm font-semibold leading-relaxed text-ink">{item.question}</p>
-    {item.diagramUrl && (
-      <img
-        src={item.diagramUrl}
-        alt={`Diagram for question on ${item.topic || item.subjectName || 'this topic'}`}
-        className="mt-3 max-h-64 w-auto max-w-full rounded border border-line bg-white object-contain"
-      />
-    )}
-    {item.options.length > 0 && (
-      <ol className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
-        {item.options.map((option, index) => {
-          const isAnswer = open && index === (item.answer ?? item.answerIndex ?? -1);
-          return (
-            <li
-              key={`${index}-${option}`}
-              className={`flex items-start gap-2 rounded border px-2.5 py-1.5 text-xs ${
-                isAnswer
-                  ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
-                  : 'border-line bg-cream/40 text-ink'
-              }`}
-            >
-              <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span>
-              <span>{option}</span>
-              {isAnswer && <CheckCircle2 size={13} className="ml-auto shrink-0 text-brand-600" aria-hidden="true" />}
-            </li>
-          );
-        })}
-      </ol>
-    )}
-    <div className="mt-3 flex flex-wrap items-center gap-2">
-      <button
-        type="button"
-        onClick={onToggle}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line px-3 text-xs font-bold text-brand-800 hover:border-brand-500"
-      >
-        {open ? 'Hide answer' : 'Show answer & explanation'}
-      </button>
-    </div>
-    {open && (
-      <div className="mt-2.5 space-y-2 border border-brand-200 bg-brand-50 px-3 py-2 text-xs leading-relaxed text-brand-900">
-        {item.questionType === 'Objective' && typeof (item.answer ?? item.answerIndex) === 'number' ? (
-          <p>
-            <span className="font-extrabold">
-              Answer: {String.fromCharCode(65 + Number(item.answer ?? item.answerIndex))}.
-            </span>{' '}
-            {item.explanation}
-          </p>
-        ) : (
-          <>
-            {item.modelAnswer && (
-              <p>
-                <span className="font-extrabold">Model answer: </span>
-                {item.modelAnswer}
-              </p>
-            )}
-            {item.explanation && (
-              <p>
-                <span className="font-extrabold">Marking guide: </span>
-                {item.explanation}
-              </p>
-            )}
-          </>
+  (() => {
+    const format = getQuestionFormat(item);
+    const auto = isAutoQuestion(item);
+    const topics = (item.topics ?? []).map((topic) => topic.name).filter(Boolean);
+    const topicLabel = topics.length ? topics.join(' · ') : item.topic;
+    return (
+      <article className="border border-line bg-white p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Pill tone="emerald">{item.examTypeName || item.examTypeSlug}</Pill>
+          {item.year && <Pill tone="slate">{item.year}</Pill>}
+          {item.questionType && <Pill tone={auto ? 'sky' : 'amber'}>{item.questionFormatLabel || formatLabel(format)}</Pill>}
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-brand-700">
+            <ElearnIcon name={subjectIconKey(item.subjectSlug, item.subjectIcon)} size={13} />
+            {item.subjectName ?? item.subjectSlug}
+          </span>
+          {topicLabel && <span className="ml-auto text-right text-[10px] font-semibold text-muted">{topicLabel}</span>}
+        </div>
+        {item.sharedContent && (
+          <div className="mt-2.5">
+            <SharedContentPanel shared={item.sharedContent} />
+          </div>
         )}
-      </div>
-    )}
-  </article>
+        <RichText content={item.question} className="mt-2.5 text-sm font-semibold leading-relaxed text-ink" />
+        {item.diagramUrl && (
+          <img
+            src={item.diagramUrl}
+            alt={`Diagram for question on ${topicLabel || item.subjectName || 'this topic'}`}
+            className="mt-3 max-h-64 w-auto max-w-full rounded border border-line bg-white object-contain"
+          />
+        )}
+        {format !== 'FILL_BLANK' && item.options.length > 0 && (
+          <ol className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
+            {item.options.map((option, index) => {
+              const isAnswer = open && isCorrectOption(item, index);
+              return (
+                <li
+                  key={`${index}-${option}`}
+                  className={`flex items-start gap-2 rounded border px-2.5 py-1.5 text-xs ${
+                    isAnswer
+                      ? 'border-brand-300 bg-brand-50 font-bold text-brand-900'
+                      : 'border-line bg-cream/40 text-ink'
+                  }`}
+                >
+                  <span className="font-extrabold">{String.fromCharCode(65 + index)}.</span>
+                  <RichText content={option} className="min-w-0 flex-1 text-xs leading-relaxed" />
+                  {isAnswer && <CheckCircle2 size={13} className="ml-auto shrink-0 text-brand-600" aria-hidden="true" />}
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggle}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded border border-line px-3 text-xs font-bold text-brand-800 hover:border-brand-500"
+          >
+            {open ? 'Hide answer' : auto ? 'Show answer & explanation' : 'Show model answer & guide'}
+          </button>
+        </div>
+        {open && (
+          <div className="mt-2.5 space-y-2 border border-brand-200 bg-brand-50 px-3 py-2 text-xs leading-relaxed text-brand-900">
+            {auto ? (
+              <>
+                <CorrectAnswerSummary question={item} />
+                {item.explanation && <RichText content={item.explanation} className="text-xs leading-relaxed text-brand-900" />}
+              </>
+            ) : (
+              <>
+                {item.modelAnswer && (
+                  <div>
+                    <span className="font-extrabold">Model answer: </span>
+                    <RichText content={item.modelAnswer} className="mt-1 text-xs text-brand-900" />
+                  </div>
+                )}
+                {item.explanation && (
+                  <div>
+                    <span className="font-extrabold">Marking guide: </span>
+                    <RichText content={item.explanation} className="mt-1 text-xs text-brand-900" />
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </article>
+    );
+  })()
 );
 
 export const QaCard = ({ thread }: { thread: QaThread }) => (
