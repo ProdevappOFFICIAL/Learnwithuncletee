@@ -16,10 +16,8 @@ export const PageHeader = ({
 }) => (
   <div className="flex flex-wrap items-end justify-between gap-4">
     <div className="max-w-2xl">
-      <p className="hidden  items-center border-l-2 border-brand-500 pl-3 text-xs font-bold uppercase tracking-widest text-brand-700">
-        {eyebrow}
-      </p>
-      <h2 className="hidden mt-2 font-display text-2xl font-extrabold text-ink sm:text-3xl">{title}</h2>
+      <p className="sr-only">{eyebrow}</p>
+      <h2 className="sr-only">{title}</h2>
       {text && <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">{text}</p>}
     </div>
     {actions && <div className="flex flex-wrap gap-2">{actions}</div>}

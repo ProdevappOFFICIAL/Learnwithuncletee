@@ -6,7 +6,8 @@ export interface CbtCreatePayload {
   examTypeSlug: string;
   subjects: Array<{ subjectSlug: string; count?: number }>;
   durationMins?: number;
-  years?: number[];
+  years?: Array<string | number>;
+  examSchoolId?: string;
   yearStrategy?: 'RANDOM' | 'BALANCED' | 'LATEST';
   maxPerYear?: number | null;
   difficulty?: string;

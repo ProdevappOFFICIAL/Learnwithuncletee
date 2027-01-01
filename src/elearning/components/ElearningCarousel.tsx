@@ -128,12 +128,10 @@ export const ElearningCarousel = () => {
             >
               <div className="flex items-center justify-between gap-6 px-6 py-9 sm:px-10 sm:py-12">
                 <div className="min-w-0 max-w-2xl">
-                  <p className="inline-flex items-center gap-2 border border-lime-accent/40 bg-lime-accent/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-lime-accent">
-                    <Icon size={14} aria-hidden="true" /> {slide.eyebrow}
-                  </p>
-                  <h2 className="mt-4 font-display text-3xl font-extrabold leading-[1.08] sm:text-4xl lg:text-[2.75rem]">
-                    {slide.title}
-                  </h2>
+                  <div className="sr-only">
+                    <p>{slide.eyebrow}</p>
+                    <h2>{slide.title}</h2>
+                  </div>
                   <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
                     {slide.text}
                   </p>

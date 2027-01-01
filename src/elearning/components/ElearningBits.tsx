@@ -48,13 +48,11 @@ export const SectionTitle = ({
   subtitle?: string;
   action?: { label: string; to: string };
 }) => (
-  <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-    <div className="min-w-0">
-      {eyebrow && (
-        <p className="text-[11px] font-bold uppercase tracking-widest text-brand-700">{eyebrow}</p>
-      )}
-      <h2 className="mt-1 font-display text-2xl font-extrabold text-ink sm:text-3xl">{title}</h2>
-      {subtitle && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{subtitle}</p>}
+  <div className={action ? 'mb-5 flex justify-end' : ''}>
+    <div className="sr-only">
+      {eyebrow && <p>{eyebrow}</p>}
+      <h2>{title}</h2>
+      {subtitle && <p>{subtitle}</p>}
     </div>
     {action && (
       <Link
@@ -153,27 +151,19 @@ export const Ring = ({
 };
 
 export const PageIntro = ({
-  eyebrow,
   title,
   description,
   children,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   description?: string;
   children?: React.ReactNode;
 }) => (
-  <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div className="min-w-0 max-w-2xl">
-      <p className="inline-flex items-center border-l-2 border-brand-500 pl-3 text-xs font-bold uppercase tracking-widest text-brand-700">
-        {eyebrow}
-      </p>
-      <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-        {title}
-      </h1>
-      {description && <p className="mt-2 text-sm leading-relaxed text-muted sm:text-base">{description}</p>}
-    </div>
-    {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+  <div className={children ? 'mb-4 flex flex-wrap items-center justify-end gap-2' : 'sr-only'}>
+    <h1 className="sr-only">{title}</h1>
+    {description && <p className="sr-only">{description}</p>}
+    {children}
   </div>
 );
 

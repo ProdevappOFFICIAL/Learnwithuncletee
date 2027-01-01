@@ -18,13 +18,13 @@ import {
   Field,
   FilterTabs,
   inputCls,
-  LoadingBlock,
   PageHeader,
   SearchField,
   SlideOver,
   StatusPill,
 } from '@/components/elearn-admin/ElearnAdminUI';
 import { ElearnBulkBar, ElearnPager, useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
+import { TablePageSkeleton } from '@/components/ui/PageSkeletons';
 
 type AccountRole = 'ADMIN' | 'MEMBER' | 'STUDENT';
 
@@ -394,7 +394,7 @@ export const ElearnAccountsPage = ({ role }: { role: AccountRole }) => {
       </ElearnBulkBar>
 
       {list.isPending ? (
-        <LoadingBlock />
+        <TablePageSkeleton rows={6} filters={false} />
       ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No {config.title.toLowerCase()} match your filters.

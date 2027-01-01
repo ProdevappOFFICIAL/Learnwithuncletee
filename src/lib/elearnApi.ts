@@ -257,6 +257,117 @@ export async function elearnRequest<T = any>(
   return { data: payload?.data as T, meta: payload?.meta, message: payload?.message };
 }
 
+/**
+ * Staff-scope Server-Sent Events helper. Performs the same auth/refresh flow
+ * as `elearnRequest`, then parses `event:` / `data:` frames and invokes
+ * `onEvent` for each frame until the stream ends.
+ */
+export async function elearnStaffStream(
+  path: string,
+  body: unknown,
+  opts: { onEvent: (event: string, data: any) => void; signal?: AbortSignal },
+): Promise<void> {
+  if (!ELEARN_API_BASE) {
+    throw new ElearnApiError(0, 'Elearn API URL is not configured.');
+  }
+  let normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  if (!normalizedPath.startsWith('/admin/elearn/')) {
+    normalizedPath = `/admin/elearn${normalizedPath}`;
+  }
+  const url = `${ELEARN_API_BASE}${normalizedPath}`;
+  const send = (token: string | null) =>
+    fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body ?? {}),
+      signal: opts.signal,
+    });
+
+  let res: Response;
+  try {
+    res = await send(elearnTokenStore.access('staff'));
+  } catch (err: any) {
+    if (err?.name === 'AbortError') throw err;
+    throw new ElearnApiError(0, 'Could not reach the Elearn service. Please try again.');
+  }
+
+  if (res.status === 401) {
+    try {
+      const fresh = await refreshAccessToken('staff');
+      res = await send(fresh);
+    } catch (err: any) {
+      if (err?.name === 'AbortError') throw err;
+      if (err instanceof ElearnApiError && (err.status === 401 || err.status === 403)) {
+        expireScope('staff');
+        throw new ElearnApiError(401, 'Session expired. Please sign in again.');
+      }
+      throw err;
+    }
+  }
+
+  if (!res.ok) {
+    let payload: any = null;
+    try {
+      payload = await res.json();
+    } catch {
+      /* ignore */
+    }
+    if (res.status === 401) expireScope('staff');
+    throw new ElearnApiError(res.status, payload?.message ?? `Request failed (${res.status})`);
+  }
+  if (!res.body) {
+    throw new ElearnApiError(0, 'The server returned an empty response.');
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+
+  const dispatch = (block: string) => {
+    const lines = block.split(/\r?\n/);
+    let event = 'message';
+    const dataLines: string[] = [];
+    for (const line of lines) {
+      if (!line || line.startsWith(':')) continue;
+      if (line.startsWith('event:')) event = line.slice(6).trim() || 'message';
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trimStart());
+    }
+    if (!dataLines.length) return;
+    const raw = dataLines.join('\n');
+    let parsed: any = raw;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      /* keep raw string */
+    }
+    opts.onEvent(event, parsed);
+  };
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let index = buffer.indexOf('\n\n');
+      while (index !== -1) {
+        const block = buffer.slice(0, index);
+        buffer = buffer.slice(index + 2);
+        dispatch(block);
+        index = buffer.indexOf('\n\n');
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) dispatch(buffer.trim());
+  } catch (err: any) {
+    if (err?.name === 'AbortError') throw err;
+    throw new ElearnApiError(0, 'The AI response stream was interrupted.');
+  }
+}
+
 export const elearnApi = {
   get: <T = any>(scope: ElearnScope | null, path: string, query?: Query) =>
     elearnRequest<T>(scope, path, { method: 'GET', query }),

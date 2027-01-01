@@ -1,3 +1,5 @@
+import { RoutePageSkeleton } from './PageSkeletons';
+
 /**
  * Neutral shimmer skeletons used while route chunks, session data or page
  * content are loading. All bars use the global `.lw-shimmer` utilities so the
@@ -96,7 +98,7 @@ const SidebarSkeleton = () => (
 );
 
 /** Full dashboard frame (sidebar + header + content) while the session resolves. */
-export const DashboardShellSkeleton = () => (
+export const DashboardShellSkeleton = ({ pathname }: { pathname?: string } = {}) => (
   <div
     className="lwu-portal-shell flex bg-cream font-sans text-ink"
     role="status"
@@ -121,7 +123,7 @@ export const DashboardShellSkeleton = () => (
       </header>
       <main className="min-h-0 flex-1 overflow-hidden px-4 pb-8 pt-4 sm:px-6 sm:py-8">
         <div className="mx-auto w-full">
-          <DashboardPageSkeleton />
+          <RoutePageSkeleton pathname={pathname} />
         </div>
       </main>
     </div>

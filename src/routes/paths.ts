@@ -50,6 +50,7 @@ export const ROUTES = {
   teacherAssignments: '/dashboard/teacher/assignments',
   teacherResults: '/dashboard/teacher/results',
   teacherClasses: '/dashboard/teacher/classes',
+  teacherExamPreview: '/dashboard/teacher/courses/preview',
   teacherPrincipalComments: '/dashboard/teacher/principal-comments',
   teacherClassTeacherComments: '/dashboard/teacher/class-teacher-comments',
   teacherResultsNotification: '/dashboard/teacher/results-notification',

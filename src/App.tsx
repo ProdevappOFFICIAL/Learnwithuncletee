@@ -7,7 +7,15 @@ import { queryClient } from './lib/queryClient';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { ToastProvider } from './components/ui/Toast';
 import { SiteShutdownGate } from './components/SiteShutdownGate';
-import { PublicPageSkeleton } from './components/ui/Skeletons';
+import { DashboardShellSkeleton, PublicPageSkeleton } from './components/ui/Skeletons';
+
+const RouteBootFallback = () => {
+  const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+  if (pathname.startsWith('/dashboard') && !pathname.startsWith('/dashboard/elearn/login')) {
+    return <DashboardShellSkeleton pathname={pathname} />;
+  }
+  return <PublicPageSkeleton />;
+};
 
 export const App = () => {
   return (
@@ -16,7 +24,7 @@ export const App = () => {
         <ToastProvider>
           <AuthProvider>
             <SiteShutdownGate>
-              <Suspense fallback={<PublicPageSkeleton />}>
+              <Suspense fallback={<RouteBootFallback />}>
                 <RouterProvider router={router} />
               </Suspense>
             </SiteShutdownGate>

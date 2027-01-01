@@ -22,6 +22,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { elearnKeys, useElearnPublic } from '../api';
+import { useElearnLearner } from '../auth/ElearnAuthContext';
 import { ElearnIcon, subjectIconKey } from '../icons';
 import type {
   CbtSessionInProgress,
@@ -301,7 +302,8 @@ export const CbtSubjectSelectPage = () => {
       examTypeSlug: existing?.examTypeSlug ?? '',
       subjects: selectedList,
       durationMins: existing?.durationMins ?? 30,
-      years: existing?.years ?? [],
+      examSchoolId: existing?.examSchoolId,
+      years: (existing?.years ?? []).map(String),
       yearStrategy: existing?.yearStrategy ?? 'RANDOM',
       maxPerYear: existing?.maxPerYear ?? '',
       difficulty: existing?.difficulty ?? '',
@@ -402,15 +404,19 @@ export const CbtSubjectSelectPage = () => {
 const YearFilter = ({
   examType,
   selectedYears,
+  examSchoolId,
   onChange,
 }: {
   examType: ExamType | undefined;
-  selectedYears: number[];
-  onChange: (years: number[]) => void;
+  selectedYears: string[];
+  examSchoolId?: string;
+  onChange: (years: string[]) => void;
 }) => {
-  const years = examType?.years ?? [];
-  const toggle = (year: number) => {
-    onChange(selectedYears.includes(year) ? selectedYears.filter((item) => item !== year) : [...selectedYears, year]);
+  const years = (examType?.years ?? []).filter(
+    (item) => !examType?.usesExamSchools || !examSchoolId || item.examSchoolId === examSchoolId,
+  );
+  const toggle = (yearId: string) => {
+    onChange(selectedYears.includes(yearId) ? selectedYears.filter((item) => item !== yearId) : [...selectedYears, yearId]);
   };
   return (
     <div>
@@ -431,12 +437,12 @@ const YearFilter = ({
       ) : (
         <div className="mt-2 flex flex-wrap gap-1.5">
           {years.map((item) => {
-            const active = selectedYears.includes(item.year);
+            const active = selectedYears.includes(item.id);
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => toggle(item.year)}
+                onClick={() => toggle(item.id)}
                 aria-pressed={active}
                 className={`inline-flex min-h-9 items-center gap-1.5 rounded border px-3 text-xs font-extrabold transition ${
                   active
@@ -444,7 +450,8 @@ const YearFilter = ({
                     : 'border-line bg-white text-brand-800 hover:border-brand-400'
                 }`}
               >
-                {active && <Check size={12} aria-hidden="true" />} {item.year}
+                {active && <Check size={12} aria-hidden="true" />} {item.label ?? item.year}
+                {item.examSchoolName ? <span className="text-[9px] font-bold opacity-70">{item.examSchoolName}</span> : null}
               </button>
             );
           })}
@@ -453,7 +460,9 @@ const YearFilter = ({
       <p className="mt-1.5 text-[10px] font-semibold text-muted">
         {selectedYears.length === 0
           ? 'Questions will be drawn from all available years for the selected exam type.'
-          : `Questions will only be drawn from ${selectedYears.slice().sort((a, b) => a - b).join(', ')}.`}
+          : `Questions will only be drawn from ${selectedYears
+              .map((id) => years.find((item) => item.id === id)?.label ?? years.find((item) => item.id === id)?.year ?? id)
+              .join(', ')}.`}
       </p>
     </div>
   );
@@ -469,9 +478,46 @@ const AdvancedFilters = ({
   examType: ExamType | undefined;
 }) => (
   <div className="space-y-4">
+    {examType?.usesExamSchools && (examType.schools?.length ?? 0) > 0 && (
+      <div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-extrabold text-ink">Exam school</span>
+          <button
+            type="button"
+            onClick={() => update({ examSchoolId: undefined, years: [] })}
+            className={`rounded px-2.5 py-1 text-[10px] font-extrabold transition ${
+              !draft.examSchoolId ? 'bg-brand-900 text-white' : 'border border-line bg-white text-brand-800'
+            }`}
+          >
+            All schools
+          </button>
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {(examType.schools ?? []).map((school) => {
+            const active = draft.examSchoolId === school.id;
+            return (
+              <button
+                key={school.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => update({ examSchoolId: school.id, years: [] })}
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded border px-3 text-xs font-extrabold transition ${
+                  active
+                    ? 'border-brand-600 bg-brand-600 text-white'
+                    : 'border-line bg-white text-brand-800 hover:border-brand-400'
+                }`}
+              >
+                {active && <Check size={12} aria-hidden="true" />} {school.name}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    )}
     <YearFilter
       examType={examType}
       selectedYears={draft.years}
+      examSchoolId={draft.examSchoolId}
       onChange={(years) => update({ years })}
     />
     <div className="grid gap-3 sm:grid-cols-2">
@@ -529,6 +575,7 @@ const AdvancedFilters = ({
 
 export const CbtCustomConfigurePage = () => {
   const navigate = useNavigate();
+  const { user } = useElearnLearner();
   const [draft, setDraft] = useState<CbtDraft | null>(() => readCbtDraft('custom'));
   const { data: examTypes = [], isPending } = useElearnPublic<ExamType[]>(elearnKeys.examTypes, '/exam-types');
   const [busy, setBusy] = useState(false);
@@ -595,6 +642,12 @@ export const CbtCustomConfigurePage = () => {
     if (!draft.examTypeSlug) return setError('Choose an exam type.');
     if (!examType) return setError('Selected exam type was not found.');
     if (draft.durationMins < 1) return setError('Set a time greater than zero.');
+    if (!user) {
+      writeCbtDraft('custom', draft);
+      const redirect = `${window.location.pathname}${window.location.search}`;
+      navigate(`/elearning/login?redirect=${encodeURIComponent(redirect)}`);
+      return;
+    }
     setBusy(true);
     try {
       const payload = {
@@ -602,6 +655,7 @@ export const CbtCustomConfigurePage = () => {
         examTypeSlug: draft.examTypeSlug,
         subjects: draft.subjects.map((item) => ({ subjectSlug: item.subjectSlug, count: item.count })),
         durationMins: draft.durationMins,
+        examSchoolId: draft.examSchoolId || undefined,
         years: draft.years,
         yearStrategy: draft.yearStrategy,
         maxPerYear: draft.maxPerYear ? Number(draft.maxPerYear) : null,
@@ -641,7 +695,7 @@ export const CbtCustomConfigurePage = () => {
                 Exam type
                 <select
                   value={draft.examTypeSlug}
-                  onChange={(event) => update({ examTypeSlug: event.target.value, years: [] })}
+                  onChange={(event) => update({ examTypeSlug: event.target.value, years: [], examSchoolId: undefined })}
                   className="mt-1.5 min-h-11 w-full rounded border border-line bg-white px-3 text-sm font-semibold text-ink outline-none focus:border-brand-500"
                 >
                   {examTypes.length === 0 && <option value={draft.examTypeSlug}>Loading exam types…</option>}
@@ -746,7 +800,11 @@ export const CbtCustomConfigurePage = () => {
             <div className="flex justify-between gap-2">
               <dt className="font-semibold text-muted">Years</dt>
               <dd className="font-extrabold text-ink">
-                {draft.years.length ? draft.years.slice().sort((a, b) => a - b).join(', ') : 'All years'}
+                {draft.years.length
+                  ? draft.years
+                      .map((id) => examType?.years?.find((item) => item.id === id)?.label ?? id)
+                      .join(', ')
+                  : 'All years'}
               </dd>
             </div>
             <div className="flex justify-between gap-2">
@@ -857,7 +915,8 @@ export const CbtPresetSubjectsPage = () => {
         .filter(Boolean)
         .map((item) => ({ ...item, count: questionsPerSubject })),
       durationMins,
-      years: existing?.years ?? [],
+      examSchoolId: existing?.examSchoolId,
+      years: (existing?.years ?? []).map(String),
       yearStrategy: existing?.yearStrategy ?? 'RANDOM',
       maxPerYear: existing?.maxPerYear ?? '',
       difficulty: existing?.difficulty ?? '',
@@ -1149,7 +1208,11 @@ export const CbtPresetConfigurePage = () => {
             <div className="flex justify-between gap-2">
               <dt className="font-semibold text-muted">Years</dt>
               <dd className="text-right font-extrabold text-ink">
-                {draft.years.length ? draft.years.slice().sort((a, b) => a - b).join(', ') : 'All years'}
+                {draft.years.length
+                  ? draft.years
+                      .map((id) => examType?.years?.find((item) => item.id === id)?.label ?? id)
+                      .join(', ')
+                  : 'All years'}
               </dd>
             </div>
           </dl>
@@ -1167,6 +1230,7 @@ const questionCountLabel = (subjects: number, perSubject: number, duration: numb
 export const CbtPresetInstructionsPage = () => {
   const { examTypeSlug } = useParams<{ examTypeSlug: string }>();
   const navigate = useNavigate();
+  const { user } = useElearnLearner();
   const { data: examTypes = [], isPending } = useElearnPublic<ExamType[]>(elearnKeys.examTypes, '/exam-types');
   const examType = examTypes.find((type) => type.slug === examTypeSlug);
   const scope = draftScope('PRESET', examTypeSlug ?? '');
@@ -1205,12 +1269,19 @@ export const CbtPresetInstructionsPage = () => {
 
   const start = async () => {
     setError(null);
+    if (!user) {
+      writeCbtDraft(scope, draft);
+      const redirect = `${window.location.pathname}${window.location.search}`;
+      navigate(`/elearning/login?redirect=${encodeURIComponent(redirect)}`);
+      return;
+    }
     setBusy(true);
     try {
       const session: CbtSessionStart = await createCbtSession({
         mode: 'PRESET',
         examTypeSlug: examType.slug,
         subjects: draft.subjects.map((item) => ({ subjectSlug: item.subjectSlug, count: questionsPerSubject })),
+        examSchoolId: draft.examSchoolId || undefined,
         years: draft.years,
         yearStrategy: draft.yearStrategy,
         maxPerYear: draft.maxPerYear ? Number(draft.maxPerYear) : null,
@@ -1310,7 +1381,11 @@ export const CbtPresetInstructionsPage = () => {
             <div className="flex justify-between gap-2">
               <dt className="font-semibold text-muted">Years</dt>
               <dd className="text-right font-extrabold text-ink">
-                {draft.years.length ? draft.years.slice().sort((a, b) => a - b).join(', ') : 'All years'}
+                {draft.years.length
+                  ? draft.years
+                      .map((id) => examType?.years?.find((item) => item.id === id)?.label ?? id)
+                      .join(', ')
+                  : 'All years'}
               </dd>
             </div>
           </dl>

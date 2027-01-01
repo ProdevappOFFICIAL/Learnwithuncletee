@@ -173,6 +173,7 @@ export const PastQuestionsBrowser = ({
 }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const examType = searchParams.get('examType') ?? '';
+  const examSchool = searchParams.get('examSchool') ?? '';
   const year = searchParams.get('year') ?? '';
   const questionType = searchParams.get('type') ?? '';
   const topic = searchParams.get('topic') ?? '';
@@ -193,6 +194,7 @@ export const PastQuestionsBrowser = ({
       elearnKeys.pastQuestions({
         subject: subjectFilter,
         examType,
+        examSchool,
         year,
         questionType,
         topic,
@@ -200,13 +202,14 @@ export const PastQuestionsBrowser = ({
         page,
         limit: PAGE_SIZE,
       }),
-    [subjectFilter, examType, year, questionType, topic, q, page],
+    [subjectFilter, examType, examSchool, year, questionType, topic, q, page],
   );
 
   const apiQuery = useMemo(() => {
     const params = new URLSearchParams();
     if (subjectFilter) params.set('subject', subjectFilter);
     if (examType) params.set('examType', examType);
+    if (examSchool) params.set('examSchoolId', examSchool);
     if (year) params.set('year', year);
     if (questionType) params.set('questionType', questionType);
     if (topic) params.set('topic', topic);
@@ -214,7 +217,7 @@ export const PastQuestionsBrowser = ({
     params.set('page', String(page));
     params.set('limit', String(PAGE_SIZE));
     return params.toString();
-  }, [subjectFilter, examType, year, questionType, topic, q, page]);
+  }, [subjectFilter, examType, examSchool, year, questionType, topic, q, page]);
 
   const { data, isPending, isError, refetch, isFetching } = useElearnPublic<PastQuestionsResponse>(
     queryKey,
@@ -233,18 +236,22 @@ export const PastQuestionsBrowser = ({
 
   const selectedExamType = examTypes.find((type) => type.slug === examType);
   const yearOptions = useMemo(() => {
-    const set = new Set<number>();
+    const set = new Set<string>();
     const types = selectedExamType ? [selectedExamType] : examTypes;
-    types.forEach((type) => (type.years ?? []).forEach((item) => set.add(item.year)));
-    return [...set].sort((a, b) => a - b);
-  }, [examTypes, selectedExamType]);
+    types.forEach((type) => {
+      (type.years ?? []).forEach((item) => {
+        if (examSchool && (item.examSchoolId ?? '') !== examSchool) return;
+        set.add(item.label ?? String(item.year));
+      });
+    });
+    return [...set].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }, [examTypes, selectedExamType, examSchool]);
 
   const onExamTypeChange = (value: string) => {
     const nextType = examTypes.find((type) => type.slug === value);
-    const nextYears = new Set((nextType?.years ?? []).map((item) => item.year));
-    const keepYear = !year || !value || nextYears.size === 0 || nextYears.has(Number(year));
-    updateParams({ examType: value, year: keepYear ? year : '' });
+    updateParams({ examType: value, examSchool: '', year: nextType ? year : '' });
   };
+  const onExamSchoolChange = (value: string) => updateParams({ examSchool: value, year: '' });
 
   const facets = data?.facets;
   const topics = facets?.topics ?? [];
@@ -317,6 +324,23 @@ export const PastQuestionsBrowser = ({
             ))}
           </select>
         </label>
+        {selectedExamType?.usesExamSchools && (selectedExamType.schools?.length ?? 0) > 0 && (
+          <label className="block text-[11px] font-extrabold text-ink">
+            Exam school
+            <select
+              value={examSchool}
+              onChange={(event) => onExamSchoolChange(event.target.value)}
+              className="mt-1.5 min-h-10 w-full rounded border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-brand-500"
+            >
+              <option value="">All exam schools</option>
+              {(selectedExamType.schools ?? []).map((school) => (
+                <option key={school.id} value={school.id}>
+                  {school.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="block text-[11px] font-extrabold text-ink">
           Year
           <select
@@ -362,7 +386,7 @@ export const PastQuestionsBrowser = ({
             ))}
           </select>
         </label>
-        {(examType || year || questionType || topic || q || (showSubjectFilter && subjectFilter)) && (
+        {(examType || examSchool || year || questionType || topic || q || (showSubjectFilter && subjectFilter)) && (
           <div className="flex items-end sm:col-span-2 lg:col-span-3">
             <button
               type="button"

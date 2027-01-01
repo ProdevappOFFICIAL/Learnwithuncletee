@@ -3,7 +3,8 @@ import { ChevronRight, FileQuestion, Layers, Sparkles } from 'lucide-react';
 import { ROUTES } from '@/routes/paths';
 import { useElearnStaffList } from '@/components/elearn-admin/ElearnAdminUI';
 import { useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
-import { PageHeader, ErrorBanner, LoadingBlock, btnGhost } from '@/components/elearn-admin/ElearnAdminUI';
+import { PageHeader, ErrorBanner, btnGhost } from '@/components/elearn-admin/ElearnAdminUI';
+import { ElearnListSkeleton } from '@/components/ui/PageSkeletons';
 
 export const ElearnSubjectLandingPage = () => {
   const { examTypeId, yearId, subjectSlug } = useParams<{
@@ -44,7 +45,7 @@ export const ElearnSubjectLandingPage = () => {
         </Link>
         <ChevronRight size={12} aria-hidden="true" />
         <Link to={`${ROUTES.elearnQuestions}/${examTypeId}/${yearId}`} className="text-brand-700 hover:underline">
-          {year ? String(year.year) : 'Exam year'}
+          {year ? String(year.label ?? year.year) : 'Exam year'}
         </Link>
         <ChevronRight size={12} aria-hidden="true" />
         <span className="text-ink">{subject?.name ?? subjectSlug}</span>
@@ -52,7 +53,7 @@ export const ElearnSubjectLandingPage = () => {
 
       <PageHeader
         eyebrow="Question Bank"
-        title={`${subject?.name ?? subjectSlug} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`}
+        title={`${subject?.name ?? subjectSlug} · ${examType?.name ?? 'Exam'} ${year?.label ?? year?.year ?? ''}`}
         description="Choose what to manage for this subject and year. Shared Questions are passages, diagrams, tables or data reused by several questions."
         action={
           <Link to={`${base}/scan`} className={btnGhost}>
@@ -110,7 +111,7 @@ export const ElearnSubjectLandingPage = () => {
 
       {shared.isPending && (
         <div className="mt-4">
-          <LoadingBlock label="Loading shared questions…" />
+          <ElearnListSkeleton rows={3} filters={false} />
         </div>
       )}
     </div>

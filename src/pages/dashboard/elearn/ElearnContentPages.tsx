@@ -24,6 +24,7 @@ import {
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
 import { ElearnBulkBar, ElearnPager, useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
+import { ElearnListSkeleton, FormPageSkeleton } from '@/components/ui/PageSkeletons';
 
 const DEFAULT_GRADIENT = 'from-brand-500 to-teal-700';
 const FILTER_SELECT =
@@ -313,7 +314,7 @@ export const ElearnSubjectsPage = () => {
       <ContentBulkBar selected={selected} clearSelection={() => setSelected(new Set())} run={bulk.run} busy={bulk.busy} />
 
       {list.isPending ? (
-        <LoadingBlock />
+        <ElearnListSkeleton rows={6} filters={false} />
       ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No subjects match your filters.
@@ -624,7 +625,7 @@ export const ElearnLessonsPage = () => {
       <ContentBulkBar selected={selected} clearSelection={() => setSelected(new Set())} run={bulk.run} busy={bulk.busy} />
 
       {list.isPending ? (
-        <LoadingBlock />
+        <ElearnListSkeleton rows={6} filters={false} />
       ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No lessons match your filters.</div>
       ) : (
@@ -695,7 +696,7 @@ export const ElearnLessonsPage = () => {
       >
         <ErrorBanner message={formError} />
         {loadingDetail ? (
-          <LoadingBlock label="Loading lesson…" />
+          <FormPageSkeleton />
         ) : (
           <form id="lesson-form" onSubmit={save} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-[1.5fr_1fr]">
@@ -952,7 +953,7 @@ export const ElearnVideosPage = () => {
       <ContentBulkBar selected={selected} clearSelection={() => setSelected(new Set())} run={bulk.run} busy={bulk.busy} />
 
       {list.isPending ? (
-        <LoadingBlock />
+        <ElearnListSkeleton rows={6} filters={false} />
       ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">No video lessons match your filters.</div>
       ) : (
@@ -1595,7 +1596,7 @@ export const ElearnNewsPage = () => {
           </div>
 
           {list.isPending ? (
-            <div className="px-5 pb-5"><LoadingBlock /></div>
+            <div className="px-5 pb-5"><ElearnListSkeleton rows={4} filters={false} /></div>
           ) : list.isError ? (
             <div className="px-5 pb-5"><ErrorBanner message="Could not load articles." /></div>
           ) : list.rows.length === 0 ? (

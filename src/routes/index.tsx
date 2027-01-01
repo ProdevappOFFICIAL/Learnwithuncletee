@@ -18,10 +18,10 @@ import { DashboardLayout } from '@/components/dashboard/DashboardLayout';
 import { adminNav, studentNav, teacherNav } from '@/data/dashboard';
 import { RouteError } from '@/components/ui/RouteError';
 import { ElearnStaffProvider } from '@/elearning/auth/ElearnAuthContext';
+import { ElearnConsoleLayout } from '@/pages/dashboard/elearn/ElearnConsoleLayout';
 
 // Elearn console (separate API + separate accounts)
 const ElearnStaffLoginPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnStaffLoginPage'), 'ElearnStaffLoginPage');
-const ElearnConsoleLayout = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnConsoleLayout'), 'ElearnConsoleLayout');
 const ElearnOverviewPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnOverviewPage'), 'ElearnOverviewPage');
 const ElearnSubjectsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnContentPages'), 'ElearnSubjectsPage');
 const ElearnTopicsPage = lazyNamed(() => import('@/pages/dashboard/elearn/ElearnTopicsPage'), 'ElearnTopicsPage');
@@ -91,6 +91,7 @@ const TeacherAssignmentsPage = lazyNamed(() => import('@/pages/dashboard/teacher
 const TeacherResultsPage = lazyNamed(() => import('@/pages/dashboard/teacher/TeacherResultsPage'), 'TeacherResultsPage');
 const TeacherClassesPage = lazyNamed(() => import('@/pages/dashboard/teacher/TeacherClassesPage'), 'TeacherClassesPage');
 const TeacherCourseQuestionsPage = lazyNamed(() => import('@/pages/dashboard/teacher/TeacherCourseQuestionsPage'), 'TeacherCourseQuestionsPage');
+const TeacherExamPreviewPage = lazyNamed(() => import('@/pages/dashboard/teacher/TeacherExamPreviewPage'), 'TeacherExamPreviewPage');
 const TeacherResultsNotificationPage = lazyNamed(() => import('@/pages/dashboard/teacher/TeacherResultsNotificationPage'), 'TeacherResultsNotificationPage');
 const DashboardHomePage = lazyNamed(() => import('@/pages/dashboard/DashboardHomePage'), 'DashboardHomePage');
 const AdminStudentsPage = lazyNamed(() => import('@/pages/dashboard/admin/AdminStudentsPage'), 'AdminStudentsPage');
@@ -267,6 +268,7 @@ const appRoutes = [
           { path: 'results-notification', element: <TeacherResultsNotificationPage /> },
           { path: 'classes', element: <TeacherClassesPage /> },
           { path: 'courses/questions', element: <TeacherCourseQuestionsPage /> },
+          { path: 'courses/preview', element: <TeacherExamPreviewPage /> },
           { path: 'principal-comments', element: <AdminPrincipalCommentsPage /> },
           { path: 'class-teacher-comments', element: <TeacherClassTeacherCommentsPage /> },
         ],
@@ -375,6 +377,7 @@ const appRoutes = [
       { path: 'news', element: <ElearnNewsPage /> },
       { path: 'questions', element: <ElearnQuestionBankPage /> },
       { path: 'questions/:examTypeId', element: <ElearnExamYearsPage /> },
+      { path: 'questions/:examTypeId/schools/:schoolId', element: <ElearnExamYearsPage /> },
       { path: 'questions/:examTypeId/:yearId', element: <ElearnExamSubjectsPage /> },
       { path: 'questions/:examTypeId/:yearId/:subjectSlug', element: <ElearnSubjectLandingPage /> },
       { path: 'questions/:examTypeId/:yearId/:subjectSlug/questions', element: <ElearnQuestionsPage /> },

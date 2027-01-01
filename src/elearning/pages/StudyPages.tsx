@@ -198,10 +198,12 @@ const SubjectHero = ({
       <section className={`relative overflow-hidden rounded bg-gradient-to-br ${subject.gradient} p-6 text-white sm:p-8`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 max-w-2xl">
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-white/75">Elearning subject</p>
-            <h1 className="mt-2 flex items-center gap-3 font-display text-2xl font-extrabold sm:text-3xl">
-              <ElearnIcon name={subjectIconKey(subject.slug, subject.icon)} size={28} /> {subject.name}
-            </h1>
+            <div className="sr-only">
+              <p>Elearning subject</p>
+              <h1>
+                <ElearnIcon name={subjectIconKey(subject.slug, subject.icon)} size={28} /> {subject.name}
+              </h1>
+            </div>
             <p className="mt-2 text-sm leading-relaxed text-white/85">{subject.description}</p>
             <div className="mt-4 flex flex-wrap gap-2 text-[10px] font-extrabold">
               <span className="rounded bg-white/15 px-2.5 py-1">

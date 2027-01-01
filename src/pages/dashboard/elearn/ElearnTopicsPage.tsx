@@ -8,7 +8,6 @@ import {
   ErrorBanner,
   Field,
   inputCls,
-  LoadingBlock,
   PageHeader,
   SearchField,
   SlideOver,
@@ -17,6 +16,7 @@ import {
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
 import { ElearnBulkBar, ElearnPager, useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
+import { TablePageSkeleton } from '@/components/ui/PageSkeletons';
 
 const emptyTopic = { subjectSlug: '', name: '', slug: '', description: '', order: 0, status: 'PUBLISHED' };
 
@@ -241,7 +241,7 @@ export const ElearnTopicsPage = () => {
       </ElearnBulkBar>
 
       {list.isPending ? (
-        <LoadingBlock />
+        <TablePageSkeleton rows={6} filters={false} />
       ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No topics match your filters. Add topics so every question can be grouped cleanly.

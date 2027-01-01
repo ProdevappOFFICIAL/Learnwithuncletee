@@ -46,7 +46,23 @@ export interface MultiSelectConfig {
 export interface ExamYear {
   id: string;
   examTypeId: string;
-  year: number;
+  examSchoolId?: string | null;
+  examSchoolName?: string;
+  examSchoolSlug?: string;
+  label?: string;
+  year: number | string;
+  questionCount?: number;
+}
+
+export interface ExamSchool {
+  id: string;
+  examTypeId: string;
+  name: string;
+  slug: string;
+  order: number;
+  isActive: boolean;
+  years?: ExamYear[];
+  yearCount?: number;
   questionCount?: number;
 }
 
@@ -67,6 +83,8 @@ export interface ExamType {
   order: number;
   isActive: boolean;
   showOnHome: boolean;
+  usesExamSchools?: boolean;
+  schools?: ExamSchool[];
   simulatorConfig?: SimulatorConfig | null;
   yearCount?: number;
   questionCount?: number;
@@ -155,8 +173,11 @@ export interface PracticeQuestion {
   subjectIcon?: string | null;
   examTypeSlug?: string;
   examTypeName?: string;
-  examYear?: number | null;
-  year?: number | null;
+  examYear?: number | string | null;
+  year?: number | string | null;
+  examYearLabel?: string;
+  examSchoolId?: string | null;
+  examSchoolName?: string;
   questionType?: QuestionType;
   questionFormat?: QuestionFormat;
   questionFormatLabel?: string;
@@ -209,8 +230,11 @@ export interface PastQuestion {
   examTypeSlug: string;
   examTypeName: string;
   examYearId?: string;
-  examYear?: number | null;
-  year: number | null;
+  examYear?: number | string | null;
+  year: number | string | null;
+  examYearLabel?: string;
+  examSchoolId?: string | null;
+  examSchoolName?: string;
   subjectId?: string;
   subjectSlug: string;
   subjectName?: string;

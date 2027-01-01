@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardHead, EmptyState, ErrorState, LoadingSkeleton, PageHeader } from '@/components/dashboard/DashboardUI';
 import { useAuth, useResource } from '@/context/AuthContext';
-import { ArrowRight, BookOpen, ClipboardList, GraduationCap } from 'lucide-react';
+import { ROUTES } from '@/routes/paths';
+import { ArrowRight, BookOpen, ClipboardList, Eye, GraduationCap } from 'lucide-react';
 
 interface CourseAssignment {
   id: string;
@@ -21,6 +22,14 @@ const toQuestionsLink = (a: CourseAssignment) => {
   if (a.examId) params.set('examId', a.examId);
   const qs = params.toString();
   return `/dashboard/teacher/courses/questions${qs ? `?${qs}` : ''}`;
+};
+
+const toPreviewLink = (a: CourseAssignment) => {
+  const params = new URLSearchParams();
+  if (a.examId) params.set('examId', a.examId);
+  if (a.subjectId) params.set('subjectId', a.subjectId);
+  if (a.classId) params.set('classId', a.classId);
+  return `${ROUTES.teacherExamPreview}?${params.toString()}`;
 };
 
 export const TeacherClassesPage = () => {
@@ -71,8 +80,8 @@ export const TeacherClassesPage = () => {
         ) : (
           <ul className="divide-y divide-line">
             {visible.map((a) => (
-              <li key={a.id}>
-                <Link to={toQuestionsLink(a)} className="group flex items-center justify-between gap-4 px-5 py-4">
+              <li key={a.id} className="flex flex-wrap items-center gap-2 px-5 py-4 sm:flex-nowrap">
+                <Link to={toQuestionsLink(a)} className="group flex min-w-0 flex-1 items-center justify-between gap-4">
                   <span className="flex min-w-0 items-center gap-4">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-brand-50 text-brand-700 group-hover:bg-brand-500 group-hover:text-white">
                       <ClipboardList size={15} aria-hidden="true" />
@@ -98,6 +107,14 @@ export const TeacherClassesPage = () => {
                   </span>
                   <ArrowRight size={14} aria-hidden="true" className="shrink-0 text-muted transition-all group-hover:translate-x-1 group-hover:text-brand-700" />
                 </Link>
+                {a.examId && (
+                  <Link
+                    to={toPreviewLink(a)}
+                    className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded border border-line bg-white px-3 text-[11px] font-extrabold text-brand-800 transition hover:border-brand-400 hover:bg-brand-50"
+                  >
+                    <Eye size={13} aria-hidden="true" /> Preview Exam
+                  </Link>
+                )}
               </li>
             ))}
           </ul>

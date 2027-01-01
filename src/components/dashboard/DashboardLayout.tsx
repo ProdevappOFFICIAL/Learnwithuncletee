@@ -17,7 +17,8 @@ import { apiGet } from '@/lib/api';
 import { admissionNumberOnly, staffCodeOnly } from '@/lib/student';
 import { NotificationDrawer, readSeen, useNotificationFeed } from './NotificationDrawer';
 import type { AiChatMode } from './ai/AiChatDrawer';
-import { ChatRailSkeleton, DashboardPageSkeleton } from '@/components/ui/Skeletons';
+import { ChatRailSkeleton } from '@/components/ui/Skeletons';
+import { RoutePageSkeleton } from '@/components/ui/PageSkeletons';
 import { PageAccessDenied, PageLockGate } from './PageAccessGuards';
 import { pageKeyForPath } from '@/data/pageRegistry';
 import { ACCENT_HEX, DEFAULT_LAYOUT, SIDEBAR_BG, type LayoutConfig } from '@/lib/pageAccess';
@@ -706,7 +707,7 @@ export const DashboardLayout = ({ role, nav }: Props) => {
     ) : currentAccess?.locked && !currentAccess.unlocked ? (
       <PageLockGate pageKey={currentPageKey ?? ''} unlockMinutes={currentAccess.unlockMinutes} />
     ) : (
-      <Suspense fallback={<DashboardPageSkeleton />}>
+      <Suspense fallback={<RoutePageSkeleton pathname={location.pathname} />}>
         <Outlet />
       </Suspense>
     );

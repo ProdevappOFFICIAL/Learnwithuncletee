@@ -13,6 +13,7 @@ import {
   StatTile,
 } from '@/components/dashboard/DashboardUI';
 import { apiDelete, apiGet, apiPatch } from '@/lib/api';
+import { useAuth } from '@/context/AuthContext';
 
 type EnquiryStatus = 'NEW' | 'CONTACTED' | 'CLOSED';
 type EnquiryKind = 'CONTACT' | 'CALLBACK' | 'ADMISSION';
@@ -51,6 +52,8 @@ const selectClass =
 
 export const AdminEnquiriesPage = () => {
   const qc = useQueryClient();
+  const { can } = useAuth();
+  const canWrite = can('enquiries.write');
   const [searchParams, setSearchParams] = useSearchParams();
   const focusId = searchParams.get('focus') ?? '';
   const [kind, setKind] = useState('');
@@ -140,6 +143,12 @@ export const AdminEnquiriesPage = () => {
           </button>
         }
       />
+
+      {!canWrite && (
+        <p className="rounded border border-line bg-white px-4 py-3 text-xs font-semibold text-muted">
+          View only — secretaries can review enquiries and contact details, while administrators update status or delete entries.
+        </p>
+      )}
 
       {focusId && (
         <p className="flex flex-wrap items-center justify-between gap-2 rounded border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800">
@@ -275,45 +284,47 @@ export const AdminEnquiriesPage = () => {
                       {row.message}
                     </p>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    {row.status === 'NEW' && (
+                  {canWrite && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {row.status === 'NEW' && (
+                        <button
+                          type="button"
+                          disabled={busy === `status:${row.id}`}
+                          onClick={() => void setEnquiryStatus(row, 'CONTACTED')}
+                          className="min-h-9 rounded border border-sky-200 bg-sky-50 px-3 text-xs font-bold text-sky-800 hover:border-sky-400 disabled:opacity-50"
+                        >
+                          Mark contacted
+                        </button>
+                      )}
+                      {row.status !== 'CLOSED' ? (
+                        <button
+                          type="button"
+                          disabled={busy === `status:${row.id}`}
+                          onClick={() => void setEnquiryStatus(row, 'CLOSED')}
+                          className="min-h-9 rounded border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-800 hover:border-emerald-400 disabled:opacity-50"
+                        >
+                          Close
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busy === `status:${row.id}`}
+                          onClick={() => void setEnquiryStatus(row, 'NEW')}
+                          className="min-h-9 rounded border border-line px-3 text-xs font-bold text-brand-800 hover:border-brand-500 disabled:opacity-50"
+                        >
+                          Reopen
+                        </button>
+                      )}
                       <button
                         type="button"
-                        disabled={busy === `status:${row.id}`}
-                        onClick={() => void setEnquiryStatus(row, 'CONTACTED')}
-                        className="min-h-9 rounded border border-sky-200 bg-sky-50 px-3 text-xs font-bold text-sky-800 hover:border-sky-400 disabled:opacity-50"
+                        disabled={busy === `delete:${row.id}`}
+                        onClick={() => void remove(row)}
+                        className="inline-flex min-h-9 items-center rounded border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
                       >
-                        Mark contacted
+                        <Trash2 size={12} className="mr-1" aria-hidden="true" /> Delete
                       </button>
-                    )}
-                    {row.status !== 'CLOSED' ? (
-                      <button
-                        type="button"
-                        disabled={busy === `status:${row.id}`}
-                        onClick={() => void setEnquiryStatus(row, 'CLOSED')}
-                        className="min-h-9 rounded border border-emerald-200 bg-emerald-50 px-3 text-xs font-bold text-emerald-800 hover:border-emerald-400 disabled:opacity-50"
-                      >
-                        Close
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={busy === `status:${row.id}`}
-                        onClick={() => void setEnquiryStatus(row, 'NEW')}
-                        className="min-h-9 rounded border border-line px-3 text-xs font-bold text-brand-800 hover:border-brand-500 disabled:opacity-50"
-                      >
-                        Reopen
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      disabled={busy === `delete:${row.id}`}
-                      onClick={() => void remove(row)}
-                      className="inline-flex min-h-9 items-center rounded border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
-                    >
-                      <Trash2 size={12} className="mr-1" aria-hidden="true" /> Delete
-                    </button>
-                  </div>
+                    </div>
+                  )}
                 </div>
               </li>
             ))}

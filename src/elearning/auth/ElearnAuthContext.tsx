@@ -173,6 +173,37 @@ interface StaffContextValue {
   refreshSession: () => Promise<void>;
 }
 
+const STAFF_SNAPSHOT_KEY = 'lwu_elearn_staff_snapshot_v1';
+
+const readStaffSnapshot = (): { user: ElearnUser; permissions: string[] } | null => {
+  if (!elearnTokenStore.has('staff')) return null;
+  try {
+    const raw = localStorage.getItem(STAFF_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { user?: ElearnUser; permissions?: string[] };
+    if (!parsed?.user?.id || !parsed?.user?.role) return null;
+    return { user: parsed.user, permissions: Array.isArray(parsed.permissions) ? parsed.permissions : [] };
+  } catch {
+    return null;
+  }
+};
+
+const saveStaffSnapshot = (user: ElearnUser, permissions: string[]) => {
+  try {
+    localStorage.setItem(STAFF_SNAPSHOT_KEY, JSON.stringify({ user, permissions }));
+  } catch {
+    /* storage unavailable */
+  }
+};
+
+const clearStaffSnapshot = () => {
+  try {
+    localStorage.removeItem(STAFF_SNAPSHOT_KEY);
+  } catch {
+    /* ignore */
+  }
+};
+
 const StaffContext = createContext<StaffContextValue | null>(null);
 
 export const useElearnStaff = (): StaffContextValue => {
@@ -184,19 +215,22 @@ export const useElearnStaff = (): StaffContextValue => {
 export const ElearnStaffProvider = ({ children }: { children: ReactNode }) => {
   const { user: schoolUser, loading: schoolLoading } = useAuth();
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<StaffStatus>('loading');
-  const [user, setUser] = useState<ElearnUser | null>(null);
-  const [permissions, setPermissions] = useState<string[]>([]);
+  const [initialSnapshot] = useState(readStaffSnapshot);
+  const [status, setStatus] = useState<StaffStatus>(initialSnapshot ? 'authenticated' : 'loading');
+  const [user, setUser] = useState<ElearnUser | null>(initialSnapshot?.user ?? null);
+  const [permissions, setPermissions] = useState<string[]>(initialSnapshot?.permissions ?? []);
   const [error, setError] = useState<string | null>(null);
   const resolvingRef = useRef(false);
   const schoolRole = schoolUser?.role;
   const schoolUserId = schoolUser?.id;
 
   const applySession = useCallback((nextUser: ElearnUser, nextPermissions: string[]) => {
+    const cleanPermissions = nextPermissions ?? [];
     setUser(nextUser);
-    setPermissions(nextPermissions ?? []);
+    setPermissions(cleanPermissions);
     setStatus('authenticated');
     setError(null);
+    saveStaffSnapshot(nextUser, cleanPermissions);
   }, []);
 
   const resolve = useCallback(
@@ -230,6 +264,7 @@ export const ElearnStaffProvider = ({ children }: { children: ReactNode }) => {
               return;
             } else {
               clearElearnStaffSession();
+              clearStaffSnapshot();
             }
           }
         }
@@ -255,6 +290,7 @@ export const ElearnStaffProvider = ({ children }: { children: ReactNode }) => {
             applySession(res.data.user, res.data.permissions ?? []);
           } catch (err: any) {
             clearElearnStaffSession();
+            clearStaffSnapshot();
             setUser(null);
             setPermissions([]);
             setStatus('error');
@@ -263,6 +299,8 @@ export const ElearnStaffProvider = ({ children }: { children: ReactNode }) => {
           return;
         }
 
+        clearElearnStaffSession();
+        clearStaffSnapshot();
         setUser(null);
         setPermissions([]);
         setStatus('anonymous');
@@ -308,6 +346,7 @@ export const ElearnStaffProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     const onExpired = (event: Event) => {
       if ((event as CustomEvent).detail?.scope === 'staff') {
+        clearStaffSnapshot();
         setUser(null);
         setPermissions([]);
         setStatus('anonymous');
@@ -343,6 +382,7 @@ export const ElearnStaffProvider = ({ children }: { children: ReactNode }) => {
   const signOutStaff = useCallback(async () => {
     const refreshToken = elearnTokenStore.refresh('staff');
     clearElearnStaffSession();
+    clearStaffSnapshot();
     setUser(null);
     setPermissions([]);
     setStatus('anonymous');

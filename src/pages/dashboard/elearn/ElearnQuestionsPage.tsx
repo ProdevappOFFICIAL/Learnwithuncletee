@@ -1,6 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check, ChevronRight, ImagePlus, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Bot, Check, ChevronRight, ImagePlus, Pencil, Plus, Sparkles, Trash2, X } from 'lucide-react';
 import { elearnApi } from '@/lib/elearnApi';
 import { ROUTES } from '@/routes/paths';
 import { ElearnIcon, subjectIconKey } from '@/elearning/icons';
@@ -20,7 +20,6 @@ import {
   btnPrimary,
   ErrorBanner,
   Field,
-  LoadingBlock,
   PageHeader,
   SearchField,
   SlideOver,
@@ -28,6 +27,8 @@ import {
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
 import { ElearnBulkBar, ElearnPager, useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
+import { QuestionAiDrawer } from '@/components/elearn-admin/QuestionAiDrawer';
+import { QuestionBankSkeleton } from '@/components/ui/PageSkeletons';
 
 const RichEditor = lazy(() => import('@/lib/mdxEditor').then((m) => ({ default: m.RichEditor })));
 
@@ -117,6 +118,7 @@ export const ElearnQuestionsPage = () => {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
@@ -500,18 +502,33 @@ export const ElearnQuestionsPage = () => {
         <ChevronRight size={12} aria-hidden="true" />
         <Link to={`${ROUTES.elearnQuestions}/${examTypeId}`} className="text-brand-700 hover:underline">{examType?.name ?? 'Exam type'}</Link>
         <ChevronRight size={12} aria-hidden="true" />
-        <Link to={`${ROUTES.elearnQuestions}/${examTypeId}/${yearId}`} className="text-brand-700 hover:underline">{year ? String(year.year) : 'Exam year'}</Link>
+        {examType?.usesExamSchools && year?.examSchoolName ? (
+          <>
+            <Link to={`${ROUTES.elearnQuestions}/${examTypeId}/schools/${year.examSchoolId}`} className="text-brand-700 hover:underline">{year.examSchoolName}</Link>
+            <ChevronRight size={12} aria-hidden="true" />
+          </>
+        ) : null}
+        <Link to={`${ROUTES.elearnQuestions}/${examTypeId}/${yearId}`} className="text-brand-700 hover:underline">{year ? String(year.label ?? year.year) : 'Exam year'}</Link>
         <ChevronRight size={12} aria-hidden="true" />
         <Link to={base} className="text-brand-700 hover:underline">{subject?.name ?? subjectSlug ?? 'Subject'}</Link>
         <ChevronRight size={12} aria-hidden="true" />
         <span className="text-ink">Questions</span>
       </nav>
       <PageHeader
-        title={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`}
+        title={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.label ?? year?.year ?? ''}`}
         description="Questions for this subject and year. Supports multiple choice, multiple answers, fill-in-the-gaps, theory and practical questions, with multiple topics and shared materials."
         action={
           <>
             <Link to={base} className={btnGhost}>Subject overview</Link>
+            <button
+              type="button"
+              onClick={() => setAiOpen(true)}
+              disabled={!subject?.id}
+              title={!subject?.id ? 'Subject details are still loading.' : undefined}
+              className={btnGhost}
+            >
+              <Bot size={14} aria-hidden="true" /> Ask AI
+            </button>
             <Link to={scanHref} className={btnGhost}>
               <Sparkles size={14} aria-hidden="true" /> Scan
             </Link>
@@ -630,7 +647,7 @@ export const ElearnQuestionsPage = () => {
       </ElearnBulkBar>
 
       {list.isPending ? (
-        <LoadingBlock />
+        <QuestionBankSkeleton />
       ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           {hasFilters ? 'No questions match your filters. ' : 'No questions here yet. '}
@@ -762,7 +779,7 @@ export const ElearnQuestionsPage = () => {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? 'Edit question' : `Add ${examType?.name ?? ''} question`}
-        description={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`}
+        description={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.label ?? year?.year ?? ''}`}
         wide
         footer={
           <>
@@ -1094,7 +1111,7 @@ export const ElearnQuestionsPage = () => {
                     <p className="font-extrabold">
                       {transferResult.mode === 'move' ? 'Moved' : 'Copied'}: {transferResult.createdCount ?? 0} copied · {transferResult.movedCount ?? 0} moved
                     </p>
-                    <p className="mt-1">Target: {transferResult.targetExamType?.name} {transferResult.targetYear?.year}</p>
+                    <p className="mt-1">Target: {transferResult.targetExamType?.name} {transferResult.targetYear?.label ?? transferResult.targetYear?.year}</p>
                     {transferResult.skippedCount > 0 && (
                       <p className="mt-1 text-amber-800">
                         Skipped {transferResult.skippedCount}: {transferResult.skipped?.[0]?.reason ?? 'duplicate'}
@@ -1133,7 +1150,7 @@ export const ElearnQuestionsPage = () => {
                       <select value={targetYearId} onChange={(event) => setTargetYearId(event.target.value)} className="mt-1.5 min-h-11 w-full rounded border border-line bg-white px-3 text-sm font-medium text-ink outline-none focus:border-brand-500">
                         <option value="">Choose year</option>
                         {targetYears.filter((item: any) => item.id !== yearId || targetExamTypeId !== examTypeId).map((item: any) => (
-                          <option key={item.id} value={item.id}>{item.year}</option>
+                          <option key={item.id} value={item.id}>{item.label ?? item.year}{item.examSchoolName ? ` · ${item.examSchoolName}` : ''}</option>
                         ))}
                       </select>
                     </Field>
@@ -1157,6 +1174,51 @@ export const ElearnQuestionsPage = () => {
           </div>
         </div>
       )}
+
+      <QuestionAiDrawer
+        open={aiOpen}
+        onClose={() => setAiOpen(false)}
+        scope={{
+          examTypeId: examTypeId ?? '',
+          examTypeName: examType?.name ?? '',
+          examYearId: yearId ?? '',
+          examYearLabel: String(year?.label ?? year?.year ?? ''),
+          examSchoolName: year?.examSchoolName || undefined,
+          subjectId: subject?.id ?? '',
+          subjectSlug: subjectSlug ?? '',
+          subjectName: subject?.name ?? '',
+          isWaec,
+        }}
+        filters={{
+          q: query,
+          questionFormat: formatFilter === 'all' ? '' : formatFilter,
+          difficulty: difficultyFilter === 'all' ? '' : difficultyFilter.toUpperCase(),
+          status: statusFilter === 'all' ? '' : statusFilter,
+          topicId: topicFilter,
+          sharedContentId: sharedFilter,
+        }}
+        filterLabels={[
+          query ? `Search: “${query}”` : '',
+          formatFilter !== 'all' ? `Format: ${FORMAT_OPTIONS.find((option) => option.value === formatFilter)?.label ?? formatFilter}` : '',
+          difficultyFilter !== 'all' ? `Difficulty: ${difficultyFilter}` : '',
+          statusFilter !== 'all' ? `Status: ${statusFilter}` : '',
+          topicFilter ? `Topic: ${topics.find((topic: any) => topic.id === topicFilter)?.name ?? topicFilter}` : '',
+          sharedFilter
+            ? `Shared: ${
+                sharedFilter === 'none'
+                  ? 'No shared material'
+                  : sharedContents.find((shared: any) => shared.id === sharedFilter)?.title ?? sharedFilter
+              }`
+            : '',
+        ].filter(Boolean)}
+        selectedIds={[...selected]}
+        topicOptions={topics.map((topic: any) => ({ id: String(topic.id), name: String(topic.name) }))}
+        sharedOptions={sharedContents.map((shared: any) => ({ id: String(shared.id), title: String(shared.title) }))}
+        onApplied={async () => {
+          setNotice('AI proposal applied. The question list has been refreshed.');
+          await list.invalidate();
+        }}
+      />
     </div>
   );
 };

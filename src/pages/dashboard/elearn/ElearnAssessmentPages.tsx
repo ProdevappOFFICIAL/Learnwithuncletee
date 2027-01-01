@@ -25,7 +25,6 @@ import {
   Field,
   IconSelect,
   inputCls,
-  LoadingBlock,
   PageHeader,
   SearchField,
   SlideOver,
@@ -34,6 +33,13 @@ import {
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
 import { ElearnBulkBar, ElearnPager, useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
+import {
+  CardsPageSkeleton,
+  ElearnListSkeleton,
+  ExamCardsSkeleton,
+  QuestionBankSkeleton,
+  TablePageSkeleton,
+} from '@/components/ui/PageSkeletons';
 
 const inputClsSm =
   'min-h-10 rounded border border-line bg-white px-3 text-xs font-semibold text-ink outline-none focus:border-brand-500';
@@ -65,6 +71,7 @@ interface ExamTypeForm {
   order: number;
   isActive: boolean;
   showOnHome: boolean;
+  usesExamSchools: boolean;
   subjectCount: number;
   mandatorySubjectSlug: string;
   questionsPerSubject: number;
@@ -80,6 +87,7 @@ const emptyExamType: ExamTypeForm = {
   order: 0,
   isActive: true,
   showOnHome: true,
+  usesExamSchools: false,
   subjectCount: 4,
   mandatorySubjectSlug: '',
   questionsPerSubject: 40,
@@ -115,6 +123,7 @@ export const ElearnQuestionBankPage = () => {
       order: Number(type.order) || 0,
       isActive: type.isActive !== false,
       showOnHome: type.showOnHome !== false,
+      usesExamSchools: Boolean(type.usesExamSchools),
       subjectCount: Number(config.subjectCount) || 4,
       mandatorySubjectSlug: Array.isArray(config.mandatorySubjectSlugs) ? config.mandatorySubjectSlugs[0] ?? '' : '',
       questionsPerSubject: Number(config.questionsPerSubject) || 40,
@@ -139,6 +148,7 @@ export const ElearnQuestionBankPage = () => {
         order: Number(form.order) || 0,
         isActive: form.isActive,
         showOnHome: form.showOnHome,
+        usesExamSchools: form.usesExamSchools,
         simulatorConfig: {
           subjectCount: Number(form.subjectCount) || 4,
           mandatorySubjectSlugs: form.mandatorySubjectSlug ? [form.mandatorySubjectSlug] : [],
@@ -185,7 +195,7 @@ export const ElearnQuestionBankPage = () => {
       <ErrorBanner message={error} />
 
       {loading ? (
-        <LoadingBlock />
+        <ExamCardsSkeleton />
       ) : data.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No exam types yet. Create JAMB, WAEC, NECO, GCE or BECE to begin building the question bank.
@@ -203,6 +213,7 @@ export const ElearnQuestionBankPage = () => {
                     <h2 className="font-display text-base font-extrabold text-ink">{type.name}</h2>
                     {!type.isActive && <span className="rounded bg-cream px-2 py-0.5 text-[9px] font-extrabold uppercase text-muted">Inactive</span>}
                     {type.showOnHome && type.isActive && <span className="rounded bg-brand-50 px-2 py-0.5 text-[9px] font-extrabold uppercase text-brand-700">Home card</span>}
+                    {type.usesExamSchools && <span className="rounded bg-amber-50 px-2 py-0.5 text-[9px] font-extrabold uppercase text-amber-800">Exam schools</span>}
                   </div>
                   <p className="text-[10px] font-semibold text-muted">/{type.slug}</p>
                   <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted">{type.description || 'No description.'}</p>
@@ -274,6 +285,13 @@ export const ElearnQuestionBankPage = () => {
               <label className="flex items-center gap-2">
                 <input type="checkbox" checked={form.showOnHome} onChange={(e) => setForm({ ...form, showOnHome: e.target.checked })} /> Show card on home
               </label>
+              <label className="flex items-start gap-2">
+                <input type="checkbox" className="mt-0.5" checked={form.usesExamSchools} onChange={(e) => setForm({ ...form, usesExamSchools: e.target.checked })} />
+                <span>
+                  Uses exam schools
+                  <span className="block text-[10px] font-semibold text-muted">Adds an exam-school step before exam years (e.g. POSTUTME).</span>
+                </span>
+              </label>
             </div>
           </div>
 
@@ -322,34 +340,74 @@ export const ElearnQuestionBankPage = () => {
 // ─── Exam Years ────────────────────────────────────────────────────────────────
 
 export const ElearnExamYearsPage = () => {
-  const { examTypeId } = useParams<{ examTypeId: string }>();
-  const { data: examTypes = [] } = useElearnStaffList<any>('/exam-types');
+  const { examTypeId, schoolId } = useParams<{ examTypeId: string; schoolId?: string }>();
+  const { data: examTypes = [], loading: typesLoading } = useElearnStaffList<any>('/exam-types');
   const examType = examTypes.find((type: any) => type.id === examTypeId);
-  const { data, loading, error, reload, setError } = useElearnStaffList<any>(
-    examTypeId ? `/exam-types/${examTypeId}/years` : null,
+  const usesSchools = Boolean(examType?.usesExamSchools);
+  const { data: schools = [], loading: schoolsLoading, error: schoolsError, reload: reloadSchools, setError: setSchoolsError } = useElearnStaffList<any>(
+    examTypeId && usesSchools ? `/exam-types/${examTypeId}/schools` : null,
   );
+  const activeSchool = schoolId ? schools.find((school: any) => school.id === schoolId) : null;
+  const yearsPath = examTypeId
+    ? `/exam-types/${examTypeId}/years${usesSchools && schoolId ? `?examSchoolId=${encodeURIComponent(schoolId)}` : ''}`
+    : null;
+  const { data, loading, error, reload, setError } = useElearnStaffList<any>(
+    yearsPath && (!usesSchools || Boolean(schoolId)) ? yearsPath : null,
+  );
+
+  // Shared year/school form state
   const [yearInput, setYearInput] = useState('');
   const [adding, setAdding] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [editYearId, setEditYearId] = useState<string | null>(null);
+  const [editYearLabel, setEditYearLabel] = useState('');
+
+  // Exam school form state
+  const [schoolName, setSchoolName] = useState('');
+  const [schoolOrder, setSchoolOrder] = useState(0);
+  const [schoolBusy, setSchoolBusy] = useState(false);
+  const [editSchoolId, setEditSchoolId] = useState<string | null>(null);
+  const [editSchoolName, setEditSchoolName] = useState('');
+  const [editSchoolOrder, setEditSchoolOrder] = useState(0);
 
   const addYear = async (event: React.FormEvent) => {
     event.preventDefault();
     setFormError(null);
     setNotice(null);
-    const raw = yearInput.trim();
-    if (!/^\d{4}$/.test(raw)) return setFormError('Exam year must be a 4-digit number like 1978 or 2026.');
+    const label = yearInput.trim();
+    if (!label) return setFormError('Enter an exam year or label, e.g. General or 2024.');
+    if (usesSchools && !schoolId) return setFormError('Choose an exam school first.');
     setAdding(true);
     try {
-      await elearnApi.post('staff', `/exam-types/${examTypeId}/years`, { year: Number(raw) });
+      await elearnApi.post('staff', `/exam-types/${examTypeId}/years`, {
+        label,
+        ...(usesSchools ? { examSchoolId: schoolId } : {}),
+      });
       setYearInput('');
       await reload();
     } catch (err: any) {
       setFormError(err?.message ?? 'Could not add exam year.');
     } finally {
       setAdding(false);
+    }
+  };
+
+  const saveYearLabel = async (year: any) => {
+    const label = editYearLabel.trim();
+    if (!label) return setFormError('Exam year label is required.');
+    setBusyId(year.id);
+    setFormError(null);
+    try {
+      await elearnApi.patch('staff', `/exam-years/${year.id}`, { label });
+      setEditYearId(null);
+      await reload();
+    } catch (err: any) {
+      setFormError(err?.message ?? 'Could not update exam year.');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -370,7 +428,8 @@ export const ElearnExamYearsPage = () => {
   };
 
   const remove = async (year: any) => {
-    if (!window.confirm(`Delete exam year ${year.year}? It must have no questions.`)) return;
+    const label = year.label ?? year.year;
+    if (!window.confirm(`Delete exam year “${label}”? It must have no questions.`)) return;
     setBusyId(year.id);
     try {
       await elearnApi.del('staff', `/exam-years/${year.id}`);
@@ -382,23 +441,222 @@ export const ElearnExamYearsPage = () => {
     }
   };
 
-  const sorted = useMemo(() => [...data].sort((a, b) => b.year - a.year), [data]);
+  const addSchool = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSchoolsError(null);
+    setNotice(null);
+    if (!schoolName.trim()) return setSchoolsError('Exam school name is required.');
+    setSchoolBusy(true);
+    try {
+      await elearnApi.post('staff', `/exam-types/${examTypeId}/schools`, {
+        name: schoolName.trim(),
+        order: Number(schoolOrder) || 0,
+      });
+      setSchoolName('');
+      setSchoolOrder(0);
+      await reloadSchools();
+    } catch (err: any) {
+      setSchoolsError(err?.message ?? 'Could not create exam school.');
+    } finally {
+      setSchoolBusy(false);
+    }
+  };
 
+  const saveSchool = async (school: any) => {
+    setSchoolsError(null);
+    if (!editSchoolName.trim()) return setSchoolsError('Exam school name is required.');
+    setBusyId(school.id);
+    try {
+      await elearnApi.patch('staff', `/exam-schools/${school.id}`, {
+        examTypeId,
+        name: editSchoolName.trim(),
+        order: Number(editSchoolOrder) || 0,
+      });
+      setEditSchoolId(null);
+      await reloadSchools();
+    } catch (err: any) {
+      setSchoolsError(err?.message ?? 'Could not update exam school.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const removeSchool = async (school: any) => {
+    if (!window.confirm(`Delete exam school “${school.name}”? It must have no exam years.`)) return;
+    setBusyId(school.id);
+    try {
+      await elearnApi.del('staff', `/exam-schools/${school.id}`);
+      await reloadSchools();
+    } catch (err: any) {
+      setSchoolsError(err?.message ?? 'Could not delete exam school.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const sorted = useMemo(
+    () =>
+      [...data].sort((a, b) =>
+        String(b.label ?? b.year ?? '').localeCompare(String(a.label ?? a.year ?? ''), undefined, { numeric: true }),
+      ),
+    [data],
+  );
+
+  // ── Exam schools list for school-based exam types ──────────────────────────
+  if (usesSchools && !schoolId) {
+    const sortedSchools = [...schools].sort((a: any, b: any) => (a.order ?? 0) - (b.order ?? 0) || String(a.name).localeCompare(String(b.name)));
+    return (
+      <div>
+        <BankBreadcrumbs
+          items={[
+            { label: 'Question Bank', to: ROUTES.elearnQuestions },
+            { label: examType?.name ?? 'Exam type' },
+          ]}
+        />
+        <PageHeader title={`${examType?.name ?? 'Exam'} exam schools`} description="Choose or manage the schools students apply to before selecting an exam year." />
+        <ErrorBanner message={schoolsError} />
+        {formError && <p className="mb-3 rounded border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{formError}</p>}
+        {notice && <p className="mb-3 rounded border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800">{notice}</p>}
+
+        <form onSubmit={addSchool} className="mb-5 flex flex-col gap-2 rounded border border-line bg-white p-4 sm:flex-row sm:items-end">
+          <div className="sm:max-w-sm sm:flex-1">
+            <Field label="Add exam school">
+              <input
+                value={schoolName}
+                onChange={(e) => setSchoolName(e.target.value)}
+                placeholder="e.g. University of Lagos (UNILAG)"
+                className={inputCls}
+                required
+              />
+            </Field>
+          </div>
+          <div className="w-full sm:w-28">
+            <Field label="Order">
+              <input type="number" value={schoolOrder} onChange={(e) => setSchoolOrder(Number(e.target.value))} className={inputCls} />
+            </Field>
+          </div>
+          <button type="submit" disabled={schoolBusy} className={btnPrimary}>
+            <Plus size={14} aria-hidden="true" /> {schoolBusy ? 'Adding…' : 'Add exam school'}
+          </button>
+        </form>
+
+        {schoolsLoading || typesLoading ? (
+          <CardsPageSkeleton cards={4} />
+        ) : sortedSchools.length === 0 ? (
+          <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
+            No exam schools yet. Add the first school above, then add its exam years (e.g. General, 2024/2025).
+          </div>
+        ) : (
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+            {sortedSchools.map((school: any) => {
+              const editing = editSchoolId === school.id;
+              return (
+                <article key={school.id} className="rounded border border-line bg-white p-4">
+                  {editing ? (
+                    <div className="space-y-2.5">
+                      <Field label="School name">
+                        <input value={editSchoolName} onChange={(e) => setEditSchoolName(e.target.value)} className={inputCls} />
+                      </Field>
+                      <Field label="Order">
+                        <input type="number" value={editSchoolOrder} onChange={(e) => setEditSchoolOrder(Number(e.target.value))} className={inputCls} />
+                      </Field>
+                      <div className="flex gap-2">
+                        <button type="button" onClick={() => void saveSchool(school)} disabled={busyId === school.id} className={btnPrimary}>Save</button>
+                        <button type="button" onClick={() => setEditSchoolId(null)} className={btnGhost}>Cancel</button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <Link
+                            to={`${ROUTES.elearnQuestions}/${examTypeId}/schools/${school.id}`}
+                            className="font-display text-base font-extrabold text-ink hover:text-brand-700"
+                          >
+                            {school.name}
+                          </Link>
+                          <p className="mt-0.5 text-[10px] font-semibold text-muted">
+                            {school.yearCount ?? school.years?.length ?? 0} year{(school.yearCount ?? school.years?.length ?? 0) === 1 ? '' : 's'} · {school.questionCount ?? 0} questions
+                          </p>
+                        </div>
+                        <ChevronRight size={16} className="mt-1 shrink-0 text-muted" aria-hidden="true" />
+                      </div>
+                      <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line pt-3">
+                        <Link
+                          to={`${ROUTES.elearnQuestions}/${examTypeId}/schools/${school.id}`}
+                          className="inline-flex min-h-8 items-center gap-1 rounded bg-brand-900 px-2.5 text-[10px] font-extrabold text-white hover:bg-brand-700"
+                        >
+                          Open years
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditSchoolId(school.id);
+                            setEditSchoolName(school.name);
+                            setEditSchoolOrder(Number(school.order) || 0);
+                          }}
+                          className={btnGhost}
+                        >
+                          <Pencil size={12} aria-hidden="true" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void removeSchool(school)}
+                          disabled={busyId === school.id}
+                          className={btnDanger}
+                        >
+                          <Trash2 size={12} aria-hidden="true" /> Delete
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (usesSchools && schoolId && !schoolsLoading && !activeSchool) {
+    return (
+      <div>
+        <BankBreadcrumbs
+          items={[
+            { label: 'Question Bank', to: ROUTES.elearnQuestions },
+            { label: examType?.name ?? 'Exam type', to: `${ROUTES.elearnQuestions}/${examTypeId}` },
+            { label: 'Exam school' },
+          ]}
+        />
+        <ErrorBanner message="This exam school was not found for the selected exam type." />
+      </div>
+    );
+  }
+
+  // ── Exam years list (direct exam types or a selected school) ───────────────
   return (
     <div>
       <BankBreadcrumbs
         items={[
           { label: 'Question Bank', to: ROUTES.elearnQuestions },
-          { label: examType?.name ?? 'Exam type' },
+          ...(usesSchools
+            ? [
+                { label: examType?.name ?? 'Exam type', to: `${ROUTES.elearnQuestions}/${examTypeId}` },
+                { label: activeSchool?.name ?? 'Exam school' },
+              ]
+            : [{ label: examType?.name ?? 'Exam type' }]),
         ]}
       />
       <PageHeader
-        title={`${examType?.name ?? 'Exam'} exam years`}
-        description={`Add exam years for ${examType?.name ?? 'this exam type'}. Years accept numbers only. Every 1 January the cron job adds the new year automatically.`}
+        title={`${usesSchools ? `${activeSchool?.name ?? 'School'} · ` : ''}${examType?.name ?? 'Exam'} exam years`}
+        description="Exam years accept text or numbers — for example General, 2024 or 2024/2025."
         action={
-          <button type="button" onClick={syncCurrent} disabled={syncing} className={btnGhost}>
-            <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} aria-hidden="true" /> Sync current year
-          </button>
+          !usesSchools ? (
+            <button type="button" onClick={syncCurrent} disabled={syncing} className={btnGhost}>
+              <RefreshCw size={13} className={syncing ? 'animate-spin' : ''} aria-hidden="true" /> Sync current year
+            </button>
+          ) : undefined
         }
       />
       <ErrorBanner message={error} />
@@ -406,14 +664,12 @@ export const ElearnExamYearsPage = () => {
       {notice && <p className="mb-3 rounded border border-brand-200 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-800">{notice}</p>}
 
       <form onSubmit={addYear} className="mb-5 flex flex-col gap-2 rounded border border-line bg-white p-4 sm:flex-row sm:items-end">
-        <div className="sm:max-w-xs sm:flex-1">
-          <Field label="Add exam year">
+        <div className="sm:max-w-sm sm:flex-1">
+          <Field label="Add exam year or label">
             <input
               value={yearInput}
-              onChange={(e) => setYearInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              inputMode="numeric"
-              pattern="\d{4}"
-              placeholder="e.g. 1978"
+              onChange={(e) => setYearInput(e.target.value.slice(0, 60))}
+              placeholder="e.g. General, 2024 or 2024/2025"
               className={inputCls}
               required
             />
@@ -424,54 +680,81 @@ export const ElearnExamYearsPage = () => {
         </button>
       </form>
 
-      {loading ? (
-        <LoadingBlock />
+      {loading || typesLoading || (usesSchools && schoolsLoading) ? (
+        <ExamCardsSkeleton />
       ) : sorted.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
-          No exam years yet. Add the first year above.
+          No exam years yet{usesSchools ? ` for ${activeSchool?.name ?? 'this school'}` : ''}. Add the first one above — labels like General or 2024 are accepted.
         </div>
       ) : (
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {sorted.map((year) => (
-            <article key={year.id} className="flex items-center justify-between gap-3 rounded border border-line bg-white p-4">
-              <div className="min-w-0">
-                <Link
-                  to={`${ROUTES.elearnQuestions}/${examTypeId}/${year.id}`}
-                  className="inline-flex items-center gap-2 font-display text-xl font-extrabold text-ink hover:text-brand-700"
-                >
-                  <CalendarDays size={18} className="text-brand-700" aria-hidden="true" /> {year.year}
-                </Link>
-                <p className="mt-1 text-[10px] font-semibold text-muted">
-                  {year.questionCount ?? 0} question{year.questionCount === 1 ? '' : 's'}
-                </p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Link
-                  to={`${ROUTES.elearnQuestions}/${examTypeId}/${year.id}`}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded border border-line text-brand-800 hover:border-brand-400"
-                  aria-label={`Open subjects for ${year.year}`}
-                >
-                  <ChevronRight size={15} aria-hidden="true" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => remove(year)}
-                  disabled={busyId === year.id}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded border border-line text-rose-600 hover:border-rose-300"
-                  aria-label={`Delete ${year.year}`}
-                >
-                  <Trash2 size={14} aria-hidden="true" />
-                </button>
-              </div>
-            </article>
-          ))}
+          {sorted.map((year) => {
+            const label = year.label ?? String(year.year ?? '');
+            const editing = editYearId === year.id;
+            return (
+              <article key={year.id} className="rounded border border-line bg-white p-4">
+                {editing ? (
+                  <div className="space-y-2.5">
+                    <Field label="Year or label">
+                      <input value={editYearLabel} onChange={(e) => setEditYearLabel(e.target.value.slice(0, 60))} className={inputCls} />
+                    </Field>
+                    <div className="flex gap-2">
+                      <button type="button" onClick={() => void saveYearLabel(year)} disabled={busyId === year.id} className={btnPrimary}>Save</button>
+                      <button type="button" onClick={() => setEditYearId(null)} className={btnGhost}>Cancel</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link
+                        to={`${ROUTES.elearnQuestions}/${examTypeId}/${year.id}`}
+                        className="inline-flex items-center gap-2 font-display text-lg font-extrabold text-ink hover:text-brand-700"
+                      >
+                        <CalendarDays size={18} className="shrink-0 text-brand-700" aria-hidden="true" /> <span className="truncate">{label}</span>
+                      </Link>
+                      <p className="mt-1 text-[10px] font-semibold text-muted">
+                        {year.questionCount ?? 0} question{year.questionCount === 1 ? '' : 's'}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Link
+                        to={`${ROUTES.elearnQuestions}/${examTypeId}/${year.id}`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded border border-line text-brand-800 hover:border-brand-400"
+                        aria-label={`Open subjects for ${label}`}
+                      >
+                        <ChevronRight size={15} aria-hidden="true" />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditYearId(year.id);
+                          setEditYearLabel(label);
+                        }}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded border border-line text-brand-800 hover:border-brand-400"
+                        aria-label={`Edit ${label}`}
+                      >
+                        <Pencil size={13} aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => remove(year)}
+                        disabled={busyId === year.id}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded border border-line text-rose-600 hover:border-rose-300"
+                        aria-label={`Delete ${label}`}
+                      >
+                        <Trash2 size={14} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>
   );
 };
-
-// ─── Subjects under a year ────────────────────────────────────────────────────
 
 export const ElearnExamSubjectsPage = () => {
   const { examTypeId, yearId } = useParams<{ examTypeId: string; yearId: string }>();
@@ -493,11 +776,16 @@ export const ElearnExamSubjectsPage = () => {
         items={[
           { label: 'Question Bank', to: ROUTES.elearnQuestions },
           { label: examType?.name ?? 'Exam type', to: `${ROUTES.elearnQuestions}/${examTypeId}` },
-          { label: year ? String(year.year) : 'Exam year' },
+          ...(examType?.usesExamSchools
+            ? [
+                { label: year?.examSchoolName ?? 'Exam school', to: year?.examSchoolId ? `${ROUTES.elearnQuestions}/${examTypeId}/schools/${year.examSchoolId}` : undefined },
+              ]
+            : []),
+          { label: year ? String(year.label ?? year.year) : 'Exam year' },
         ]}
       />
       <PageHeader
-        title={`${examType?.name ?? 'Exam'} ${year?.year ?? ''} subjects`}
+        title={`${examType?.name ?? 'Exam'} ${year?.label ?? year?.year ?? ''} subjects`}
         description="Subjects are managed on the Subjects page and appear here automatically. Open a subject to manage its questions for this exam type and year."
         action={
           <Link to={ROUTES.elearnSubjects} className={btnGhost}>
@@ -508,7 +796,7 @@ export const ElearnExamSubjectsPage = () => {
       <ErrorBanner message={error} />
 
       {loading ? (
-        <LoadingBlock />
+        <ExamCardsSkeleton />
       ) : data.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No subjects yet. Create subjects on the Subjects page first.
@@ -888,12 +1176,20 @@ export const ElearnQuestionsPage = () => {
         items={[
           { label: 'Question Bank', to: ROUTES.elearnQuestions },
           { label: examType?.name ?? 'Exam type', to: `${ROUTES.elearnQuestions}/${examTypeId}` },
-          { label: year ? String(year.year) : 'Exam year', to: `${ROUTES.elearnQuestions}/${examTypeId}/${yearId}` },
+          ...(examType?.usesExamSchools
+            ? [
+                {
+                  label: year?.examSchoolName ?? 'Exam school',
+                  to: year?.examSchoolId ? `${ROUTES.elearnQuestions}/${examTypeId}/schools/${year.examSchoolId}` : undefined,
+                },
+              ]
+            : []),
+          { label: year ? String(year.label ?? year.year) : 'Exam year', to: `${ROUTES.elearnQuestions}/${examTypeId}/${yearId}` },
           { label: subject?.name ?? subjectSlug ?? 'Subject' },
         ]}
       />
       <PageHeader
-        title={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`}
+        title={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.label ?? year?.year ?? ''}`}
         description={
           isWaec
             ? 'Add WAEC objective, theory or practical questions for this exam year and subject. Objective questions are used by the CBT simulator; all types appear in Past Questions.'
@@ -1076,7 +1372,7 @@ export const ElearnQuestionsPage = () => {
       </ElearnBulkBar>
 
       {list.isPending ? (
-        <LoadingBlock />
+        <QuestionBankSkeleton />
       ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           {hasFilters ? 'No questions match your filters. ' : 'No questions here yet. '}
@@ -1194,7 +1490,7 @@ export const ElearnQuestionsPage = () => {
         open={open}
         onClose={() => setOpen(false)}
         title={editing ? 'Edit question' : `Add ${examType?.name ?? ''} question`}
-        description={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`}
+        description={`${subject?.name ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.label ?? year?.year ?? ''}`}
         wide
         footer={
           <>
@@ -1574,7 +1870,7 @@ export const ElearnPracticeSetsPage = () => {
       <ErrorBanner message={error} />
 
       {loading ? (
-        <LoadingBlock />
+        <ElearnListSkeleton rows={4} filters={false} />
       ) : data.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           No practice sets yet. Build your first curated CBT set.
@@ -1879,7 +2175,7 @@ export const ElearnAttemptsPage = () => {
       </ElearnBulkBar>
 
       {list.isPending ? (
-        <LoadingBlock />
+        <TablePageSkeleton rows={6} filters={false} />
       ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           <BarChart3 size={22} className="mx-auto mb-2 text-muted/60" aria-hidden="true" />

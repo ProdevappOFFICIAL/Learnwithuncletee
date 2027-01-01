@@ -20,13 +20,13 @@ import {
   btnPrimary,
   ErrorBanner,
   FilterTabs,
-  LoadingBlock,
   PageHeader,
   SearchField,
   StatusPill,
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
 import { ElearnBulkBar, ElearnPager, useElearnPagedList } from '@/components/elearn-admin/ElearnListUI';
+import { ElearnListSkeleton, TablePageSkeleton } from '@/components/ui/PageSkeletons';
 
 const QA_STATUS_FILTERS = [
   { value: 'ALL', label: 'All' },
@@ -118,7 +118,7 @@ export const ElearnQaPage = () => {
       </div>
 
       {loading ? (
-        <LoadingBlock />
+        <ElearnListSkeleton rows={4} filters={false} />
       ) : filtered.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           <MessageSquare size={22} className="mx-auto mb-2 text-muted/60" aria-hidden="true" />
@@ -432,7 +432,7 @@ export const ElearnLeaderboardPage = () => {
       </ElearnBulkBar>
 
       {list.isPending ? (
-        <LoadingBlock />
+        <TablePageSkeleton rows={8} filters={false} />
       ) : list.rows.length === 0 ? (
         <div className="rounded border border-dashed border-line bg-white px-5 py-10 text-center text-sm text-muted">
           <Trophy size={22} className="mx-auto mb-2 text-muted/60" aria-hidden="true" />

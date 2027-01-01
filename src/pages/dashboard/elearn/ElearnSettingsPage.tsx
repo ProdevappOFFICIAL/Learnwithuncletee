@@ -10,12 +10,12 @@ import {
   Field,
   IconSelect,
   inputCls,
-  LoadingBlock,
   PageHeader,
   SectionCard,
   SlideOver,
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
+import { ElearnListSkeleton, FormPageSkeleton } from '@/components/ui/PageSkeletons';
 
 export const ElearnSettingsPage = () => {
   const [settings, setSettings] = useState<any | null>(null);
@@ -154,7 +154,7 @@ export const ElearnSettingsPage = () => {
       )}
 
       {loading ? (
-        <LoadingBlock label="Loading settings…" />
+        <FormPageSkeleton />
       ) : settings ? (
         <div className="grid gap-5 lg:grid-cols-2">
           <SectionCard title="Student signup" subtitle="Public student registration on /elearning/register">
@@ -216,7 +216,7 @@ export const ElearnSettingsPage = () => {
         >
           <ErrorBanner message={upcomingError} />
           {upcomingLoading ? (
-            <LoadingBlock />
+            <ElearnListSkeleton rows={3} filters={false} />
           ) : upcoming.length === 0 ? (
             <p className="text-xs text-muted">No milestones yet.</p>
           ) : (

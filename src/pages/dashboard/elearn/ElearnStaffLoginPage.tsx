@@ -77,11 +77,9 @@ export const ElearnStaffLoginPage = () => {
           <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-lime-300 text-emerald-950">
             <GraduationCap size={21} aria-hidden="true" />
           </span>
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-lime-300">
-              Learnwithuncletee Elearn
-            </p>
-            <h1 className="font-display text-xl font-extrabold">Staff Sign In</h1>
+          <div className="sr-only">
+            <p>Learnwithuncletee Elearn</p>
+            <h1>Staff Sign In</h1>
           </div>
         </div>
 

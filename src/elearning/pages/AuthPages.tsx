@@ -40,8 +40,10 @@ const AuthShell = ({
         <span className="flex h-12 w-12 items-center justify-center rounded bg-lime-accent text-brand-900">
           {icon}
         </span>
-        <p className="mt-6 text-[10px] font-extrabold uppercase tracking-[0.2em] text-lime-accent">{eyebrow}</p>
-        <h1 className="mt-2 font-display text-3xl font-extrabold leading-tight sm:text-4xl">{title}</h1>
+        <div className="sr-only">
+          <p>{eyebrow}</p>
+          <h1>{title}</h1>
+        </div>
         <p className="mt-3 max-w-md text-sm leading-relaxed text-brand-50/80">{subtitle}</p>
         <ul className="mt-8 space-y-3 text-xs font-semibold text-brand-50/75">
           <li>• Separate Elearn student account — not your school portal login.</li>
@@ -112,7 +114,10 @@ export const ElearnLoginPage = () => {
       </form>
       <p className="mt-5 text-center text-xs text-muted">
         New to Elearning?{' '}
-        <Link to="/elearning/register" className="font-extrabold text-brand-800 hover:underline">
+        <Link
+          to={redirect ? `/elearning/register?redirect=${encodeURIComponent(redirect)}` : '/elearning/register'}
+          className="font-extrabold text-brand-800 hover:underline"
+        >
           Create a student account
         </Link>
       </p>
@@ -126,14 +131,17 @@ export const ElearnLoginPage = () => {
 export const ElearnRegisterPage = () => {
   const { user, register } = useElearnLearner();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isElearnHost = useIsElearnHost();
+  const safeRedirect = resolveElearnRedirect(searchParams.get('redirect') ?? '', isElearnHost);
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingMessage, setPendingMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (user) navigate('/elearning/me', { replace: true });
-  }, [user, navigate]);
+    if (user) navigate(safeRedirect, { replace: true });
+  }, [user, navigate, safeRedirect]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -156,7 +164,7 @@ export const ElearnRegisterPage = () => {
       if (result.requiresApproval) {
         setPendingMessage(result.message);
       } else {
-        navigate('/elearning/me', { replace: true });
+        navigate(safeRedirect, { replace: true });
       }
     } catch (err: any) {
       setError(err?.message ?? 'Could not create your account.');

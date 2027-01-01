@@ -23,11 +23,11 @@ import {
   btnGhost,
   btnPrimary,
   ErrorBanner,
-  LoadingBlock,
   PageHeader,
   SectionCard,
   StatusPill,
 } from '@/components/elearn-admin/ElearnAdminUI';
+import { OverviewSkeleton } from '@/components/ui/PageSkeletons';
 
 const STAT_DEFS = [
   { key: 'students', label: 'Students', icon: GraduationCap, tone: 'bg-brand-50 text-brand-800', to: ROUTES.elearnStudents, permission: 'accounts.students' },
@@ -93,7 +93,7 @@ export const ElearnOverviewPage = () => {
       <ErrorBanner message={error} />
 
       {loading && !data ? (
-        <LoadingBlock label="Loading Elearn overview…" />
+        <OverviewSkeleton />
       ) : data ? (
         <div className="space-y-6">
           <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">

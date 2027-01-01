@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChevronRight,
@@ -16,6 +16,7 @@ import { useAuth } from '@/context/AuthContext';
 import { ACCENT_HEX, SIDEBAR_BG } from '@/lib/pageAccess';
 import { ElearnBrand } from '@/elearning/components/ElearnBrand';
 import { DashboardShellSkeleton } from '@/components/ui/Skeletons';
+import { RoutePageSkeleton } from '@/components/ui/PageSkeletons';
 import { PROTECTED_ROBOTS, resolveProtectedPageMeta, withSiteName } from '@/routes/pageMeta';
 import { WorkspaceSwitcher } from '@/components/dashboard/WorkspaceSwitcher';
 import {
@@ -135,7 +136,7 @@ export const ElearnConsoleLayout = () => {
   if (status === 'loading' || status === 'linking') {
     return (
       <div className="min-h-screen bg-cream" aria-label="Loading portal">
-        <DashboardShellSkeleton />
+        <DashboardShellSkeleton pathname={location.pathname} />
       </div>
     );
   }
@@ -427,7 +428,9 @@ export const ElearnConsoleLayout = () => {
         <main className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-12 pt-4 sm:px-6 sm:py-8">
           <div className="mx-auto w-full">
             {allowed ? (
-              <Outlet />
+              <Suspense fallback={<RoutePageSkeleton pathname={location.pathname} />}>
+                <Outlet />
+              </Suspense>
             ) : (
               <section className="mx-auto max-w-md border border-line bg-white p-6 text-center sm:p-8">
                 <span className="mx-auto flex h-11 w-11 items-center justify-center rounded bg-amber-50 text-amber-700">

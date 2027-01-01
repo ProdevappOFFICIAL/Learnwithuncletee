@@ -650,7 +650,7 @@ export const ElearnQuestionScanPage = () => {
   };
 
   // ── Render: header + scope ─────────────────────────────────────────────────
-  const scopeLine = `${subject?.name ?? subjectSlug ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.year ?? ''}`;
+  const scopeLine = `${subject?.name ?? subjectSlug ?? 'Subject'} · ${examType?.name ?? 'Exam'} ${year?.label ?? year?.year ?? ''}`;
 
   const applySuggestion = (draft: ScanDraftItem, suggestion: string) => {
     const data = ensureDraftData(draft.data);
@@ -773,7 +773,7 @@ export const ElearnQuestionScanPage = () => {
             <h2 className="mt-1 font-display text-lg font-extrabold text-ink">Check scope & start scan</h2>
             <dl className="mt-3 space-y-2 rounded border border-line bg-cream/40 p-3.5 text-xs">
               <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Exam type</dt><dd className="font-extrabold text-ink">{examType?.name ?? examTypeId ?? '—'}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Exam year</dt><dd className="font-extrabold text-ink">{year?.year ?? yearId ?? '—'}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Exam year</dt><dd className="font-extrabold text-ink">{year?.label ?? year?.year ?? yearId ?? '—'}</dd></div>
               <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Subject</dt><dd className="font-extrabold text-ink">{subject?.name ?? subjectSlug ?? '—'}</dd></div>
               <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Formats detected</dt><dd className="text-right font-semibold text-ink">{isWaec ? 'Multiple choice, multi-answer, fill gaps, Theory, Practical' : 'Multiple choice, multi-answer, fill gaps'}</dd></div>
               <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Subject topics</dt><dd className="font-semibold text-ink">{topics.length} existing</dd></div>

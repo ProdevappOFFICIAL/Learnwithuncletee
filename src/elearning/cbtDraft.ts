@@ -10,7 +10,8 @@ export interface CbtDraft {
   examTypeSlug: string;
   subjects: CbtDraftSubject[];
   durationMins: number;
-  years: number[];
+  examSchoolId?: string;
+  years: string[];
   yearStrategy: 'RANDOM' | 'BALANCED' | 'LATEST';
   maxPerYear: string;
   difficulty: string;

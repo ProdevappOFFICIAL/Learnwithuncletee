@@ -77,6 +77,9 @@ export const memberNavFor = (
   if (canSee("admin.attendance", keys.includes("SECRETARY"))) {
     items.push({ to: ROUTES.adminAttendance, label: "Attendance", icon: MapPin });
   }
+  if (canSee("admin.enquiries", keys.includes("SECRETARY"))) {
+    items.push({ to: ROUTES.adminEnquiries, label: "Enquiries", icon: Mail });
+  }
   if (canSee("admin.finance.payments", keys.includes("BURSAR"))) {
     items.push({ to: ROUTES.adminFinance, label: "Payments & Transactions", icon: Wallet });
   }

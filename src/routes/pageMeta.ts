@@ -120,6 +120,7 @@ const PROTECTED_ROUTE_TITLES: RouteTitleEntry[] = [
   entry(ROUTES.teacherResultsNotification, 'Teacher Result Notification'),
   entry(ROUTES.teacherClasses, 'Assigned Courses'),
   entry('/dashboard/teacher/courses/questions', 'Course Questions'),
+  entry(ROUTES.teacherExamPreview, 'Preview Exam'),
   entry(ROUTES.teacherPrincipalComments, 'Teacher Principal Comments'),
   entry(ROUTES.teacherClassTeacherComments, 'Class Teacher Remarks'),
 

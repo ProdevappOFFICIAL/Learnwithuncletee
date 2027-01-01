@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AlertCircle, Search, X } from 'lucide-react';
 import { elearnApi } from '@/lib/elearnApi';
 import { ELEARN_ICON_OPTIONS, ElearnIcon } from '@/elearning/icons';
@@ -31,7 +31,6 @@ export const btnDanger =
   'inline-flex min-h-10 items-center justify-center gap-2 rounded border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-bold text-rose-700 transition hover:border-rose-400 disabled:opacity-50';
 
 export const PageHeader = ({
-  eyebrow,
   title,
   description,
   action,
@@ -41,19 +40,10 @@ export const PageHeader = ({
   description?: string;
   action?: ReactNode;
 }) => (
-  <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-    <div className="min-w-0 max-w-2xl">
-      {eyebrow && (
-        <p className="inline-flex items-center border-l-2 border-brand-500 pl-3 text-xs font-bold uppercase tracking-widest text-brand-700">
-          {eyebrow}
-        </p>
-      )}
-      <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-        {title}
-      </h1>
-      {description && <p className="mt-2 text-sm leading-relaxed text-muted">{description}</p>}
-    </div>
-    {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
+  <div className={action ? 'mb-4 flex flex-wrap items-center justify-end gap-2' : 'sr-only'}>
+    <h1 className="sr-only">{title}</h1>
+    {description && <p className="sr-only">{description}</p>}
+    {action}
   </div>
 );
 
@@ -301,27 +291,32 @@ export function useElearnStaffList<T = any>(
   const [data, setData] = useState<T[]>([]);
   const [loading, setLoading] = useState(Boolean(path));
   const [error, setError] = useState<string | null>(null);
+  const loadedKeyRef = useRef<string | null>(null);
   const queryKey = JSON.stringify(query ?? {});
+  const requestKey = `${path ?? ''}|${queryKey}`;
 
   const reload = useCallback(async () => {
     if (!path) {
+      loadedKeyRef.current = null;
       setData([]);
       setError(null);
       setLoading(false);
       return;
     }
+    const initial = loadedKeyRef.current !== requestKey;
     try {
-      setLoading(true);
+      if (initial) setLoading(true);
       const res = await elearnApi.get<T[]>('staff', path, query);
       setData(res.data ?? []);
       setError(null);
+      loadedKeyRef.current = requestKey;
     } catch (err: any) {
       setError(err?.message ?? 'Could not load data.');
     } finally {
-      setLoading(false);
+      if (initial) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, queryKey]);
+  }, [path, queryKey, requestKey]);
 
   useEffect(() => {
     reload();
