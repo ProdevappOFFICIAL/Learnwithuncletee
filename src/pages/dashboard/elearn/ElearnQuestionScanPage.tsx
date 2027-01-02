@@ -13,6 +13,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  Wrench,
   X,
 } from 'lucide-react';
 import { ELEARN_API_BASE, elearnApi, elearnTokenStore } from '@/lib/elearnApi';
@@ -35,6 +36,10 @@ import {
   PageHeader,
   useElearnStaffList,
 } from '@/components/elearn-admin/ElearnAdminUI';
+import {
+  ScanQuestionChat,
+  type ScanChatProposal,
+} from '@/components/elearn-admin/ScanQuestionChat';
 
 const RichEditor = lazy(() => import('@/lib/mdxEditor').then((m) => ({ default: m.RichEditor })));
 
@@ -68,6 +73,7 @@ interface ScanJobSummary {
   updatedAt?: string;
   draftCount?: number;
   pageCount?: number;
+  sharedDraftCount?: number;
 }
 
 interface ScanDraftItem {
@@ -86,6 +92,7 @@ interface ScanDraftItem {
 const ensureDraftData = (data: any) => {
   const format = getQuestionFormat(data);
   return {
+    questionNumber: String(data?.questionNumber ?? ''),
     questionFormat: format,
     question: String(data?.question ?? ''),
     options: Array.isArray(data?.options) ? data.options.map(String) : ['', '', '', ''],
@@ -97,6 +104,12 @@ const ensureDraftData = (data: any) => {
     topicIds: Array.isArray(data?.topicIds) ? data.topicIds.map(String) : [],
     newTopics: Array.isArray(data?.newTopics) ? data.newTopics.map(String) : [],
     sharedContentId: data?.sharedContentId ?? '',
+    sharedDraftId: data?.sharedDraftId ?? '',
+    sectionInstruction: String(data?.sectionInstruction ?? ''),
+    questionBox: Array.isArray(data?.questionBox) ? data.questionBox : null,
+    continuesPreviousQuestion: Boolean(data?.continuesPreviousQuestion),
+    duplicateOf: data?.duplicateOf && typeof data.duplicateOf === 'object' ? data.duplicateOf : null,
+    duplicateCandidates: Array.isArray(data?.duplicateCandidates) ? data.duplicateCandidates : [],
     difficulty: ['Easy', 'Medium', 'Hard'].includes(String(data?.difficulty)) ? data.difficulty : 'Medium',
     status: ['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(String(data?.status)) ? data.status : 'DRAFT',
     diagramUrl: data?.diagramUrl ?? null,
@@ -108,6 +121,239 @@ const ensureDraftData = (data: any) => {
     position: Number(data?.position) || 0,
     sourceQuestionNumber: Number(data?.sourceQuestionNumber) || 0,
   };
+};
+
+interface ScanSharedDraft {
+  id: string;
+  jobId: string;
+  key: string;
+  title: string;
+  caption: string;
+  body: string;
+  diagramUrl?: string | null;
+  diagramDescription?: string;
+  pageIndex: number;
+  sourceQuestionNumbers: string[];
+  contentStatus: string;
+  importedSharedContentId?: string | null;
+  version: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+const SharedScanMaterialCard = ({
+  shared,
+  linkedCount,
+  onSave,
+  onDelete,
+}: {
+  shared: ScanSharedDraft;
+  linkedCount: number;
+  onSave: (id: string, patch: Record<string, any>) => Promise<void>;
+  onDelete: (id: string) => Promise<void>;
+}) => {
+  const imported = Boolean(shared.importedSharedContentId);
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState(shared.title);
+  const [caption, setCaption] = useState(shared.caption);
+  const [body, setBody] = useState(shared.body);
+  const [contentStatus, setContentStatus] = useState(shared.contentStatus || 'DRAFT');
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTitle(shared.title);
+    setCaption(shared.caption);
+    setBody(shared.body);
+    setContentStatus(shared.contentStatus || 'DRAFT');
+  }, [shared.id, shared.version, shared.title, shared.caption, shared.body, shared.contentStatus]);
+
+  const save = async () => {
+    setError(null);
+    if (!title.trim()) {
+      setError('Shared material title is required.');
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave(shared.id, {
+        title: title.trim(),
+        caption: caption.trim(),
+        body,
+        contentStatus,
+      });
+      setEditing(false);
+    } catch (err: any) {
+      setError(err?.message ?? 'Could not save the shared material.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const remove = async () => {
+    if (imported || deleting) return;
+    if (!window.confirm(`Delete shared material “${shared.title || shared.key}”? Questions linked to it will be unlinked.`)) return;
+    setError(null);
+    setDeleting(true);
+    try {
+      await onDelete(shared.id);
+    } catch (err: any) {
+      setError(err?.message ?? 'Could not delete the shared material.');
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const statusTone =
+    shared.contentStatus === 'PUBLISHED'
+      ? 'bg-emerald-100 text-emerald-800'
+      : shared.contentStatus === 'ARCHIVED'
+        ? 'bg-cream text-muted'
+        : 'bg-amber-100 text-amber-800';
+
+  return (
+    <article className="rounded border border-violet-200 bg-violet-50/30">
+      <div className="flex flex-wrap items-start justify-between gap-2 px-3.5 py-3">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="rounded bg-violet-700 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white">
+              Shared material
+            </span>
+            <span className={`rounded px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${statusTone}`}>
+              When imported: {shared.contentStatus || 'DRAFT'}
+            </span>
+            {imported && (
+              <span className="rounded bg-emerald-100 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-emerald-800">
+                Imported
+              </span>
+            )}
+            <span className="text-[10px] font-semibold text-muted">
+              Page {shared.pageIndex + 1}
+              {shared.sourceQuestionNumbers?.length
+                ? ` · Q${shared.sourceQuestionNumbers.join(', Q')}`
+                : ''}
+              {linkedCount > 0 ? ` · ${linkedCount} linked draft${linkedCount === 1 ? '' : 's'}` : ''}
+            </span>
+          </div>
+          <h3 className="mt-1.5 font-display text-sm font-extrabold text-ink">{shared.title || shared.key}</h3>
+          {shared.caption && <p className="mt-0.5 text-[11px] text-muted">{shared.caption}</p>}
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          {!imported && (
+            <button
+              type="button"
+              onClick={() => setEditing((value) => !value)}
+              className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400"
+            >
+              {editing ? 'Done editing' : 'Edit'}
+            </button>
+          )}
+          {!imported && (
+            <button
+              type="button"
+              onClick={() => void remove()}
+              disabled={deleting}
+              className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-white px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-300 disabled:opacity-50"
+            >
+              <Trash2 size={11} aria-hidden="true" /> {deleting ? 'Removing…' : 'Remove'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {error && <div className="px-3.5 pb-2"><ErrorBanner message={error} /></div>}
+
+      {editing && !imported ? (
+        <div className="space-y-3 border-t border-violet-200 bg-white p-3.5">
+          <label className="block text-xs font-bold text-ink">
+            Title
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value.slice(0, 200))}
+              className={`${inputSm} mt-1.5`}
+              placeholder="e.g. Passage for questions 1–5"
+            />
+          </label>
+          <label className="block text-xs font-bold text-ink">
+            Caption / source (optional)
+            <input
+              value={caption}
+              onChange={(event) => setCaption(event.target.value.slice(0, 500))}
+              className={`${inputSm} mt-1.5`}
+              placeholder="e.g. Adapted from a 2020 WAEC comprehension passage"
+            />
+          </label>
+          <div>
+            <p className="text-xs font-bold text-ink">Passage / table / data content</p>
+            <div className="mt-1.5">
+              <Suspense fallback={<div className="rounded border border-line bg-cream/40 p-3 text-[11px] text-muted">Loading editor…</div>}>
+                <RichEditor
+                  key={`${shared.id}-${shared.version}`}
+                  initialValue={shared.body}
+                  onChange={(markdown) => setBody(markdown)}
+                  placeholder="Write or edit the shared passage, table or description…"
+                />
+              </Suspense>
+            </div>
+          </div>
+          {shared.diagramUrl && (
+            <div className="rounded border border-line bg-cream/30 p-2.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Shared diagram (cropped from page)</p>
+              <img
+                src={shared.diagramUrl}
+                alt={`Shared diagram from page ${shared.pageIndex + 1}`}
+                className="mt-2 max-h-56 w-auto max-w-full rounded border border-line bg-white object-contain p-1"
+              />
+            </div>
+          )}
+          <label className="block text-xs font-bold text-ink">
+            Status when added to Question Bank
+            <select
+              value={contentStatus}
+              onChange={(event) => setContentStatus(event.target.value)}
+              className={`${inputSm} mt-1.5`}
+            >
+              <option value="DRAFT">Draft (recommended)</option>
+              <option value="PUBLISHED">Published</option>
+              <option value="ARCHIVED">Archived</option>
+            </select>
+          </label>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setEditing(false)} disabled={saving} className={btnGhost}>
+              Cancel
+            </button>
+            <button type="button" onClick={() => void save()} disabled={saving} className={btnPrimary}>
+              {saving ? 'Saving…' : 'Save shared material'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="border-t border-violet-200/70 px-3.5 py-3">
+          {shared.body ? (
+            <div className="max-h-64 overflow-y-auto rounded border border-line bg-white p-3 text-xs">
+              <RichText content={shared.body} className="text-xs" />
+            </div>
+          ) : (
+            <p className="text-[11px] text-muted">No passage/table content yet — click Edit to add it.</p>
+          )}
+          {shared.diagramUrl && !/!\[[^\]]*\]\([^)]*\)/.test(shared.body || '') && (
+            <img
+              src={shared.diagramUrl}
+              alt={`Shared diagram from page ${shared.pageIndex + 1}`}
+              className="mt-2 max-h-56 w-auto max-w-full rounded border border-line bg-white object-contain p-1"
+            />
+          )}
+          {shared.diagramDescription && (
+            <p className="mt-1.5 text-[11px] text-muted">
+              <span className="font-bold text-ink">Diagram notes: </span>
+              {shared.diagramDescription}
+            </p>
+          )}
+        </div>
+      )}
+    </article>
+  );
 };
 
 const confidenceTone = (value?: number) => {
@@ -173,8 +419,10 @@ export const ElearnQuestionScanPage = () => {
   // Job + streaming state
   const [job, setJob] = useState<ScanJobSummary | null>(null);
   const [drafts, setDrafts] = useState<ScanDraftItem[]>([]);
+  const [sharedDrafts, setSharedDrafts] = useState<ScanSharedDraft[]>([]);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
+  const [taggedIds, setTaggedIds] = useState<Set<string>>(new Set());
   const [streamMode, setStreamMode] = useState<'connecting' | 'streaming' | 'polling' | 'closed'>('connecting');
   const [pollError, setPollError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -182,6 +430,11 @@ export const ElearnQuestionScanPage = () => {
   const [importing, setImporting] = useState(false);
   const [recent, setRecent] = useState<ScanJobSummary[]>([]);
   const [recentLoading, setRecentLoading] = useState(false);
+  const [answerKey, setAnswerKey] = useState('');
+  const [sharedError, setSharedError] = useState<string | null>(null);
+  const [sourcePage, setSourcePage] = useState<{ pageIndex: number; name: string; dataUrl: string } | null>(null);
+  const [sourceLoading, setSourceLoading] = useState(false);
+  const [sourceError, setSourceError] = useState<string | null>(null);
   const seenReadyRef = useRef<Set<string>>(new Set());
   const saveTimersRef = useRef<Record<string, number>>({});
 
@@ -190,6 +443,17 @@ export const ElearnQuestionScanPage = () => {
   const selectedDrafts = drafts.filter((draft) => selectedIds.has(draft.id) && draft.stage === 'READY' && !draft.importedQuestionId);
   const importedCount = drafts.filter((draft) => draft.stage === 'IMPORTED').length;
   const needsReviewCount = drafts.filter((draft) => draft.data?.needsReview && draft.stage === 'READY').length;
+  const autoSelectable = (draft: ScanDraftItem) => {
+    const data = ensureDraftData(draft.data);
+    const confidence = Number(data.confidence);
+    return (
+      draft.stage === 'READY' &&
+      !draft.importedQuestionId &&
+      !data.needsReview &&
+      !data.duplicateOf &&
+      (!Number.isFinite(confidence) || confidence >= 0.7)
+    );
+  };
 
   const loadRecent = async () => {
     setRecentLoading(true);
@@ -250,6 +514,17 @@ export const ElearnQuestionScanPage = () => {
         (a, b) => a.pageIndex - b.pageIndex || a.position - b.position || String(a.id).localeCompare(String(b.id)),
       );
     });
+    const inactiveTagIds = incoming
+      .filter((draft) => draft.stage === 'IMPORTED' || draft.stage === 'FAILED' || Boolean(draft.importedQuestionId))
+      .map((draft) => draft.id);
+    if (inactiveTagIds.length) {
+      setTaggedIds((prev) => {
+        if (!inactiveTagIds.some((id) => prev.has(id))) return prev;
+        const next = new Set(prev);
+        for (const id of inactiveTagIds) next.delete(id);
+        return next;
+      });
+    }
     for (const draft of incoming) {
       if (
         draft.stage === 'READY' &&
@@ -258,9 +533,34 @@ export const ElearnQuestionScanPage = () => {
       ) {
         seenReadyRef.current.add(draft.id);
         const data = ensureDraftData(draft.data);
-        if (!data.needsReview) setSelectedIds((prev) => new Set(prev).add(draft.id));
+        const confidence = Number(data.confidence);
+        if (
+          !data.needsReview &&
+          !data.duplicateOf &&
+          (!Number.isFinite(confidence) || confidence >= 0.7)
+        ) {
+          setSelectedIds((prev) => new Set(prev).add(draft.id));
+        }
       }
     }
+  };
+
+  const mergeIncomingShared = (incoming: ScanSharedDraft[], replaceMissing = false) => {
+    setSharedDrafts((prev) => {
+      const map = new Map(prev.map((item) => [item.id, item]));
+      if (replaceMissing) {
+        const keep = new Set(incoming.map((item) => item.id));
+        for (const id of [...map.keys()]) if (!keep.has(id)) map.delete(id);
+      }
+      for (const item of incoming) {
+        if (!item?.id) continue;
+        const existing = map.get(item.id);
+        if (!existing || (item.version ?? 0) >= (existing.version ?? 0)) map.set(item.id, item);
+      }
+      return [...map.values()].sort(
+        (a, b) => a.pageIndex - b.pageIndex || String(a.key).localeCompare(String(b.key)),
+      );
+    });
   };
 
   const applyJob = (raw: any) => {
@@ -279,11 +579,16 @@ export const ElearnQuestionScanPage = () => {
     let connected = false;
     seenReadyRef.current = new Set();
     setDrafts([]);
+    setSharedDrafts([]);
+    setTaggedIds(new Set());
     setSelectedIds(new Set());
     setExpandedIds(new Set());
     setJob(null);
     setPollError(null);
     setImportError(null);
+    setSharedError(null);
+    setSourcePage(null);
+    setSourceError(null);
     setNotice(null);
     setStreamMode('connecting');
 
@@ -298,6 +603,7 @@ export const ElearnQuestionScanPage = () => {
           if (cancelled) return;
           applyJob(res.data);
           if (Array.isArray(res.data?.drafts)) mergeIncomingDrafts(res.data.drafts);
+          if (Array.isArray(res.data?.sharedDrafts)) mergeIncomingShared(res.data.sharedDrafts, true);
           setPollError(null);
         } catch (err: any) {
           if (!cancelled) setPollError(err?.message ?? 'Could not read scan progress.');
@@ -333,8 +639,15 @@ export const ElearnQuestionScanPage = () => {
         if (eventName === 'snapshot') {
           applyJob(data);
           if (Array.isArray(data.drafts)) mergeIncomingDrafts(data.drafts, true);
+          if (Array.isArray(data.sharedDrafts)) mergeIncomingShared(data.sharedDrafts, true);
         } else if (eventName === 'draft') {
           mergeIncomingDrafts([data as ScanDraftItem]);
+        } else if (eventName === 'shared') {
+          if (data?.id) mergeIncomingShared([data as ScanSharedDraft]);
+        } else if (eventName === 'shared-deleted') {
+          if (data?.id) {
+            setSharedDrafts((prev) => prev.filter((item) => item.id !== data.id));
+          }
         } else if (eventName === 'job') {
           applyJob(data);
         } else if (eventName === 'deleted') {
@@ -490,6 +803,7 @@ export const ElearnQuestionScanPage = () => {
         examTypeId,
         examYearId: yearId,
         subjectSlug,
+        answerKey: answerKey.trim() || undefined,
         pages: pages.map((page) => ({ name: page.name, dataUrl: page.dataUrl })),
       });
       setJobIdParam(res.data.id);
@@ -506,9 +820,14 @@ export const ElearnQuestionScanPage = () => {
     setJobIdParam(null);
     setJob(null);
     setDrafts([]);
+    setSharedDrafts([]);
+    setTaggedIds(new Set());
     setSelectedIds(new Set());
     setExpandedIds(new Set());
     setImportError(null);
+    setSharedError(null);
+    setSourcePage(null);
+    setSourceError(null);
     setNotice(null);
     setPollError(null);
     setStreamMode('connecting');
@@ -516,6 +835,84 @@ export const ElearnQuestionScanPage = () => {
       setPages([]);
       setPrepWarnings([]);
       setPrepError(null);
+      setAnswerKey('');
+    }
+  };
+
+  const saveSharedDraft = async (id: string, patch: Record<string, any>) => {
+    if (!jobId) throw new Error('No active scan job.');
+    setSharedError(null);
+    const res = await elearnApi.patch<any>('staff', `/question-scans/${jobId}/shared-drafts/${id}`, patch);
+    if (res.data?.id) mergeIncomingShared([res.data as ScanSharedDraft]);
+  };
+
+  const removeSharedDraft = async (id: string) => {
+    if (!jobId) throw new Error('No active scan job.');
+    setSharedError(null);
+    await elearnApi.del('staff', `/question-scans/${jobId}/shared-drafts/${id}`);
+    setSharedDrafts((prev) => prev.filter((item) => item.id !== id));
+    setDrafts((prev) =>
+      prev.map((draft) => {
+        const data = ensureDraftData(draft.data);
+        if (data.sharedDraftId !== id) return draft;
+        return {
+          ...draft,
+          data: {
+            ...data,
+            sharedDraftId: '',
+            reviewNotes: Array.from(new Set([...(data.reviewNotes ?? []), 'Linked shared material was removed from this scan.'])),
+          },
+        };
+      }),
+    );
+  };
+
+  const openSourcePage = async (pageIndex: number) => {
+    if (!jobId) return;
+    setSourceLoading(true);
+    setSourceError(null);
+    try {
+      const res = await elearnApi.get<any>('staff', `/question-scans/${jobId}/pages/${pageIndex}/image`);
+      setSourcePage({
+        pageIndex: Number(res.data?.pageIndex ?? pageIndex),
+        name: String(res.data?.name ?? `Page ${pageIndex + 1}`),
+        dataUrl: String(res.data?.dataUrl ?? ''),
+      });
+    } catch (err: any) {
+      setSourceError(err?.message ?? 'Could not load the source page image.');
+    } finally {
+      setSourceLoading(false);
+    }
+  };
+
+  const toggleTag = (draftId: string) => {
+    setTaggedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(draftId)) next.delete(draftId);
+      else next.add(draftId);
+      return next;
+    });
+  };
+
+  const applyScanFix = async (proposal: ScanChatProposal) => {
+    if (!jobId) throw new Error('No active scan job.');
+    const current = drafts.find((draft) => draft.id === proposal.draftId);
+    if (!current) throw new Error('The tagged draft is no longer available. Reload the scan.');
+    const data = ensureDraftData(current.data);
+    const nextData = ensureDraftData({ ...data, ...proposal.patch });
+    if (saveTimersRef.current[proposal.draftId]) {
+      window.clearTimeout(saveTimersRef.current[proposal.draftId]);
+      delete saveTimersRef.current[proposal.draftId];
+    }
+    const res = await elearnApi.patch<any>(
+      'staff',
+      `/question-scans/${jobId}/drafts/${proposal.draftId}`,
+      { data: nextData, expectedVersion: proposal.draftVersion },
+    );
+    if (res.data?.id) {
+      mergeIncomingDrafts([{ ...(res.data as ScanDraftItem), data: ensureDraftData(res.data.data) }]);
+      setExpandedIds((prev) => new Set(prev).add(proposal.draftId));
+      setNotice(`Applied AI fix to Q${proposal.questionNumber} draft. Review it before adding to the Question Bank.`);
     }
   };
 
@@ -540,6 +937,16 @@ export const ElearnQuestionScanPage = () => {
     const format = data.questionFormat;
     if (!data.question.trim() || data.question.trim().length < 2) return 'Question text is required.';
     if ((format === 'THEORY' || format === 'PRACTICAL') && !isWaec) return 'Only WAEC allows Theory or Practical questions.';
+    if (data.sharedDraftId) {
+      const sharedDraft = sharedDrafts.find((item) => item.id === data.sharedDraftId);
+      if (!sharedDraft) return 'Linked scan shared material was not found — pick another shared material or unlink it.';
+      if (!sharedDraft.title.trim() && !sharedDraft.body.trim() && !sharedDraft.diagramUrl) {
+        return 'Linked shared material needs a title and content before importing.';
+      }
+    }
+    if (data.sharedContentId && !sharedContents.some((item: any) => item.id === data.sharedContentId)) {
+      return 'Selected shared material does not exist for this subject — pick another or unlink it.';
+    }
     if (format === 'MCQ_SINGLE' || format === 'MCQ_MULTIPLE') {
       const options = data.options.map((option: string) => String(option ?? '').trim());
       if (options.length < 2 || options.some((option: string) => !option)) return 'Fill in every option (2–6 options).';
@@ -616,6 +1023,7 @@ export const ElearnQuestionScanPage = () => {
             topicIds: data.topicIds,
             newTopics: data.newTopics,
             sharedContentId: data.sharedContentId || null,
+            sharedDraftId: data.sharedDraftId || null,
             difficulty: data.difficulty,
             status: data.status,
             diagramUrl: data.diagramUrl || null,
@@ -624,6 +1032,7 @@ export const ElearnQuestionScanPage = () => {
       });
       const res = await elearnApi.post<any>('staff', `/question-scans/${jobId}/import`, { drafts: payload });
       const created: string[] = res.data?.created ?? [];
+      const sharedCreated: string[] = res.data?.sharedContentIds ?? [];
       const failed: Array<{ index: number; id?: string; message: string }> = res.data?.failed ?? [];
       const failedIds = new Set(failed.map((item) => item.id).filter(Boolean) as string[]);
       if (failed.length > 0) {
@@ -638,8 +1047,17 @@ export const ElearnQuestionScanPage = () => {
       } else {
         setSelectedIds(new Set());
       }
+      if (failed.length === 0) {
+        setTaggedIds((prev) => {
+          const next = new Set(prev);
+          for (const draft of selectedDrafts) next.delete(draft.id);
+          return next;
+        });
+      }
       setNotice(
-        `${created.length} question${created.length === 1 ? '' : 's'} added to the Question Bank${failed.length ? ` · ${failed.length} needs attention` : ''}.`,
+        `${created.length} question${created.length === 1 ? '' : 's'} added to the Question Bank${
+          sharedCreated.length ? ` · ${sharedCreated.length} new shared material${sharedCreated.length === 1 ? '' : 's'} created` : ''
+        }${failed.length ? ` · ${failed.length} needs attention` : ''}.`,
       );
       await reloadTopics();
     } catch (err: any) {
@@ -778,9 +1196,23 @@ export const ElearnQuestionScanPage = () => {
               <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Formats detected</dt><dd className="text-right font-semibold text-ink">{isWaec ? 'Multiple choice, multi-answer, fill gaps, Theory, Practical' : 'Multiple choice, multi-answer, fill gaps'}</dd></div>
               <div className="flex justify-between gap-3"><dt className="font-bold text-muted">Subject topics</dt><dd className="font-semibold text-ink">{topics.length} existing</dd></div>
             </dl>
+            <label className="mt-4 block text-xs font-bold text-ink">
+              Answer key / marking scheme <span className="font-semibold text-muted">(optional)</span>
+              <textarea
+                value={answerKey}
+                onChange={(event) => setAnswerKey(event.target.value)}
+                rows={4}
+                maxLength={20000}
+                placeholder={'Paste an answer key for extra verification, e.g.\n1. B\n2. A\n3. 25 cm\n51. C'}
+                className="mt-1.5 w-full resize-y rounded border border-line bg-white px-3 py-2 text-xs font-medium leading-relaxed text-ink outline-none focus:border-brand-500"
+              />
+              <span className="mt-1 block text-[10px] font-semibold leading-relaxed text-muted">
+                Matched by question number during solving/verification. Conflicts are flagged for review instead of silently overriding the scanned page.
+              </span>
+            </label>
             <div className="mt-4 space-y-2 rounded border border-brand-200 bg-brand-50/70 p-3.5 text-[11px] leading-relaxed text-brand-900">
               <p className="font-extrabold uppercase tracking-wide">Live, resumable multi-agent scan</p>
-              <p>Questions stream onto the page as soon as each page is read, then update live as two independent solvers, an arbiter, a verifier, an explanation writer and a topic classifier finish each one. You can add ready questions immediately.</p>
+              <p>Questions stream onto the page as soon as each page is read, then update live as two independent solvers, an arbiter, a verifier, an explanation writer and a topic classifier finish each one. Shared passages/tables/diagrams are detected and grouped, and every question can be tagged in the “Fix with AI” chat for corrections. You can add ready questions immediately.</p>
               <p className="font-semibold">Uploaded pages, drafts and edits are saved to the backend. If the internet drops, you reload or leave and return, the scan resumes from where it stopped.</p>
             </div>
             {startError && <div className="mt-3"><ErrorBanner message={startError} /></div>}
@@ -879,6 +1311,34 @@ export const ElearnQuestionScanPage = () => {
             <p role="status" className="rounded border border-brand-200 bg-brand-50 px-3.5 py-2.5 text-xs font-semibold text-brand-800">{notice}</p>
           )}
           {importError && <ErrorBanner message={importError} />}
+          {sharedError && <ErrorBanner message={sharedError} />}
+          {sourceError && <ErrorBanner message={sourceError} />}
+
+          {sharedDrafts.length > 0 && (
+            <section className="space-y-2.5 rounded border border-violet-200 bg-white p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-xs font-extrabold text-ink">
+                    Shared materials detected · {sharedDrafts.length}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-muted">
+                    Passages, tables and shared diagrams reused by several questions. Edit them here before importing — a new Shared material is created in the Question Bank when you add a linked question (never auto-published; new shared materials default to Draft).
+                  </p>
+                </div>
+              </div>
+              <div className="space-y-2.5">
+                {sharedDrafts.map((shared) => (
+                  <SharedScanMaterialCard
+                    key={shared.id}
+                    shared={shared}
+                    linkedCount={drafts.filter((draft) => ensureDraftData(draft.data).sharedDraftId === shared.id).length}
+                    onSave={saveSharedDraft}
+                    onDelete={removeSharedDraft}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
 
           {drafts.length === 0 && job?.status !== 'FAILED' ? (
             <section className="rounded border border-line bg-white p-6">
@@ -904,7 +1364,7 @@ export const ElearnQuestionScanPage = () => {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => setSelectedIds(new Set(readyDrafts.filter((draft) => !draft.data?.needsReview).map((draft) => draft.id)))} className="rounded border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
+                    <button type="button" onClick={() => setSelectedIds(new Set(readyDrafts.filter(autoSelectable).map((draft) => draft.id)))} className="rounded border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
                       Select ready
                     </button>
                     <button type="button" onClick={() => setSelectedIds(new Set())} className="rounded border border-line bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-brand-800 hover:border-brand-400">
@@ -920,6 +1380,8 @@ export const ElearnQuestionScanPage = () => {
                 </div>
               </section>
 
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px] xl:items-start">
+                <div className="min-w-0 space-y-4">
               <div className="space-y-3">
                 {drafts.map((draft, index) => {
                   const data = ensureDraftData(draft.data);
@@ -932,6 +1394,15 @@ export const ElearnQuestionScanPage = () => {
                   const isChoice = format === 'MCQ_SINGLE' || format === 'MCQ_MULTIPLE';
                   const currentBlanks: any[] = Array.isArray(data.answerConfig?.blanks) ? data.answerConfig.blanks : [];
                   const selected = selectedIds.has(draft.id);
+                  const tagged = taggedIds.has(draft.id);
+                  const sharedDraft = data.sharedDraftId
+                    ? sharedDrafts.find((item) => item.id === data.sharedDraftId)
+                    : null;
+                  const sharedExisting = data.sharedContentId
+                    ? sharedContents.find((item: any) => item.id === data.sharedContentId)
+                    : null;
+                  const sharedLabel = sharedDraft?.title || sharedExisting?.title || '';
+                  const questionLabel = String(data.questionNumber || draft.sourceQuestionNumber || index + 1);
                   return (
                     <article
                       key={draft.id}
@@ -955,7 +1426,7 @@ export const ElearnQuestionScanPage = () => {
                         )}
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="rounded bg-brand-900 px-2 py-0.5 text-[10px] font-extrabold text-white">Q{index + 1}</span>
+                            <span className="rounded bg-brand-900 px-2 py-0.5 text-[10px] font-extrabold text-white">Q{questionLabel}</span>
                             <span className="text-[10px] font-bold text-muted">Page {draft.pageIndex + 1} · source #{draft.sourceQuestionNumber || draft.position + 1}</span>
                             <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-extrabold text-brand-800">{formatLabel(format)}</span>
                             <span className={`rounded px-2 py-0.5 text-[10px] font-extrabold ${
@@ -963,6 +1434,21 @@ export const ElearnQuestionScanPage = () => {
                             }`}>
                               {stageLabel(draft.stage)}
                             </span>
+                            {sharedLabel && (
+                              <span className="inline-flex max-w-[220px] items-center gap-1 truncate rounded bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-800">
+                                Shared: {sharedLabel}
+                              </span>
+                            )}
+                            {data.sectionInstruction && (
+                              <span className="max-w-[260px] truncate rounded bg-cream px-2 py-0.5 text-[10px] font-semibold text-muted" title={data.sectionInstruction}>
+                                Instruction: {data.sectionInstruction}
+                              </span>
+                            )}
+                            {data.duplicateOf && (
+                              <span className="inline-flex items-center gap-1 rounded bg-rose-100 px-2 py-0.5 text-[10px] font-extrabold text-rose-800">
+                                <AlertTriangle size={10} aria-hidden="true" /> Possible duplicate
+                              </span>
+                            )}
                             {data.confidence !== undefined && <span className={`text-[10px] font-extrabold ${confidenceTone(data.confidence)}`}>{Math.round(data.confidence * 100)}% confidence</span>}
                             {data.needsReview && ready && (
                               <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
@@ -981,7 +1467,21 @@ export const ElearnQuestionScanPage = () => {
                             </p>
                           )}
                         </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+                          {ready && !imported && (
+                            <button
+                              type="button"
+                              onClick={() => toggleTag(draft.id)}
+                              aria-pressed={tagged}
+                              className={`inline-flex min-h-8 items-center gap-1 rounded border px-2.5 text-[10px] font-extrabold transition ${
+                                tagged
+                                  ? 'border-violet-500 bg-violet-600 text-white hover:bg-violet-700'
+                                  : 'border-violet-200 bg-violet-50 text-violet-800 hover:border-violet-400'
+                              }`}
+                            >
+                              <Wrench size={11} aria-hidden="true" /> {tagged ? 'Tagged for AI fix' : 'Tag for AI fix'}
+                            </button>
+                          )}
                           {ready && !imported && (
                             <button type="button" onClick={() => toggleExpanded(draft.id)} className="inline-flex min-h-8 items-center gap-1 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400">
                               {expanded ? <ChevronUp size={12} aria-hidden="true" /> : <ChevronDown size={12} aria-hidden="true" />}
@@ -989,7 +1489,19 @@ export const ElearnQuestionScanPage = () => {
                             </button>
                           )}
                           {!imported && ready && (
-                            <button type="button" onClick={() => setDrafts((prev) => prev.filter((item) => item.id !== draft.id))} className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDrafts((prev) => prev.filter((item) => item.id !== draft.id));
+                                setTaggedIds((prev) => {
+                                  if (!prev.has(draft.id)) return prev;
+                                  const next = new Set(prev);
+                                  next.delete(draft.id);
+                                  return next;
+                                });
+                              }}
+                              className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-rose-50 px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-400"
+                            >
                               <Trash2 size={11} aria-hidden="true" /> Omit
                             </button>
                           )}
@@ -998,6 +1510,48 @@ export const ElearnQuestionScanPage = () => {
 
                       {expanded && ready && !imported && (
                         <div className="space-y-4 p-4">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => void openSourcePage(draft.pageIndex)}
+                              disabled={sourceLoading}
+                              className="inline-flex min-h-8 items-center gap-1.5 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-400 disabled:opacity-50"
+                            >
+                              <FileText size={11} aria-hidden="true" /> {sourceLoading ? 'Loading page…' : `View source page ${draft.pageIndex + 1}`}
+                            </button>
+                            {data.needsReview && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  commitDraft(draft, {
+                                    ...data,
+                                    needsReview: false,
+                                    reviewNotes: Array.from(new Set([...(data.reviewNotes ?? []), 'Marked as reviewed by admin.'])),
+                                  })
+                                }
+                                className="inline-flex min-h-8 items-center gap-1.5 rounded border border-emerald-200 bg-emerald-50 px-2.5 text-[10px] font-extrabold text-emerald-800 hover:border-emerald-400"
+                              >
+                                <CheckCircle2 size={11} aria-hidden="true" /> Mark reviewed
+                              </button>
+                            )}
+                          </div>
+                          {data.sectionInstruction && (
+                            <p className="rounded border border-line bg-cream/50 px-3 py-2 text-[11px] font-semibold text-muted">
+                              <span className="font-extrabold text-ink">Section instruction: </span>
+                              {data.sectionInstruction}
+                            </p>
+                          )}
+                          {data.duplicateOf && (
+                            <div className="rounded border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11px] leading-relaxed text-rose-800">
+                              <p className="font-extrabold">
+                                Possible duplicate ({Math.round(Number(data.duplicateOf.score || 0) * 100)}% match)
+                              </p>
+                              <p className="mt-0.5 font-semibold">{data.duplicateOf.label}</p>
+                              {data.duplicateOf.excerpt && (
+                                <p className="mt-1 text-[10px] text-rose-700/90">“{data.duplicateOf.excerpt}”</p>
+                              )}
+                            </div>
+                          )}
                           {data.reviewNotes.length > 0 && (
                             <ul className="space-y-1 rounded border border-amber-200 bg-amber-50 px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-amber-800">
                               {data.reviewNotes.map((note: string, noteIndex: number) => <li key={noteIndex}>• {note}</li>)}
@@ -1134,13 +1688,39 @@ export const ElearnQuestionScanPage = () => {
                           <label className="block text-xs font-bold text-ink">
                             Shared question / material (optional)
                             <select
-                              value={data.sharedContentId || ''}
-                              onChange={(event) => commitDraft(draft, { ...data, sharedContentId: event.target.value })}
+                              value={data.sharedDraftId ? `draft:${data.sharedDraftId}` : data.sharedContentId || ''}
+                              onChange={(event) => {
+                                const value = event.target.value;
+                                if (value.startsWith('draft:')) {
+                                  commitDraft(draft, { ...data, sharedDraftId: value.slice(6), sharedContentId: '' });
+                                } else {
+                                  commitDraft(draft, { ...data, sharedDraftId: '', sharedContentId: value });
+                                }
+                              }}
                               className={`${inputSm} mt-1.5`}
                             >
                               <option value="">No shared material</option>
-                              {sharedContents.map((shared: any) => <option key={shared.id} value={shared.id}>{shared.title}</option>)}
+                              {sharedDrafts.length > 0 && (
+                                <optgroup label="Detected in this scan (new shared material)">
+                                  {sharedDrafts.map((shared) => (
+                                    <option key={shared.id} value={`draft:${shared.id}`}>
+                                      {shared.title || shared.key}
+                                      {shared.importedSharedContentId ? ' (imported)' : ''}
+                                    </option>
+                                  ))}
+                                </optgroup>
+                              )}
+                              {sharedContents.length > 0 && (
+                                <optgroup label="Existing subject shared materials">
+                                  {sharedContents.map((shared: any) => (
+                                    <option key={shared.id} value={shared.id}>{shared.title}</option>
+                                  ))}
+                                </optgroup>
+                              )}
                             </select>
+                            <span className="mt-1 block text-[10px] font-semibold text-muted">
+                              Link a passage/table/diagram from this scan (created once when you import any linked question) or an existing subject shared material. New shared materials default to Draft.
+                            </span>
                           </label>
 
                           <div>
@@ -1383,8 +1963,54 @@ export const ElearnQuestionScanPage = () => {
                   </button>
                 </div>
               </div>
+                </div>
+                <ScanQuestionChat
+                  jobId={jobId}
+                  drafts={drafts as any}
+                  taggedIds={taggedIds}
+                  onToggleTag={toggleTag}
+                  onClearTags={() => setTaggedIds(new Set())}
+                  onApplyProposal={applyScanFix}
+                />
+              </div>
             </>
           ) : null}
+        </div>
+      )}
+
+      {sourcePage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Source page preview">
+          <button
+            type="button"
+            aria-label="Close source page preview"
+            onClick={() => setSourcePage(null)}
+            className="absolute inset-0 bg-brand-950/60"
+          />
+          <div className="relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded border border-line bg-white shadow-2xl">
+            <header className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
+              <div>
+                <h2 className="font-display text-sm font-extrabold text-ink">
+                  Source page {sourcePage.pageIndex + 1}
+                </h2>
+                <p className="mt-0.5 text-[11px] font-semibold text-muted">{sourcePage.name}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSourcePage(null)}
+                aria-label="Close source page preview"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-line text-muted hover:border-brand-400 hover:text-ink"
+              >
+                <X size={15} aria-hidden="true" />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 overflow-auto bg-cream/50 p-3">
+              <img
+                src={sourcePage.dataUrl}
+                alt={`Scan source page ${sourcePage.pageIndex + 1}: ${sourcePage.name}`}
+                className="mx-auto h-auto max-w-full rounded border border-line bg-white"
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>
