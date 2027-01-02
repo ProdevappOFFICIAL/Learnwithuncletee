@@ -89,6 +89,76 @@ interface ScanDraftItem {
   updatedAt?: string;
 }
 
+const topicKey = (value: unknown) =>
+  String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * Selects AI-suggested topics by default until the admin manually changes the
+ * topic selection (topicsTouched=true). Existing subject topics are linked by
+ * id; unmatched suggestions become pending "new topics" that can be removed
+ * before import.
+ */
+const applyDefaultDraftTopics = (
+  draft: any,
+  subjectTopics: Array<{ id: string; name: string; slug?: string | null }>,
+) => {
+  if (!draft || typeof draft !== 'object') return draft;
+  if (draft.topicsTouched === true) return draft;
+  const currentIds: string[] = Array.isArray(draft.topicIds) ? draft.topicIds.map(String) : [];
+  const currentNew: string[] = Array.isArray(draft.newTopics) ? draft.newTopics.map(String) : [];
+  const hasExistingTopics = currentIds.length > 0 || currentNew.length > 0;
+  if (draft.topicsTouched === undefined && hasExistingTopics) {
+    return { ...draft, topicsTouched: true };
+  }
+  const suggestions = Array.from(
+    new Set(
+      (Array.isArray(draft.topicSuggestions) ? draft.topicSuggestions : [])
+        .map((value: any) => String(value ?? '').trim())
+        .filter(Boolean),
+    ),
+  ) as string[];
+  if (suggestions.length === 0) return draft;
+  const byName = new Map<string, string>();
+  for (const topic of subjectTopics) {
+    if (topic.id && topic.name) byName.set(topicKey(topic.name), topic.id);
+    if (topic.id && topic.slug) byName.set(topicKey(topic.slug), topic.id);
+  }
+  const nextIds = new Set<string>(currentIds);
+  const nextNew = new Set<string>(currentNew);
+  const existingNewKeys = new Set(currentNew.map((name) => topicKey(name)));
+  for (const suggestion of suggestions) {
+    const key = topicKey(suggestion);
+    const matchedId = byName.get(key);
+    if (matchedId) {
+      nextIds.add(matchedId);
+      if (existingNewKeys.has(key)) {
+        for (const entry of Array.from(nextNew)) {
+          if (topicKey(entry) === key) nextNew.delete(entry);
+        }
+        existingNewKeys.delete(key);
+      }
+      continue;
+    }
+    if (!key || existingNewKeys.has(key)) continue;
+    nextNew.add(suggestion);
+    existingNewKeys.add(key);
+  }
+  const topicIds = Array.from(nextIds);
+  const newTopics = Array.from(nextNew);
+  const changed =
+    topicIds.length !== currentIds.length ||
+    topicIds.some((id) => !currentIds.includes(id)) ||
+    newTopics.length !== currentNew.length ||
+    newTopics.some((name) => !currentNew.includes(name));
+  if (!changed) return draft;
+  return { ...draft, topicIds, newTopics, topicsTouched: false };
+};
+
 const ensureDraftData = (data: any) => {
   const format = getQuestionFormat(data);
   return {
@@ -103,6 +173,8 @@ const ensureDraftData = (data: any) => {
     topicSuggestions: Array.isArray(data?.topicSuggestions) ? data.topicSuggestions.map(String) : [],
     topicIds: Array.isArray(data?.topicIds) ? data.topicIds.map(String) : [],
     newTopics: Array.isArray(data?.newTopics) ? data.newTopics.map(String) : [],
+    topicsTouched:
+      data?.topicsTouched === true ? true : data?.topicsTouched === false ? false : undefined,
     sharedContentId: data?.sharedContentId ?? '',
     sharedDraftId: data?.sharedDraftId ?? '',
     sectionInstruction: String(data?.sectionInstruction ?? ''),
@@ -158,6 +230,9 @@ const SharedScanMaterialCard = ({
   const [caption, setCaption] = useState(shared.caption);
   const [body, setBody] = useState(shared.body);
   const [contentStatus, setContentStatus] = useState(shared.contentStatus || 'DRAFT');
+  const [diagramUrl, setDiagramUrl] = useState<string | null>(shared.diagramUrl ?? null);
+  const [diagramDescription, setDiagramDescription] = useState(shared.diagramDescription ?? '');
+  const [diagramBusy, setDiagramBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,7 +242,35 @@ const SharedScanMaterialCard = ({
     setCaption(shared.caption);
     setBody(shared.body);
     setContentStatus(shared.contentStatus || 'DRAFT');
-  }, [shared.id, shared.version, shared.title, shared.caption, shared.body, shared.contentStatus]);
+    setDiagramUrl(shared.diagramUrl ?? null);
+    setDiagramDescription(shared.diagramDescription ?? '');
+  }, [
+    shared.id,
+    shared.version,
+    shared.title,
+    shared.caption,
+    shared.body,
+    shared.contentStatus,
+    shared.diagramUrl,
+    shared.diagramDescription,
+  ]);
+
+  const onDiagramFile = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setDiagramBusy(true);
+    try {
+      const { dataUrl } = await compressImageFile(file, { maxDim: 1280, quality: 0.82 });
+      if (dataUrl.length > 2_000_000) {
+        throw new Error('Shared diagram image is too large. Choose a smaller or simpler image.');
+      }
+      setDiagramUrl(dataUrl);
+    } catch (err: any) {
+      setError(err?.message ?? 'Could not process that diagram image.');
+    } finally {
+      setDiagramBusy(false);
+    }
+  };
 
   const save = async () => {
     setError(null);
@@ -182,6 +285,8 @@ const SharedScanMaterialCard = ({
         caption: caption.trim(),
         body,
         contentStatus,
+        diagramUrl: diagramUrl || null,
+        diagramDescription: diagramDescription.trim(),
       });
       setEditing(false);
     } catch (err: any) {
@@ -297,16 +402,62 @@ const SharedScanMaterialCard = ({
               </Suspense>
             </div>
           </div>
-          {shared.diagramUrl && (
-            <div className="rounded border border-line bg-cream/30 p-2.5">
-              <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted">Shared diagram (cropped from page)</p>
+          <div className="rounded border border-line bg-cream/30 p-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-bold text-ink">Shared diagram</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <label className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded border border-line bg-white px-2.5 text-[10px] font-extrabold text-brand-800 hover:border-brand-500 ${diagramBusy ? 'cursor-wait opacity-60' : ''}`}>
+                  <ImagePlus size={12} aria-hidden="true" />
+                  {diagramBusy ? 'Processing…' : diagramUrl ? 'Replace diagram' : 'Add diagram'}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    className="hidden"
+                    disabled={diagramBusy || saving}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = '';
+                      void onDiagramFile(file);
+                    }}
+                  />
+                </label>
+                {diagramUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setDiagramUrl(null)}
+                    disabled={diagramBusy || saving}
+                    className="inline-flex min-h-8 items-center gap-1 rounded border border-rose-200 bg-white px-2.5 text-[10px] font-extrabold text-rose-700 hover:border-rose-300 disabled:opacity-50"
+                  >
+                    <X size={11} aria-hidden="true" /> Remove diagram
+                  </button>
+                )}
+              </div>
+            </div>
+            {diagramUrl ? (
               <img
-                src={shared.diagramUrl}
+                src={diagramUrl}
                 alt={`Shared diagram from page ${shared.pageIndex + 1}`}
                 className="mt-2 max-h-56 w-auto max-w-full rounded border border-line bg-white object-contain p-1"
               />
-            </div>
-          )}
+            ) : (
+              <p className="mt-2 rounded border border-dashed border-line bg-white px-3 py-2 text-[11px] text-muted">
+                No shared diagram attached. Upload or replace the image used by every question linked to this material.
+              </p>
+            )}
+            <label className="mt-2.5 block text-xs font-bold text-ink">
+              Diagram description (optional)
+              <textarea
+                value={diagramDescription}
+                onChange={(event) => setDiagramDescription(event.target.value.slice(0, 2000))}
+                rows={2}
+                placeholder="Briefly describe the diagram, map or figure for reviewers and AI verification…"
+                className="mt-1.5 w-full rounded border border-line bg-white px-3 py-2 text-xs font-medium text-ink outline-none focus:border-brand-500"
+              />
+            </label>
+            <p className="mt-1 text-[10px] font-semibold text-muted">
+              Edits are saved with the shared material and used by later grading, Fix with AI checks and the imported SharedContent.
+            </p>
+          </div>
           <label className="block text-xs font-bold text-ink">
             Status when added to Question Bank
             <select
@@ -398,7 +549,7 @@ export const ElearnQuestionScanPage = () => {
       : null,
   );
   const subject = subjects.find((item: any) => item.slug === subjectSlug);
-  const { data: topics = [], reload: reloadTopics } = useElearnStaffList<any>(
+  const { data: topics = [], reload: reloadTopics, loading: topicsLoading } = useElearnStaffList<any>(
     subjectSlug ? `/topics?subject=${encodeURIComponent(subjectSlug)}` : null,
   );
   const { data: sharedContents = [] } = useElearnStaffList<any>(
@@ -437,6 +588,26 @@ export const ElearnQuestionScanPage = () => {
   const [sourceError, setSourceError] = useState<string | null>(null);
   const seenReadyRef = useRef<Set<string>>(new Set());
   const saveTimersRef = useRef<Record<string, number>>({});
+
+  const normalizeDraftData = (raw: any) => {
+    const base = ensureDraftData(raw);
+    return topicsLoading ? base : applyDefaultDraftTopics(base, topics);
+  };
+
+  useEffect(() => {
+    if (topicsLoading || !jobId) return;
+    setDrafts((prev) => {
+      let changed = false;
+      const next = prev.map((draft) => {
+        const current = ensureDraftData(draft.data);
+        const normalized = applyDefaultDraftTopics(current, topics);
+        if (JSON.stringify(normalized) === JSON.stringify(current)) return draft;
+        changed = true;
+        return { ...draft, data: normalized };
+      });
+      return changed ? next : prev;
+    });
+  }, [topics, topicsLoading, jobId]);
 
   const totalPageChars = useMemo(() => pages.reduce((sum, page) => sum + page.dataUrl.length, 0), [pages]);
   const readyDrafts = drafts.filter((draft) => draft.stage === 'READY' && !draft.importedQuestionId);
@@ -507,7 +678,10 @@ export const ElearnQuestionScanPage = () => {
       for (const draft of incoming) {
         const existing = map.get(draft.id);
         if (!existing || draft.version >= existing.version) {
-          map.set(draft.id, { ...draft, data: ensureDraftData(draft.data) });
+          map.set(draft.id, {
+            ...draft,
+            data: normalizeDraftData(draft.data),
+          });
         }
       }
       return [...map.values()].sort(
@@ -532,7 +706,7 @@ export const ElearnQuestionScanPage = () => {
         !seenReadyRef.current.has(draft.id)
       ) {
         seenReadyRef.current.add(draft.id);
-        const data = ensureDraftData(draft.data);
+        const data = normalizeDraftData(draft.data);
         const confidence = Number(data.confidence);
         if (
           !data.needsReview &&
@@ -718,7 +892,7 @@ export const ElearnQuestionScanPage = () => {
   };
 
   const commitDraft = (draft: ScanDraftItem, nextData: any) => {
-    const clean = ensureDraftData(nextData);
+    const clean = normalizeDraftData(nextData);
     setDrafts((prev) => prev.map((item) => (item.id === draft.id ? { ...item, data: clean } : item)));
     scheduleSave(draft.id, clean);
   };
@@ -899,7 +1073,7 @@ export const ElearnQuestionScanPage = () => {
     const current = drafts.find((draft) => draft.id === proposal.draftId);
     if (!current) throw new Error('The tagged draft is no longer available. Reload the scan.');
     const data = ensureDraftData(current.data);
-    const nextData = ensureDraftData({ ...data, ...proposal.patch });
+    const nextData = normalizeDraftData({ ...data, ...proposal.patch });
     if (saveTimersRef.current[proposal.draftId]) {
       window.clearTimeout(saveTimersRef.current[proposal.draftId]);
       delete saveTimersRef.current[proposal.draftId];
@@ -910,7 +1084,7 @@ export const ElearnQuestionScanPage = () => {
       { data: nextData, expectedVersion: proposal.draftVersion },
     );
     if (res.data?.id) {
-      mergeIncomingDrafts([{ ...(res.data as ScanDraftItem), data: ensureDraftData(res.data.data) }]);
+      mergeIncomingDrafts([{ ...(res.data as ScanDraftItem), data: normalizeDraftData(res.data.data) }]);
       setExpandedIds((prev) => new Set(prev).add(proposal.draftId));
       setNotice(`Applied AI fix to Q${proposal.questionNumber} draft. Review it before adding to the Question Bank.`);
     }
@@ -1077,10 +1251,15 @@ export const ElearnQuestionScanPage = () => {
     const existing = topics.find((topic: any) => String(topic.name).toLowerCase() === name.toLowerCase());
     if (existing) {
       if (!data.topicIds.includes(existing.id)) {
-        commitDraft(draft, { ...data, topicIds: [...data.topicIds, existing.id], newTopics: data.newTopics.filter((entry: string) => entry.toLowerCase() !== name.toLowerCase()) });
+        commitDraft(draft, {
+          ...data,
+          topicsTouched: true,
+          topicIds: [...data.topicIds, existing.id],
+          newTopics: data.newTopics.filter((entry: string) => entry.toLowerCase() !== name.toLowerCase()),
+        });
       }
     } else if (!data.newTopics.some((entry: string) => entry.toLowerCase() === name.toLowerCase())) {
-      commitDraft(draft, { ...data, newTopics: [...data.newTopics, name] });
+      commitDraft(draft, { ...data, topicsTouched: true, newTopics: [...data.newTopics, name] });
     }
   };
 
@@ -1402,6 +1581,14 @@ export const ElearnQuestionScanPage = () => {
                     ? sharedContents.find((item: any) => item.id === data.sharedContentId)
                     : null;
                   const sharedLabel = sharedDraft?.title || sharedExisting?.title || '';
+                  const topicLabels = Array.from(
+                    new Set([
+                      ...data.topicIds
+                        .map((id: string) => topics.find((topic: any) => String(topic.id) === String(id))?.name)
+                        .filter(Boolean),
+                      ...data.newTopics,
+                    ]),
+                  ) as string[];
                   const questionLabel = String(data.questionNumber || draft.sourceQuestionNumber || index + 1);
                   return (
                     <article
@@ -1437,6 +1624,15 @@ export const ElearnQuestionScanPage = () => {
                             {sharedLabel && (
                               <span className="inline-flex max-w-[220px] items-center gap-1 truncate rounded bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-800">
                                 Shared: {sharedLabel}
+                              </span>
+                            )}
+                            {topicLabels.length > 0 && (
+                              <span
+                                className="inline-flex max-w-[240px] items-center gap-1 truncate rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800"
+                                title={topicLabels.join(', ')}
+                              >
+                                Topics: {topicLabels.slice(0, 2).join(', ')}
+                                {topicLabels.length > 2 ? ` +${topicLabels.length - 2}` : ''}
                               </span>
                             )}
                             {data.sectionInstruction && (
@@ -1627,7 +1823,7 @@ export const ElearnQuestionScanPage = () => {
                                 {data.newTopics.map((name: string) => (
                                   <span key={name} className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
                                     {name}
-                                    <button type="button" onClick={() => commitDraft(draft, { ...data, newTopics: data.newTopics.filter((entry: string) => entry !== name) })} aria-label={`Remove new topic ${name}`} className="text-amber-700 hover:text-rose-700">
+                                    <button type="button" onClick={() => commitDraft(draft, { ...data, topicsTouched: true, newTopics: data.newTopics.filter((entry: string) => entry !== name) })} aria-label={`Remove new topic ${name}`} className="text-amber-700 hover:text-rose-700">
                                       <X size={10} aria-hidden="true" />
                                     </button>
                                   </span>
@@ -1645,7 +1841,7 @@ export const ElearnQuestionScanPage = () => {
                                       <input
                                         type="checkbox"
                                         checked={checked}
-                                        onChange={() => commitDraft(draft, { ...data, topicIds: checked ? data.topicIds.filter((id: string) => id !== topic.id) : [...data.topicIds, topic.id] })}
+                                        onChange={() => commitDraft(draft, { ...data, topicsTouched: true, topicIds: checked ? data.topicIds.filter((id: string) => id !== topic.id) : [...data.topicIds, topic.id] })}
                                         className="h-3.5 w-3.5 accent-brand-700"
                                       />
                                       <span className="truncate">{topic.name}</span>
