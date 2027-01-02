@@ -74,6 +74,7 @@ interface ScanJobSummary {
   draftCount?: number;
   pageCount?: number;
   sharedDraftCount?: number;
+  queuePosition?: number | null;
 }
 
 interface ScanDraftItem {
@@ -672,6 +673,8 @@ export const ElearnQuestionScanPage = () => {
     updatedAt: raw.updatedAt,
     draftCount: raw.draftCount ?? raw.allDraftCount,
     pageCount: raw.pageCount,
+    sharedDraftCount: raw.sharedDraftCount,
+    queuePosition: raw.queuePosition ?? null,
   });
 
   const mergeIncomingDrafts = (incoming: ScanDraftItem[], replaceMissing = false) => {
@@ -1399,6 +1402,7 @@ export const ElearnQuestionScanPage = () => {
               <p className="font-extrabold uppercase tracking-wide">Live, resumable multi-agent scan</p>
               <p>Questions stream onto the page as soon as each page is read, then update live as two independent solvers, an arbiter, a verifier, an explanation writer and a topic classifier finish each one. Shared passages/tables/diagrams are detected and grouped, and every question can be tagged in the “Fix with AI” chat for corrections. You can add ready questions immediately.</p>
               <p className="font-semibold">Uploaded pages, drafts and edits are saved to the backend. If the internet drops, you reload or leave and return, the scan resumes from where it stopped.</p>
+              <p>Up to 2 scans run at the same time. Any additional scans are queued and start automatically when a slot is free.</p>
             </div>
             {startError && <div className="mt-3"><ErrorBanner message={startError} /></div>}
             <div className="mt-4 flex-1" />
@@ -1434,7 +1438,11 @@ export const ElearnQuestionScanPage = () => {
                         }`}>
                           {item.status.replace('_', ' ')}
                         </span>
-                        <span className="text-[10px] font-semibold text-muted">{item.stage} · {item.progress ?? 0}%</span>
+                        <span className="text-[10px] font-semibold text-muted">
+                          {item.status === 'QUEUED'
+                            ? `Queued${item.queuePosition ? ` · position ${item.queuePosition}` : ''} · waiting for an AI slot`
+                            : `${item.stage} · ${item.progress ?? 0}%`}
+                        </span>
                         {item.createdAt && <span className="text-[10px] text-muted">{new Date(item.createdAt).toLocaleString()}</span>}
                       </div>
                       <p className="mt-1 truncate text-xs font-semibold text-ink">{item.message || item.error || 'Scan job'}</p>
@@ -1466,7 +1474,11 @@ export const ElearnQuestionScanPage = () => {
                   </span>
                 </div>
                 <h2 className="mt-1.5 font-display text-lg font-extrabold text-ink">{job?.stage || 'Preparing scan'}</h2>
-                <p className="mt-0.5 text-xs text-muted">{job?.message || 'Waiting for the scan to start…'}</p>
+                <p className="mt-0.5 text-xs text-muted">
+                  {job?.status === 'QUEUED'
+                    ? `Waiting for a free AI scan slot${job.queuePosition ? ` · queue position ${job.queuePosition}` : ''}. Up to 2 scans run at a time; this one starts automatically.`
+                    : job?.message || 'Waiting for the scan to start…'}
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button type="button" onClick={() => void loadRecent()} className={btnGhost}><RefreshCw size={13} aria-hidden="true" /> Refresh</button>
@@ -1529,10 +1541,14 @@ export const ElearnQuestionScanPage = () => {
             <section className="rounded border border-line bg-white p-6">
               <div className="flex items-center gap-2 text-sm font-semibold text-muted">
                 <Loader2 size={16} className="animate-spin text-brand-700" aria-hidden="true" />
-                {job?.stage || 'Reading your pages…'} — questions will appear here as soon as they are extracted.
+                {job?.status === 'QUEUED'
+                  ? `Queued${job.queuePosition ? ` · position ${job.queuePosition}` : ''} — this scan will start automatically when an AI slot is free.`
+                  : `${job?.stage || 'Reading your pages…'} — questions will appear here as soon as they are extracted.`}
               </div>
               <p className="mt-2 text-xs leading-relaxed text-muted">
-                Keep this tab open or come back later from Recent scans. Uploaded pages and extracted drafts are saved, so the scan continues even if you reload or lose connection.
+                {job?.status === 'QUEUED'
+                  ? 'Up to two AI scans run at a time. Your uploaded pages are saved, so you can keep this page open or come back later from Recent scans.'
+                  : 'Keep this tab open or come back later from Recent scans. Uploaded pages and extracted drafts are saved, so the scan continues even if you reload or lose connection.'}
               </p>
             </section>
           ) : drafts.length > 0 ? (
