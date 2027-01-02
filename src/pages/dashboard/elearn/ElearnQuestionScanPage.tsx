@@ -180,6 +180,11 @@ const ensureDraftData = (data: any) => {
     sectionInstruction: String(data?.sectionInstruction ?? ''),
     questionBox: Array.isArray(data?.questionBox) ? data.questionBox : null,
     continuesPreviousQuestion: Boolean(data?.continuesPreviousQuestion),
+    continuesOnNextPage: Boolean(data?.continuesOnNextPage),
+    isIncomplete: Boolean(data?.isIncomplete),
+    incompletePart: String(data?.incompletePart ?? ''),
+    incompleteReason: String(data?.incompleteReason ?? ''),
+    mergedFromPages: Array.isArray(data?.mergedFromPages) ? data.mergedFromPages.map(Number) : [],
     duplicateOf: data?.duplicateOf && typeof data.duplicateOf === 'object' ? data.duplicateOf : null,
     duplicateCandidates: Array.isArray(data?.duplicateCandidates) ? data.duplicateCandidates : [],
     difficulty: ['Easy', 'Medium', 'Hard'].includes(String(data?.difficulty)) ? data.difficulty : 'Medium',
@@ -517,6 +522,7 @@ const confidenceTone = (value?: number) => {
 const stageLabel = (stage: string) => {
   if (stage === 'EXTRACTED') return 'Extracted — solving';
   if (stage === 'SOLVING') return 'AI solving & verifying';
+  if (stage === 'WAITING') return 'Waiting for next page';
   if (stage === 'READY') return 'Ready to review';
   if (stage === 'IMPORTED') return 'Added to bank';
   if (stage === 'FAILED') return 'Failed';
@@ -1645,6 +1651,16 @@ export const ElearnQuestionScanPage = () => {
                                 <AlertTriangle size={10} aria-hidden="true" /> Possible duplicate
                               </span>
                             )}
+                            {Array.isArray(data.mergedFromPages) && data.mergedFromPages.length > 1 && (
+                              <span className="rounded bg-violet-100 px-2 py-0.5 text-[10px] font-extrabold text-violet-800">
+                                Merged pages {data.mergedFromPages.map((p: number) => p + 1).join('–')}
+                              </span>
+                            )}
+                            {data.isIncomplete && (
+                              <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                                <AlertTriangle size={10} aria-hidden="true" /> Incomplete fragment
+                              </span>
+                            )}
                             {data.confidence !== undefined && <span className={`text-[10px] font-extrabold ${confidenceTone(data.confidence)}`}>{Math.round(data.confidence * 100)}% confidence</span>}
                             {data.needsReview && ready && (
                               <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
@@ -1659,7 +1675,11 @@ export const ElearnQuestionScanPage = () => {
                           )}
                           {!ready && (
                             <p className="mt-1 text-[11px] text-muted">
-                              {draft.stage === 'EXTRACTED' ? 'Question extracted — AI solvers are starting…' : 'Two solvers, arbiter, verifier, explanation writer and classifier are working on this question…'}
+                              {draft.stage === 'WAITING'
+                                ? 'Waiting for the next page so the scanner can check whether this question continues across the page break…'
+                                : draft.stage === 'EXTRACTED'
+                                  ? 'Question extracted — AI solvers are starting…'
+                                  : 'Two solvers, arbiter, verifier, explanation writer and classifier are working on this question…'}
                             </p>
                           )}
                         </div>

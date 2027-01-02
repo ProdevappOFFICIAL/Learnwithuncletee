@@ -259,6 +259,7 @@ export const ElearnSharedQuestionsPage = () => {
   const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [scopeFilter, setScopeFilter] = useState<'year' | 'all'>('year');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<any | null>(null);
   const [form, setForm] = useState({ title: '', caption: '', body: '', status: 'PUBLISHED' });
@@ -272,10 +273,13 @@ export const ElearnSharedQuestionsPage = () => {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const list = useElearnPagedList<any>(
-    ['elearn-shared-contents', examTypeId ?? '', yearId ?? '', subjectSlug ?? '', query, statusFilter],
+    ['elearn-shared-contents', examTypeId ?? '', yearId ?? '', subjectSlug ?? '', query, statusFilter, scopeFilter],
     '/shared-contents',
     {
       subjectSlug,
+      scope: scopeFilter,
+      examTypeId: scopeFilter === 'year' ? examTypeId : undefined,
+      examYearId: scopeFilter === 'year' ? yearId : undefined,
       q: query || undefined,
       status: statusFilter === 'ALL' ? undefined : statusFilter,
     },
@@ -308,7 +312,11 @@ export const ElearnSharedQuestionsPage = () => {
     if (!form.body.trim()) return setFormError('Add the shared passage, diagram or data first.');
     setSaving(true);
     try {
-      const payload = { ...form, subjectSlug };
+      const payload = {
+        ...form,
+        subjectSlug,
+        ...(editing ? {} : { examTypeId, examYearId: yearId }),
+      };
       if (editing) await elearnApi.patch('staff', `/shared-contents/${editing.id}`, payload);
       else await elearnApi.post('staff', '/shared-contents', payload);
       setOpen(false);
@@ -378,6 +386,18 @@ export const ElearnSharedQuestionsPage = () => {
         </form>
         <div className="flex flex-wrap items-center gap-2">
           <select
+            value={scopeFilter}
+            onChange={(event) => {
+              setScopeFilter(event.target.value as 'year' | 'all');
+              list.resetPage();
+            }}
+            aria-label="Filter shared questions by exam year"
+            className={inputFilter}
+          >
+            <option value="year">This exam year</option>
+            <option value="all">All years</option>
+          </select>
+          <select
             value={statusFilter}
             onChange={(event) => {
               setStatusFilter(event.target.value);
@@ -391,13 +411,14 @@ export const ElearnSharedQuestionsPage = () => {
             <option value="DRAFT">Draft</option>
             <option value="ARCHIVED">Archived</option>
           </select>
-          {(searchInput || query || statusFilter !== 'ALL') && (
+          {(searchInput || query || statusFilter !== 'ALL' || scopeFilter !== 'year') && (
             <button
               type="button"
               onClick={() => {
                 setSearchInput('');
                 setQuery('');
                 setStatusFilter('ALL');
+                setScopeFilter('year');
                 list.resetPage();
               }}
               className="min-h-10 rounded border border-line px-3 text-xs font-bold text-muted hover:text-ink"
@@ -424,6 +445,11 @@ export const ElearnSharedQuestionsPage = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-display text-base font-extrabold text-ink">{item.title}</h3>
                       <StatusPill status={item.status} />
+                      {scopeFilter === 'all' && (
+                        <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-extrabold text-muted">
+                          {item.examYearLabel ? `${item.examTypeName || 'Exam'} ${item.examYearLabel}` : 'Subject-wide'}
+                        </span>
+                      )}
                       <span className="rounded bg-cream px-2 py-0.5 text-[10px] font-extrabold text-brand-800">
                         {item.questionCount ?? 0} linked question{item.questionCount === 1 ? '' : 's'}
                       </span>

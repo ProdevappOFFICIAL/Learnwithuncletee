@@ -28,12 +28,13 @@ export const ElearnSubjectLandingPage = () => {
   const shared = useElearnPagedList<any>(
     ['elearn-shared-count', examTypeId ?? '', yearId ?? '', subjectSlug ?? ''],
     '/shared-contents',
-    { subjectSlug },
+    { subjectSlug, examTypeId, examYearId: yearId },
     { initialLimit: 1 },
   );
 
   const base = `${ROUTES.elearnQuestions}/${examTypeId}/${yearId}/${subjectSlug}`;
   const questionCount = Number(subject?.questionCount) || 0;
+  const questionCounts = subject?.questionCounts ?? { objective: 0, theory: 0, practical: 0, total: questionCount };
 
   return (
     <div>
@@ -76,13 +77,26 @@ export const ElearnSubjectLandingPage = () => {
             Manage all {examType?.name ?? 'exam'} questions for this subject and year — add, edit, import from another year,
             assign topics and shared materials, or review drafts created by the AI scanner.
           </p>
-          <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
-            <span className="text-xs font-extrabold text-brand-800">
-              {questionCount} question{questionCount === 1 ? '' : 's'}
-            </span>
-            <span className="inline-flex items-center gap-1 text-xs font-extrabold text-brand-700">
-              Open questions <ChevronRight size={14} aria-hidden="true" />
-            </span>
+          <div className="mt-4 border-t border-line pt-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded bg-brand-50 px-2 py-0.5 text-[10px] font-extrabold text-brand-800">
+                Objective {Number(questionCounts.objective) || 0}
+              </span>
+              <span className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                Theory {Number(questionCounts.theory) || 0}
+              </span>
+              <span className="rounded bg-sky-50 px-2 py-0.5 text-[10px] font-extrabold text-sky-800">
+                Practical {Number(questionCounts.practical) || 0}
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-center justify-between">
+              <span className="text-xs font-extrabold text-brand-800">
+                {questionCount} question{questionCount === 1 ? '' : 's'} total
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs font-extrabold text-brand-700">
+                Open questions <ChevronRight size={14} aria-hidden="true" />
+              </span>
+            </div>
           </div>
         </Link>
 
@@ -100,7 +114,7 @@ export const ElearnSubjectLandingPage = () => {
           </p>
           <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
             <span className="text-xs font-extrabold text-amber-800">
-              {shared.isPending ? 'Loading…' : `${shared.total} shared question${shared.total === 1 ? '' : 's'}`}
+              {shared.isPending ? 'Loading…' : `${shared.total} shared question${shared.total === 1 ? '' : 's'} this year`}
             </span>
             <span className="inline-flex items-center gap-1 text-xs font-extrabold text-brand-700">
               Open shared questions <ChevronRight size={14} aria-hidden="true" />
